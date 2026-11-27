@@ -154,7 +154,7 @@ function renderDay() {
   ${wxHtml()}
   ${common.length ? `<div class="notice rej"><b>공통 상등급(보건 등)</b> — ${common.map(h => `${U.esc(h.co)}: ${U.esc(h.hz)}`).join(' / ')}</div>` : ''}
   <div class="card"><h2>${date} (${U.dow(date)}) 업체별 명일 안전작업계획서</h2><table class="t"><thead><tr><th>업체</th><th>상태</th><th>작업</th><th>인원</th><th>위험</th><th>최종</th></tr></thead><tbody>
-    ${rows.map(r => `<tr class="click ${sel === r.k ? 'sel' : ''}" data-sel="${r.k}"><td><b>${U.esc(r.name)}</b></td><td>${r.st === 'none' ? '<span class="tag">미제출</span>' : badge(r.st)}</td><td>${r.f ? r.f.items.filter(i => i.content || i.sub).length + '건' : '-'}</td><td>${r.f ? r.workers + '명' : '-'}</td><td>${r.risks.some(x => x.hi.length) ? '<span class="rk hi">상등급</span>' : ''}${r.risks.some(x => x.hr.length) ? '<span class="rk hr">고위험</span>' : ''}</td><td class="sm mut">${U.fmtTime((r.p.state || {}).confirmedAt || (r.p.state || {}).updatedAt)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">등록된 업체가 없습니다. ‘계정 관리’에서 업체를 등록하세요.</td></tr>'}
+    ${rows.map(r => `<tr class="click ${sel === r.k ? 'sel' : ''}" data-sel="${r.k}"><td><b>${U.esc(r.name)}</b></td><td>${r.st === 'none' ? '<span class="tag">미제출</span>' : badge(r.st)}${reviewTag(r.p)}</td><td>${r.f ? r.f.items.filter(i => i.content || i.sub).length + '건' : '-'}</td><td>${r.f ? r.workers + '명' : '-'}</td><td>${r.risks.some(x => x.hi.length) ? '<span class="rk hi">상등급</span>' : ''}${r.risks.some(x => x.hr.length) ? '<span class="rk hr">고위험</span>' : ''}</td><td class="sm mut">${U.fmtTime((r.p.state || {}).confirmedAt || (r.p.state || {}).updatedAt)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">등록된 업체가 없습니다. ‘계정 관리’에서 업체를 등록하세요.</td></tr>'}
   </tbody></table></div><div id="detail"></div>`;
   if (sel) { const p = plans[sel] || {}; $('detail').innerHTML = dailyDetail(sel, p); loadAtt(`attach/d/${date}/${sel}`); }
   // 배치도: 확정·승인대기·수정 중·작성중 작업 구간 + 장비 작업계획도 + 상등급 위치(빨강)
@@ -178,13 +178,14 @@ function dailyDetail(k, p) {
     ${s.status === 'cancelled' ? `<div class="notice cxl">작업취소 ${U.fmtTime(s.cancelledAt)} — 사유: ${U.esc(s.cancelReason)}</div>` : ''}
     ${['unlockReq', 'change'].includes(s.status) ? `<div class="notice chg">${s.status === 'unlockReq' ? '수정 요청(잠금 해제) 대기' : '최종 승인 대기'} — 사유: ${U.esc(p.change && p.change.reason)} <button class="sm" data-tab2="chg">검토하기</button></div>` : ''}
     ${s.status === 'editing' ? `<div class="notice edit">업체가 수정 중입니다(잠금 해제 ${U.fmtTime(s.unlockedAt)} ${U.esc(s.unlockedBy || '')}).</div>` : ''}
+    ${reviewNotice(p)}
     <table class="t"><thead><tr><th>#</th><th>위치</th><th>세부공종 · 작업 내용</th><th>안전관리대책</th><th>인원</th><th>팀장</th></tr></thead><tbody>
     ${f.items.map((i, n) => { const rk = Risk.item(i, name, date); return `<tr${rk.hi.length ? ' style="background:#fff5f4"' : ''}><td>${n + 1}${i.isNew ? '<br><span class="tag">신규</span>' : ''}</td><td>${U.esc(i.loc)}</td><td><b>${U.esc(i.sub)}</b>${Risk.badges(rk)}<div class="pre">${U.esc(i.content)}</div>${rk.hi.map(h => `<div class="sm" style="color:#8f1d15">상등급: ${U.esc(h.hz)}</div>`).join('')}</td><td class="pre">${U.esc(i.measure)}</td><td>${U.esc(i.workers)}</td><td>${U.esc(i.leader)}</td></tr>`; }).join('')}</tbody></table>
     <h2 style="margin-top:14px">상주 책임자</h2><table class="t"><tbody>${f.staff.map(x => `<tr><td>${U.esc(x.role)}</td><td>${U.esc(x.name)}</td><td>${U.esc(x.phone)}</td><td>${U.esc(x.duty)}</td></tr>`).join('') || '<tr><td class="mut">없음</td></tr>'}</tbody></table>
     <h2 style="margin-top:14px">투입 장비</h2><table class="t"><thead><tr><th>장비</th><th>대수</th><th>신규</th><th>작업계획서</th><th>서류</th><th>비파괴</th></tr></thead><tbody>${f.equip.map(e => `<tr><td>${U.esc(e.name)}</td><td>${U.esc(e.count)}</td><td>${U.esc(e.newCount)}</td><td>${U.esc(e.plan)}</td><td>${U.esc(e.docs)}</td><td>${U.esc(e.ndt)}</td></tr>`).join('') || '<tr><td colspan="6" class="mut">없음</td></tr>'}</tbody></table>
     <div id="attBox"></div>
     <h2 style="margin-top:14px">기록</h2><div class="list">${logs.map(l => `<div class="it"><span>${U.esc(l.type)} · ${U.esc(l.by)}${l.reason ? ' — ' + U.esc(l.reason) : ''}${l.changes ? `<div class="sm mut pre">${U.esc(l.changes)}</div>` : ''}</span><span class="mut sm">${U.fmtTime(l.at)}</span></div>`).join('') || '<p class="mut">없음</p>'}</div>
-    <div class="btns"><button data-hdcedit="d:${k}">직접 수정</button><button data-pd="${k}">인쇄</button><button class="pri" data-xd="${k}">원본 양식(엑셀) 내려받기</button></div></div>`;
+    <div class="btns">${reviewBtn(s.status, `plans/${date}/${k}`)}<button data-hdcedit="d:${k}">직접 수정</button><button data-pd="${k}">인쇄</button><button class="pri" data-xd="${k}">원본 양식(엑셀) 내려받기</button></div></div>`;
 }
 let attPath = null;
 async function loadAtt(path) {
@@ -230,10 +231,24 @@ async function decide(id, ok) {
   }
   await DB.update(upd); U.toast(ok ? logType + ' 했습니다' : '반려했습니다');
 }
-function askReason(title, ph) {
+/* ── 보완 요청(확정 전·수정 중 자료에 원청이 남기는 메모) ── */
+const reviewTag = d => d && d.review && d.review.msg && ['draft', 'editing', undefined].includes((d.state || {}).status) ?(d.review.doneAt ? ' <span class="tag" style="background:#e4f4ec;color:#11845b">보완 반영</span>' : ' <span class="tag" style="background:#fdecea;color:#8f1d15">보완 요청</span>') : '';
+const reviewNotice = d => !(d && d.review && d.review.msg) ? '' : d.review.doneAt
+  ? `<div class="notice edit"><b>보완 반영 완료</b> ${U.fmtTime(d.review.doneAt)} — 요청: ${U.esc(d.review.msg)} <span class="mut">(${U.esc(d.review.by || '')} ${U.fmtTime(d.review.at)})</span></div>`
+  : `<div class="notice rej"><b>보완 요청 — 업체 반영 대기</b> ${U.fmtTime(d.review.at)} ${U.esc(d.review.by || '')}<div class="pre" style="margin-top:4px">${U.esc(d.review.msg)}</div></div>`;
+const reviewBtn = (st, path) => ['draft', 'editing', undefined].includes(st) ? `<button class="pri" data-review="${path}">보완 요청</button>` : '';
+async function sendReview(path) {
+  const cur = await DB.get(path + '/review');
+  const msg = await askReason('보완 요청', '예: 2번 작업 안전관리대책에 신호수 배치 추가, 905동 구간 다시 표시', { label: '고칠 내용 (필수)', ok: '업체에 보내기', okCls: 'pri', value: cur && !cur.doneAt ? cur.msg : '' });
+  if (!msg) return;
+  const now = Date.now();
+  await DB.update({ [path + '/review']: { msg, by: me.name, at: now }, [`${path}/log/${DB.key()}`]: { type: '보완 요청', reason: msg, by: me.name, at: now } });
+  U.toast('보완 요청을 보냈습니다 — 업체 화면에 바로 표시됩니다');
+}
+function askReason(title, ph, o = {}) {
   return new Promise(res => {
     const w = document.createElement('div'); w.className = 'modal';
-    w.innerHTML = `<div class="card"><h2>${title}</h2><label>사유 (필수)<textarea id="rr" placeholder="${U.esc(ph)}"></textarea></label><div class="btns"><button id="rn">닫기</button><button class="warn" id="ry">반려</button></div></div>`;
+    w.innerHTML = `<div class="card"><h2>${title}</h2><label>${o.label || '사유 (필수)'}<textarea id="rr" placeholder="${U.esc(ph)}">${U.esc(o.value || '')}</textarea></label><div class="btns"><button id="rn">닫기</button><button class="${o.okCls || 'warn'}" id="ry">${o.ok || '반려'}</button></div></div>`;
     document.body.appendChild(w); w.querySelector('#rr').focus();
     w.querySelector('#rn').onclick = () => { w.remove(); res(null); };
     w.querySelector('#ry').onclick = () => { const v = w.querySelector('#rr').value.trim(); if (!v) { U.toast('사유를 적어 주세요'); return; } w.remove(); res(v); };
@@ -244,19 +259,20 @@ function askReason(title, ph) {
 function renderEq() {
   const list = eqActive().sort((a, b) => (a[1].company || '').localeCompare(b[1].company || ''));
   $('main').innerHTML = `<div class="card"><h2>${date} 사용 중인 작업(변경)계획서 <small>${list.length}대 · 모두 고위험(작업계획서 대상)</small></h2><table class="t"><thead><tr><th>업체</th><th>장비</th><th>사용기간</th><th>상태</th></tr></thead><tbody>
-    ${list.map(([id, e]) => { const rk = Risk.equip(normEquip(e.form), e.company, date); return `<tr class="click ${sel === id ? 'sel' : ''}" data-sel="${id}"><td>${U.esc(e.company)}</td><td><b>${U.esc(e.form.machine)}</b> ${U.esc(e.form.regNo)}${rk.hi.length ? '<span class="rk hi">상등급</span>' : ''}</td><td class="sm">${U.esc(e.form.from)} ~ ${U.esc(e.form.to)}</td><td>${badge((e.state || {}).status)}</td></tr>`; }).join('') || '<tr><td colspan="4" class="empty">이 날 사용하는 장비 작업계획서가 없습니다.</td></tr>'}</tbody></table></div><div id="detail"></div>`;
+    ${list.map(([id, e]) => { const rk = Risk.equip(normEquip(e.form), e.company, date); return `<tr class="click ${sel === id ? 'sel' : ''}" data-sel="${id}"><td>${U.esc(e.company)}</td><td><b>${U.esc(e.form.machine)}</b> ${U.esc(e.form.regNo)}${rk.hi.length ? '<span class="rk hi">상등급</span>' : ''}</td><td class="sm">${U.esc(e.form.from)} ~ ${U.esc(e.form.to)}</td><td>${badge((e.state || {}).status)}${reviewTag(e)}</td></tr>`; }).join('') || '<tr><td colspan="4" class="empty">이 날 사용하는 장비 작업계획서가 없습니다.</td></tr>'}</tbody></table></div><div id="detail"></div>`;
   const e = sel && equip[sel];
   if (e) {
     const f = normEquip(e.form), s = e.state || {}, rk = Risk.equip(f, e.company, date), logs = Object.values(e.log || {}).sort((a, b) => a.at - b.at);
     $('detail').innerHTML = `<div class="card"><h2>${U.esc(f.machine)} ${badge(s.status)}${Risk.badges(rk)} <small>${U.esc(e.company)} · ${f.kinds.map(U.esc).join(', ')}</small></h2>
       ${s.status === 'cancelled' ? `<div class="notice cxl">작업취소 — 사유: ${U.esc(s.cancelReason)}</div>` : ''}
       ${rk.hi.length ? `<div class="notice hi">${rk.hi.map(h => `상등급: ${U.esc(h.hz)}`).join('<br>')}</div>` : ''}
+      ${reviewNotice(e)}
       <dl class="dl"><dt>등록번호</dt><dd>${U.esc(f.regNo)}</dd><dt>사용기간</dt><dd>${U.esc(f.from)} ~ ${U.esc(f.to)}</dd><dt>사용장소</dt><dd>${U.esc(f.place)}</dd><dt>작업지휘자</dt><dd>${U.esc(f.director)}</dd><dt>신호수</dt><dd>${U.esc(f.signal)}</dd><dt>운전원</dt><dd>${U.esc(f.operator)} · ${U.esc(f.licenseType)} ${U.esc(f.licenseNo)}</dd>
       ${SURVEY.map(([k, l]) => `<dt>${l}</dt><dd>${U.esc(f.survey[k])}</dd>`).join('')}<dt>양중물</dt><dd>${f.lifts.filter(l => l.kind).map(l => `${U.esc(l.kind)} ${U.esc(l.max)} (${U.esc(l.ok)})`).join(', ') || '-'}</dd><dt>세부작업방법</dt><dd>${U.esc(f.method)}</dd></dl>
       <table class="t" style="margin-top:10px"><tbody>${CHECKS.map((c, i) => `<tr><td>${i + 1}. ${U.esc(c)}</td><td style="color:${f.checks[i] === '불량' ? 'var(--red)' : 'inherit'}"><b>${U.esc(f.checks[i] || '-')}</b></td></tr>`).join('')}</tbody></table>
       <div id="attBox"></div>
       <h2 style="margin-top:14px">기록</h2><div class="list">${logs.map(l => `<div class="it"><span>${U.esc(l.type)} · ${U.esc(l.by)}${l.reason ? ' — ' + U.esc(l.reason) : ''}</span><span class="mut sm">${U.fmtTime(l.at)}</span></div>`).join('') || '<p class="mut">없음</p>'}</div>
-      <div class="btns"><button data-hdcedit="e:${e.coKey}:${sel}">직접 수정</button><button data-pe="${sel}">인쇄</button><button class="pri" data-xe="${sel}">원본 양식(PPT) 내려받기</button></div></div>`;
+      <div class="btns">${reviewBtn(s.status, 'equip/' + sel)}<button data-hdcedit="e:${e.coKey}:${sel}">직접 수정</button><button data-pe="${sel}">인쇄</button><button class="pri" data-xe="${sel}">원본 양식(PPT) 내려받기</button></div></div>`;
     loadAtt(`attach/e/${e.coKey}/${sel}`);
     map.render(hiZoneShapes(date).concat(equipShapes(f, false))); $('mapTitle').textContent = '작업계획도 · ' + f.machine;
     $('legend').innerHTML = '<span><i style="background:#d93025"></i>작업위치·상등급</span><span><i style="background:#b36b00"></i>신호수</span><span><i style="background:#11845b"></i>작업지휘자</span><span><i style="background:#7a3fd1"></i>이동경로</span>';
@@ -327,6 +343,7 @@ async function onClick(e) {
     if (d.hide) { hidden.has(d.hide) ? hidden.delete(d.hide) : hidden.add(d.hide); render(); return; }
     if (d.tab2) { tab = d.tab2; render(); return; }
     if (d.attview) { const o = attPath.startsWith('attach/d/') ? { kind: 'daily', coKey: attPath.split('/')[3] } : { kind: 'equip', coKey: attPath.split('/')[2] }; Attach.view(o, d.attview, attList[d.attview]); return; }
+    if (d.review) { await sendReview(d.review); return; }
     if (d.approve) { b.disabled = true; await decide(d.approve, true); return; }
     if (d.reject) { await decide(d.reject, false); return; }
     if (d.clean) { await DB.set('pending/' + d.clean, null); return; }

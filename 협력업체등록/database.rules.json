@@ -41,6 +41,12 @@
           "change": {
             ".write": "auth != null && auth.token.email === $co + '@co.sos9.app' && root.child('users').child(auth.uid).child('mustChange').val() === false && (data.parent().child('state/status').val() === 'confirmed' || data.parent().child('state/status').val() === 'unlockReq' || data.parent().child('state/status').val() === 'editing' || data.parent().child('state/status').val() === 'change')"
           },
+          "review": {
+            "doneAt": {
+              ".write": "auth != null && auth.token.email === $co + '@co.sos9.app' && root.child('users').child(auth.uid).child('mustChange').val() === false && data.parent().child('msg').exists()",
+              ".validate": "newData.isNumber()"
+            }
+          },
           "log": {
             "$id": { ".write": "auth != null && auth.token.email === $co + '@co.sos9.app' && !data.exists()" }
           }
@@ -78,6 +84,12 @@
         },
         "change": {
           ".write": "auth != null && data.parent().child('coKey').val() + '@co.sos9.app' === auth.token.email && (data.parent().child('state/status').val() === 'confirmed' || data.parent().child('state/status').val() === 'unlockReq' || data.parent().child('state/status').val() === 'editing' || data.parent().child('state/status').val() === 'change')"
+        },
+        "review": {
+          "doneAt": {
+            ".write": "auth != null && data.parent().parent().child('coKey').val() + '@co.sos9.app' === auth.token.email && root.child('users').child(auth.uid).child('mustChange').val() === false && data.parent().child('msg').exists()",
+            ".validate": "newData.isNumber()"
+          }
         },
         "log": {
           "$lid": { ".write": "auth != null && data.parent().parent().child('coKey').val() + '@co.sos9.app' === auth.token.email && !data.exists()" }

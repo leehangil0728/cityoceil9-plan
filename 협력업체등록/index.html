@@ -197,6 +197,10 @@ function notice() {
   if (s.status === 'editing') h += `<div class="notice edit"><b>수정 중(잠금 해제됨)</b> ${U.fmtTime(s.unlockedAt)} ${U.esc(s.unlockedBy || '')} 승인 — 고친 뒤 아래 ‘수정 제출’을 누르면 원청이 최종 승인합니다.</div>`;
   if (s.status === 'change') h += isLegacyChange() ? `<div class="notice chg"><b>변경 승인 대기</b> ${U.fmtTime(s.requestedAt)} — 사유: ${U.esc(ch.reason)}<br>원청 안전관리자가 검토 중입니다. 아래는 확정된 기존 내용입니다.</div>` : `<div class="notice chg"><b>최종 승인 대기</b> ${U.fmtTime(s.submittedAt)} — ${U.esc(ch.reason)}<br>원청 안전관리자가 수정 내용을 확인하고 있습니다. 아래는 제출한 수정 내용입니다.</div>`;
   if (s.status === 'cancelled') h += `<div class="notice cxl"><b>작업취소</b> ${U.fmtTime(s.cancelledAt)} — 사유: ${U.esc(s.cancelReason)}</div>`;
+  const rv = doc && doc.review;
+  if (rv && rv.msg && (!s.status || s.status === 'draft' || s.status === 'editing')) h += rv.doneAt
+    ? `<div class="notice edit"><b>원청 보완 요청 — 반영 완료로 알림</b> ${U.fmtTime(rv.doneAt)} · 요청: ${U.esc(rv.msg)}</div>`
+    : `<div class="notice rej"><b>원청 보완 요청</b> ${U.fmtTime(rv.at)} ${U.esc(rv.by || '')}<div class="pre" style="margin:4px 0 8px">${U.esc(rv.msg)}</div>${admin ? '' : '아래 내용을 고치면 자동 저장됩니다. 확정하지 않아도 바로 인쇄할 수 있습니다. <button class="sm ok" data-reviewdone="1">반영 완료 알리기</button>'}</div>`;
   if (s.rejectReason && (s.status === 'confirmed' || s.status === 'editing')) h += `<div class="notice rej"><b>${s.status === 'editing' ? '최종 승인 반려 — 다시 고쳐 제출하세요' : '수정 요청 반려'}</b> ${U.fmtTime(s.rejectedAt)} — ${U.esc(s.rejectReason)}</div>`;
   return h;
 }
@@ -357,6 +361,12 @@ async function act_(name) {
     if (!(await ask({ title: '변경 요청 철회', body: '요청을 거두고 기존 확정 내용으로 돌아갑니다.', okText: '철회' }))) return;
     await DB.update({ [P + '/change']: null, ['pending/' + doc.state.pendingId]: null, [P + '/state']: { ...doc.state, status: 'confirmed', pendingId: null }, ...log('변경철회') });
   }
+  if (name === 'reviewdone') {
+    if (!doc || !doc.review) return;
+    flushSave();
+    await DB.update({ [P + '/review/doneAt']: now, ...log('보완 반영', doc.review.msg) });
+    U.toast('원청에 반영 완료를 알렸습니다'); return;
+  }
   if (name === 'hdcsave') {
     const before = doc && doc.form ? normOf(doc.form) : null, d = before ? diff(before, form) : [{ label: '새로 작성' }];
     if (!d.length) { U.toast('바뀐 내용이 없습니다'); return; }
@@ -407,7 +417,7 @@ function bindForm() {
     if (d.close) { eqId = null; open(); return; }
     if (d.deleq) { if (!d.sure) { b.dataset.sure = '1'; b.textContent = '한 번 더 누르면 삭제'; return; } await DB.set('equip/' + eqId, null); eqId = null; open(); U.toast('삭제했습니다'); return; }
     if (d.goto) { date = d.goto; tab = 'daily'; open(); return; }
-    const name = ['export', 'print', 'confirm', 'cancelwork', 'unlockreq', 'withdrawunlock', 'submitedit', 'withdrawsubmit', 'withdraw', 'hdcsave'].find(k => d[k]);
+    const name = ['export', 'print', 'confirm', 'cancelwork', 'unlockreq', 'withdrawunlock', 'submitedit', 'withdrawsubmit', 'withdraw', 'hdcsave', 'reviewdone'].find(k => d[k]);
     if (name) { b.disabled = true; try { await act_(name); } catch (x) { U.toast('처리 실패: ' + x.message); } b.disabled = false; if (form) render(); }
   });
 }
