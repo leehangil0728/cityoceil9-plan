@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>협력업체 작업계획</title>
+<link rel="stylesheet" href="common.css">
+<style>
+/* VOICE: 협력업체가 휴대폰으로 빠르게 — 종이 양식 순서 그대로, 반복은 버튼 하나로
+   IDEA: 명일 안전작업계획서·작업(변경)계획서 결재판
+   PICTURE: 현장 배치도 위 작업 구간·신호수·지휘자·이동경로
+   COLOUR/TYPE: 남색 머리, 흰 종이, 상태색, Pretendard/맑은 고딕
+   LAYOUT: 왼쪽 서식, 오른쪽 배치도(휴대폰은 위), 아래 고정 상태 바 */
+.tabs{display:flex;gap:2px;padding:8px 16px 0;overflow-x:auto;background:#fff;border-bottom:1px solid var(--line)}
+.tabs button{border:0;border-radius:0;background:transparent;padding:10px 14px;font-weight:600;color:var(--mut);border-bottom:3px solid transparent;white-space:nowrap}
+.tabs button.on{color:var(--navy);border-bottom-color:var(--blue)}
+.daybar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:#fff;border-bottom:1px solid var(--line)}
+.daybar input{width:auto}
+main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;padding:12px 16px 110px;align-items:start}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+.side{position:sticky;top:8px}
+@media(max-width:900px){.side{position:static;order:-1}}
+.quick{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.quick button{min-height:38px;font-size:14px}
+</style>
+</head>
+<body>
+<header class="top"><h1>협력업체 작업계획</h1><div class="who" id="who"></div></header>
+<div id="root"></div>
+<script src="vendor/jszip.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<script>
+{
+const { C, U, DB, Auth, STATUS, badge, EQ_KINDS, CHECKS, SURVEY, blankItem, blankEquip, normDaily, normEquip, validateDaily, validateEquip, MapView, COLORS, equipShapes, exportDaily, exportEquip } = SP;
+const $ = id => document.getElementById(id), root = $('root');
+let me, tab = 'daily', date = U.addDays(U.iso(new Date()), 1);
+let doc = null, form = null, editingChange = false, showMiss = false, act = null, mapMode = 'rect', unwatch = null, saveT = null, lastSaved = 0;
+let eqId = null, eqList = {}, map = null, favs = {};
+
+/* ── 화면 틀 ── */
+function shell() {
+  $('who').innerHTML = `<b>${U.esc(me.name)}</b><button id="pwBtn">비밀번호 변경</button><button id="outBtn">로그아웃</button>`;
+  $('outBtn').onclick = async () => { await Auth.logout(); location.reload(); };
+  $('pwBtn').onclick = () => SP.pwScreen(root, () => location.reload());
+  root.innerHTML = `
+    <nav class="tabs"><button data-tab="daily">명일 안전작업계획서</button><button data-tab="equip">작업(변경)계획서</button><button data-tab="hist">제출 내역</button></nav>
+    <div class="daybar" id="daybar"></div>
+    <main><section id="form"></section><aside class="side"><div class="card"><h2>배치도 <small id="mapTitle"></small></h2><div id="map"></div><div class="maptools" id="tools"></div><p class="hint" id="hint"></p></div></aside></main>
+    <div class="bar" id="bar"></div>`;
+  map = MapView($('map'), { onChange: () => { autosave(); render(); } });
+  root.querySelector('.tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; act = null; showMiss = false; editingChange = false; open(); } };
+  bindForm();
+  DB.watch('prefs/' + me.key + '/fav', v => { favs = v || {}; });
+  open();
+}
+function open() {
+  root.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  if (unwatch) { unwatch(); unwatch = null; }
+  doc = null; form = null;
+  if (tab === 'daily') {
+    $('daybar').innerHTML = `<button class="sm" id="dPrev" aria-label="전날">‹</button><input type="date" id="dDate" value="${date}"><button class="sm" id="dNext" aria-label="다음날">›</button><span class="mut" id="dDow"></span>`;
+    $('dDate').onchange = e => { if (e.target.value) { date = e.target.value; open(); } };
+    $('dPrev').onclick = () => { date = U.addDays(date, -1); open(); }; $('dNext').onclick = () => { date = U.addDays(date, 1); open(); };
+    $('dDow').textContent = `(${U.dow(date)}) 작업분`;
+    unwatch = DB.watch(`plans/${date}/${me.key}`, v => { doc = v || {}; sync(normDaily); });
+  } else if (tab === 'equip') {
+    $('daybar').innerHTML = '';
+    loadEquipList().then(render);
+    if (eqId) unwatch = DB.watch('equip/' + eqId, v => { doc = v || {}; sync(normEquip); });
+    else render();
+  } else { $('daybar').innerHTML = ''; renderHist(); }
+}
+// 서버 내용 반영: 처음 열 때, 또는 잠긴 상태(확정·대기·취소)일 때만 덮어씀 — 작성 중 입력은 지키기
+let preset = null;
+function sync(norm) {
+  if (!form) { form = norm(doc.form || preset); preset = null; }
+  else if (status() !== 'draft' && !editingChange) form = norm(doc.form);
+  render();
+}
+async function loadEquipList() { eqList = await DB.byCompany('equip', me.key); }
+
+/* ── 상태 판단 ── */
+const status = () => (doc && doc.state && doc.state.status) || 'draft';
+const editable = () => status() === 'draft' || editingChange;
+const missing = () => form ? (tab === 'daily' ? validateDaily(form) : validateEquip(form)) : [];
+
+/* ── 입력칸 도우미 ── */
+let missSet = new Set();
+const dis = () => editable() ? '' : 'disabled';
+const mc = p => showMiss && missSet.has(p) ? 'miss' : '';
+const inp = (p, label, cls = '', extra = '') => `<label class="${cls}">${label}<input data-p="${p}" value="${U.esc(U.getPath(form, p))}" class="${mc(p)}" ${extra} ${dis()}></label>`;
+const area = (p, label, cls = 's4', extra = '') => `<label class="${cls}">${label}<textarea data-p="${p}" class="${mc(p)}" ${extra} ${dis()}>${U.esc(U.getPath(form, p))}</textarea></label>`;
+const chips = (p, opts, bad) => `<span class="chips ${mc(p)}" data-chipwrap="${p}">${opts.map(v => `<button type="button" class="${U.getPath(form, p) === v ? 'on' : ''} ${v === bad ? 'bad' : ''}" data-chip="${p}" data-v="${v}" ${dis()}>${v}</button>`).join('')}</span>`;
+
+/* ── 명일 안전작업계획서 ── */
+function renderDaily() {
+  const f = form, tot = f.items.reduce((s, i) => s + (+i.workers || 0), 0);
+  $('form').innerHTML = notice() + (editable() ? `<div class="quick"><button data-q="recent">↺ 최근 작성 불러오기</button><button data-q="fav">★ 자주 쓰는 작업 추가</button></div>` : '') + `
+  <div class="card"><h2>기본 정보 <small>명일 안전작업 계획서(협력회사) · ${U.esc(me.name)}</small></h2><div class="g">
+    <label class="s2">공종<select data-p="workType" class="${mc('workType')}" ${dis()}><option value="">선택</option>${C.workTypes.map(w => `<option ${w === f.workType ? 'selected' : ''}>${U.esc(w)}</option>`).join('')}</select></label>
+    ${inp('writer', '작성자')}${inp('chief', '책임자')}</div></div>
+  <div class="card"><h2>작업내용 <small>인원 합계 ${tot}명 · 고위험 작업은 PTW도 작성</small></h2>
+    ${f.items.map((it, i) => `<div class="row ${act === i ? 'act' : ''}" style="border-left-color:${COLORS[i % 10]}">
+      <div class="rowh"><span><span class="num" style="background:${COLORS[i % 10]}">${i + 1}</span> ${it.isNew ? '<span class="tag">신규자 투입</span>' : ''} <span class="tag ${mc('items.' + i + '.regions')}" style="${it.regions.length ? 'background:#e4f4ec;color:#11845b' : ''}">${it.regions.length ? '구간 ' + it.regions.length + '곳' : '구간 미표시'}</span></span>
+        <span>${editable() ? `<button class="sm" data-act="${i}">${act === i ? '구간 표시 끝' : '배치도에 구간 표시'}</button> <button class="sm" data-fav="${i}" title="자주 쓰는 작업으로 저장">★</button> <button class="sm" data-dup="${i}">복제</button> <button class="sm warn" data-delitem="${i}">삭제</button>` : ''}</span></div>
+      <div class="g">${inp(`items.${i}.loc`, '작업위치', '', 'list="zoneList" placeholder="예: 905동"')}${inp(`items.${i}.sub`, '세부공종', '', 'placeholder="예: SCW 천공"')}${inp(`items.${i}.workers`, '인원(명)', '', 'type="number" min="0" inputmode="numeric"')}${inp(`items.${i}.leader`, '작업팀장', '', 'list="leaderList"')}
+        ${area(`items.${i}.content`, '작업 내용')}${area(`items.${i}.measure`, '안전관리대책')}
+        <label class="chk s4"><input type="checkbox" data-p="items.${i}.isNew" ${it.isNew ? 'checked' : ''} ${dis()}> 신규자 투입 작업</label></div></div>`).join('')}
+    ${editable() ? '<button data-add="item">+ 작업 추가</button>' : ''}</div>
+  <div class="card"><h2>상주 책임자 및 관리감독자 배치</h2>
+    ${f.staff.map((s, i) => `<div class="g" style="margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--line)">${inp(`staff.${i}.role`, '구분', '', 'list="roleList"')}${inp(`staff.${i}.name`, '근무자')}${inp(`staff.${i}.phone`, '비상연락처', '', 'inputmode="tel"')}
+      <span style="align-self:end">${editable() ? `<button class="sm warn" data-delstaff="${i}">삭제</button>` : ''}</span>${inp(`staff.${i}.duty`, '담당업무(R&R)', 's4', 'placeholder="구체적으로 작성"')}</div>`).join('')}
+    ${editable() ? '<button data-add="staff">+ 책임자 추가</button>' : ''}</div>
+  <div class="card"><h2>투입 장비 <small>계 ${f.equip.reduce((s, e) => s + (+e.count || 0), 0)}대 · 신규 ${f.equip.reduce((s, e) => s + (+e.newCount || 0), 0)}대</small></h2>
+    ${f.equip.map((e, i) => `<div class="row" style="border-left-color:#94a3b8"><div class="g">${inp(`equip.${i}.name`, '장비명', 's2', 'list="eqNameList" placeholder="예: 굴착기 06W"')}${inp(`equip.${i}.count`, '장비수(대)', '', 'type="number" min="0" inputmode="numeric"')}${inp(`equip.${i}.newCount`, '신규투입(대)', '', 'type="number" min="0" inputmode="numeric"')}
+      ${[['plan', '작업계획서'], ['docs', '장비관련 서류'], ['ndt', '비파괴 검사']].map(([k, l]) => `<label class="s2">${l}${chips(`equip.${i}.${k}`, ['YES', 'NO'], 'NO')}</label>`).join('')}
+      <span class="s2" style="align-self:end;text-align:right">${editable() ? `<button class="sm warn" data-delequip="${i}">장비 삭제</button>` : ''}</span></div></div>`).join('')}
+    ${editable() ? '<button data-add="equip">+ 장비 추가</button>' : ''}
+    <p class="hint">장비 제출 서류: 건설기계 등록증 · 장비보험 · 장비기사 면허·기초안전교육 · 사업자등록증 · 임대차계약서 · 운전원 상해보험 · 비파괴 관련 서류</p></div>
+  ${lists()}`;
+}
+const lists = () => `<datalist id="zoneList">${C.zones.map(z => `<option value="${U.esc(z.n)}">`).join('')}</datalist>
+  <datalist id="roleList">${['소장', '관리', '공사1', '공사2', '안전'].map(r => `<option value="${r}">`).join('')}</datalist>
+  <datalist id="leaderList">${[...new Set(Object.values(favs).map(x => x.leader).filter(Boolean))].map(v => `<option value="${U.esc(v)}">`).join('')}</datalist>
+  <datalist id="eqNameList">${['굴착기 06W', '굴착기 10W', '굴착기 30톤', '천공기', '항타기', '기중기', '살수차', '덤프트럭', '로더', '롤러', '고소작업차', '지게차'].map(v => `<option value="${v}">`).join('')}</datalist>`;
+
+/* ── 작업(변경)계획서 ── */
+function renderEquip() {
+  if (!eqId) {
+    const ids = Object.keys(eqList).sort((a, b) => ((eqList[b].form || {}).from || '').localeCompare((eqList[a].form || {}).from || ''));
+    $('form').innerHTML = `<div class="card"><h2>작업(변경)계획서 <small>장비별로 1장</small></h2><div class="list">
+      ${ids.length ? ids.map(id => { const e = eqList[id], f = e.form || {}; return `<div class="it"><span><b>${U.esc(f.machine || '장비명 없음')}</b> ${U.esc(f.regNo || '')} <span class="tag">${U.esc(f.from || '')} ~ ${U.esc(f.to || '')}</span> ${badge(e.state && e.state.status)}</span><span><button class="sm" data-open="${id}">열기</button> <button class="sm" data-copyeq="${id}">복사해서 새로</button></span></div>`; }).join('') : '<p class="empty">아직 작성한 작업계획서가 없습니다.</p>'}
+      </div><button class="pri" data-neweq="1" style="margin-top:10px">+ 새 작업계획서</button></div>`;
+    return;
+  }
+  const f = form;
+  $('form').innerHTML = notice() + `<div class="quick"><button data-close="1">← 목록</button></div>
+  <div class="card"><h2>작업 구분</h2><span class="chips ${mc('kinds')}">${EQ_KINDS.map(k => `<button type="button" class="${f.kinds.includes(k) ? 'on' : ''}" data-kind="${k}" ${dis()}>${k}</button>`).join('')}</span></div>
+  <div class="card"><h2>장비 · 인원</h2><div class="g">
+    ${inp('machine', '건설기계명', 's2', 'placeholder="예: 굴착기(장비오거)"')}${inp('regNo', '등록번호(차량번호)', 's2')}
+    ${inp('from', '사용 시작', '', 'type="date"')}${inp('to', '사용 종료', '', 'type="date"')}${inp('writeDate', '작성일자', 's2', 'type="date"')}
+    ${inp('place', '사용장소', 's4', 'list="zoneList"')}${inp('director', '작업지휘자(협력회사)', 's2')}${inp('signal', '신호수(유도자)', 's2')}
+    ${inp('operator', '운전원')}${inp('licenseType', '면허(자격) 종류')}${inp('licenseNo', '면허번호', 's2')}</div></div>
+  <div class="card"><h2>사전조사</h2><div class="g">${SURVEY.map(([k, l]) => inp('survey.' + k, l, 's2', 'placeholder="해당 없으면 \'무\'"')).join('')}</div></div>
+  <div class="card"><h2>양중물 <small>${f.kinds.includes('중량물 취급') ? '중량물 취급 — 필수' : '해당 시 작성'}</small></h2>
+    ${f.lifts.map((l, i) => `<div class="g" style="margin-bottom:8px">${inp(`lifts.${i}.kind`, '양중물 종류', 's2')}${inp(`lifts.${i}.max`, '최대 중량', '', 'placeholder="예: 0.1t"')}<label>안전성${chips(`lifts.${i}.ok`, ['OK', 'NO'], 'NO')}</label></div>`).join('')}
+    ${editable() && f.lifts.length < 2 ? '<button class="sm" data-add="lift">+ 양중물 추가</button>' : ''}</div>
+  <div class="card"><h2>세부작업방법</h2><div class="g">${area('method', '', 's4', 'style="min-height:110px" placeholder="1. 장비 반입&#10;2. 장비 점검 및 작업구역 설정"')}</div></div>
+  <div class="card"><h2>중점안전관리사항 점검</h2><table class="t"><tbody>
+    ${CHECKS.map((c, i) => `<tr><td>${i + 1}. ${U.esc(c)}</td><td style="width:140px">${chips('checks.' + i, ['양호', '불량'], '불량')}</td></tr>`).join('')}</tbody></table>
+    ${editable() ? '<button class="sm" data-allgood="1" style="margin-top:8px">모두 양호</button>' : ''}</div>
+  <div class="card"><h2>작업계획도</h2><p class="hint" style="margin:0">배치도에 작업위치·신호수·작업지휘자·장비이동경로를 표시하세요. 속도제한 20km/h 이하.</p>
+    <p class="mut ${mc('map.work')}" style="margin:6px 0 0">작업위치 ${f.map.work.length} · 신호수 ${f.map.signal.length} · 작업지휘자 ${f.map.director.length} · 이동경로 ${f.map.route.length}점</p></div>
+  ${status() === 'draft' && !editingChange ? '<p style="text-align:right"><button class="sm warn" data-deleq="1">이 작업계획서 삭제</button></p>' : ''}${lists()}`;
+}
+
+/* ── 제출 내역 ── */
+async function renderHist() {
+  $('bar').innerHTML = ''; $('tools').innerHTML = ''; $('hint').textContent = ''; map.render([]);
+  $('form').innerHTML = '<div class="card"><p class="empty">불러오는 중…</p></div>';
+  const idx = await DB.get('coIndex/' + me.key) || {};
+  const dates = Object.keys(idx).sort().reverse().slice(0, 40);
+  const states = await Promise.all(dates.map(d => DB.get(`plans/${d}/${me.key}/state`)));
+  $('form').innerHTML = `<div class="card"><h2>명일 안전작업계획서 제출 내역 <small>최근 ${dates.length}건</small></h2><div class="list">
+    ${dates.length ? dates.map((d, i) => `<div class="it"><span><b>${d}</b> (${U.dow(d)}) ${badge(states[i] && states[i].status)} ${states[i] && states[i].cancelReason ? `<span class="tag">사유: ${U.esc(states[i].cancelReason)}</span>` : ''}</span><button class="sm" data-goto="${d}">열기</button></div>`).join('') : '<p class="empty">아직 제출한 내용이 없습니다.</p>'}</div></div>`;
+}
+
+/* ── 안내문 ── */
+function notice() {
+  const s = doc && doc.state || {};
+  if (editingChange) return `<div class="notice chg"><b>변경 요청 작성 중</b> — 바꿀 내용을 고친 뒤 아래 ‘변경 요청 보내기’를 누르세요. 원청 안전관리자가 승인하면 확정됩니다.</div>`;
+  let h = '';
+  if (s.status === 'confirmed') h += `<div class="notice lock"><b>확정됨</b> ${U.fmtTime(s.confirmedAt)} — 내용을 고칠 수 없습니다. 바뀐 내용이 있으면 ‘변경 요청’을 하세요.${s.approvedAt ? ` (변경 승인 ${U.fmtTime(s.approvedAt)})` : ''}</div>`;
+  if (s.status === 'change') h += `<div class="notice chg"><b>변경 승인 대기</b> ${U.fmtTime(s.requestedAt)} — 사유: ${U.esc(doc.change && doc.change.reason)}<br>원청 안전관리자가 검토 중입니다. 아래는 확정된 기존 내용입니다.</div>`;
+  if (s.status === 'cancelled') h += `<div class="notice cxl"><b>작업취소</b> ${U.fmtTime(s.cancelledAt)} — 사유: ${U.esc(s.cancelReason)}</div>`;
+  if (s.rejectReason && s.status === 'confirmed') h += `<div class="notice rej"><b>변경 요청 반려</b> ${U.fmtTime(s.rejectedAt)} — ${U.esc(s.rejectReason)}</div>`;
+  return h;
+}
+
+/* ── 배치도 ── */
+function renderMap() {
+  if (!form) { map.render([]); map.draw(null); $('tools').innerHTML = ''; $('hint').textContent = tab === 'equip' ? '작업계획서를 열면 작업계획도를 그릴 수 있습니다' : ''; return; }
+  const ed = editable(), shapes = [];
+  if (tab === 'daily') {
+    $('mapTitle').textContent = '작업 구간';
+    form.items.forEach((it, i) => it.regions.forEach((r, ri) => shapes.push({ t: 'rect', ...r, c: COLORS[i % 10], lb: String(i + 1), dim: act != null && act !== i, del: ed && act === i ? () => it.regions.splice(ri, 1) : null })));
+    map.render(shapes);
+    if (ed && act != null) {
+      map.draw('rect', r => { form.items[act].regions.push(r); if (!form.items[act].loc) form.items[act].loc = r.z; autosave(); render(); });
+      $('tools').innerHTML = '<span class="hint" style="margin:0;align-self:center">구역:</span>' + C.zones.map(z => `<button data-zone="${U.esc(z.n)}">${U.esc(z.n)}</button>`).join('');
+      $('hint').textContent = `${act + 1}번 작업 — 배치도에서 끌어서 구간을 그리거나 구역 버튼을 누르세요`; $('hint').className = 'hint on';
+    } else { map.draw(null); $('tools').innerHTML = ''; $('hint').textContent = ed ? '작업 카드의 ‘배치도에 구간 표시’를 누른 뒤 그리세요' : ''; $('hint').className = 'hint'; }
+  } else {
+    $('mapTitle').textContent = '작업계획도';
+    map.render(equipShapes(form, ed, () => { autosave(); render(); }));
+    if (ed) {
+      map.draw(mapMode === 'rect' ? 'rect' : 'point', s => { if (s.t === 'rect') form.map.work.push(s); else form.map[mapMode].push({ x: s.x, y: s.y }); if (s.t === 'rect' && !form.place) form.place = s.z; autosave(); render(); });
+      $('tools').innerHTML = [['rect', '작업위치(끌기)'], ['signal', '신호수(누르기)'], ['director', '작업지휘자(누르기)'], ['route', '이동경로(차례로 누르기)']].map(([m, l]) => `<button class="${mapMode === m ? 'on' : ''}" data-mode="${m}">${l}</button>`).join('') + (form.map.route.length ? '<button data-clrroute="1">경로 지우기</button>' : '');
+      $('hint').textContent = { rect: '작업 구간을 끌어서 그리세요', signal: '신호수 위치를 누르세요', director: '작업지휘자 위치를 누르세요', route: '장비 이동경로를 순서대로 누르세요' }[mapMode]; $('hint').className = 'hint on';
+    } else { map.draw(null); $('tools').innerHTML = ''; $('hint').textContent = ''; }
+  }
+}
+
+/* ── 상태 바 ── */
+function renderBar() {
+  if (!form) { $('bar').innerHTML = ''; return; }
+  const st = status(), m = missing(), b = [];
+  let info = badge(editingChange ? 'change' : st);
+  if (st === 'draft' && !editingChange) info += ` <span>${lastSaved ? '자동 저장됨 ' + new Date(lastSaved).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) : '입력하면 자동 저장됩니다'}</span>`;
+  if (editable() && m.length) info += ` <a data-gomiss="1">필수 ${m.length}개 미작성</a>`;
+  b.push('<button class="sm" data-export="1">양식 내려받기</button>');
+  if (editingChange) b.push('<button data-cancelchg="1">변경 그만두기</button>', `<button class="pri" data-sendchg="1">변경 요청 보내기</button>`);
+  else if (st === 'draft') { if (doc && doc.form) b.push('<button class="warn" data-cancelwork="1">작업취소</button>'); b.push(`<button class="ok" data-confirm="1">확정</button>`); }
+  else if (st === 'confirmed') b.push('<button class="warn" data-cancelwork="1">작업취소</button>', '<button class="pri" data-startchg="1">변경 요청</button>');
+  else if (st === 'change') b.push('<button class="warn" data-cancelwork="1">작업취소</button>', '<button data-withdraw="1">변경 요청 철회</button>');
+  $('bar').innerHTML = `<span class="st">${info}</span>${b.join('')}`;
+}
+function render() {
+  if (tab === 'hist') return;
+  missSet = new Set(missing().map(x => x.path));
+  if (tab === 'daily') renderDaily(); else renderEquip();
+  renderMap(); renderBar();
+}
+
+/* ── 저장 ── */
+const basePath = () => tab === 'daily' ? `plans/${date}/${me.key}` : 'equip/' + eqId;
+function autosave() {
+  if (!form || status() !== 'draft' || editingChange) return;
+  clearTimeout(saveT);
+  saveT = setTimeout(async () => {
+    try {
+      if (tab === 'daily') await DB.update({ [basePath() + '/form']: form, [basePath() + '/state']: { status: 'draft', updatedAt: Date.now() }, [`coIndex/${me.key}/${date}`]: true });
+      else if (!doc || !doc.coKey) await DB.set(basePath(), { coKey: me.key, company: me.name, form, state: { status: 'draft', updatedAt: Date.now() } });
+      else await DB.update({ [basePath() + '/form']: form, [basePath() + '/state/updatedAt']: Date.now() });
+      lastSaved = Date.now(); renderBar();
+    } catch (e) { U.toast('저장 실패: ' + e.message); }
+  }, 900);
+}
+const log = (type, reason) => ({ [`${basePath()}/log/${DB.key()}`]: { type, reason: reason || '', by: me.name, at: Date.now() } });
+
+/* ── 확인 창 ── */
+function ask({ title, body, needReason, okText, okCls = 'pri' }) {
+  return new Promise(res => {
+    const w = document.createElement('div'); w.className = 'modal';
+    w.innerHTML = `<div class="card"><h2>${title}</h2><p>${body}</p>${needReason ? `<label>사유 (필수)<textarea id="mReason" placeholder="${U.esc(needReason)}"></textarea></label>` : ''}
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button id="mNo">닫기</button><button class="${okCls}" id="mOk">${okText}</button></div></div>`;
+    document.body.appendChild(w);
+    const close = v => { w.remove(); res(v); };
+    w.querySelector('#mNo').onclick = () => close(null);
+    w.querySelector('#mOk').onclick = () => { const r = needReason ? w.querySelector('#mReason').value.trim() : true; if (needReason && !r) { U.toast('사유를 적어 주세요'); return; } close(r); };
+    if (needReason) w.querySelector('#mReason').focus();
+  });
+}
+function goMissing() {
+  showMiss = true; render();
+  const first = missing()[0]; if (!first) return;
+  const m = first.path.match(/^items\.(\d+)\.regions$/);
+  if (m) { act = +m[1]; render(); document.getElementById('map').scrollIntoView({ behavior: 'smooth', block: 'center' }); U.toast(first.label + ' — 배치도에 표시하세요'); return; }
+  if (/^map\./.test(first.path)) { mapMode = { 'map.work': 'rect', 'map.signal': 'signal', 'map.director': 'director' }[first.path]; render(); document.getElementById('map').scrollIntoView({ behavior: 'smooth', block: 'center' }); U.toast(first.label); return; }
+  const el = document.querySelector(`[data-p="${first.path}"], [data-chipwrap="${first.path}"], [data-chip="${first.path}"]`) || document.querySelector('.miss');
+  if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (el.focus) el.focus({ preventScroll: true }); }
+  U.toast('필수 항목: ' + first.label);
+}
+
+/* ── 동작 ── */
+async function act_(name, b) {
+  const st = status(), P = basePath();
+  if (name === 'export') {
+    try { if (tab === 'daily') { const over = await exportDaily(form, { company: me.name, date }); if (over) U.toast(`양식 칸보다 많은 ${over}건은 마지막 칸에 합쳐 적었습니다`); } else await exportEquip(form, { company: me.name, chief: '' }); }
+    catch (e) { U.toast(e.message); } return;
+  }
+  if (name === 'confirm') {
+    if (missing().length) { goMissing(); return; }
+    if (!(await ask({ title: '확정할까요?', body: '확정하면 더 이상 수정할 수 없습니다. 이후 바뀌는 내용은 ‘변경 요청’으로 원청 안전관리자 승인을 받아야 합니다.', okText: '확정', okCls: 'ok' }))) return;
+    clearTimeout(saveT);
+    const base = tab === 'daily' ? { [`coIndex/${me.key}/${date}`]: true } : (!doc || !doc.coKey ? null : {});
+    if (base === null) await DB.set(P, { coKey: me.key, company: me.name, form, state: { status: 'draft' } });
+    await DB.update({ ...(base || {}), [P + '/form']: form, [P + '/state']: { status: 'confirmed', confirmedAt: Date.now(), confirmedBy: me.name }, ...log('확정') });
+    showMiss = false; U.toast('확정했습니다'); if (tab === 'equip') loadEquipList();
+  }
+  if (name === 'cancelwork') {
+    const r = await ask({ title: '작업취소', body: tab === 'daily' ? `${date} 작업을 취소합니다.` : '이 장비 작업을 취소합니다.', needReason: '예: 우천으로 작업 중지', okText: '작업취소', okCls: 'warn' });
+    if (!r) return;
+    const upd = { [P + '/state']: { ...(doc.state || {}), status: 'cancelled', cancelReason: r, cancelledAt: Date.now(), cancelledBy: me.name, prevStatus: st }, ...log('작업취소', r) };
+    if (doc.state && doc.state.pendingId) { upd['pending/' + doc.state.pendingId] = null; upd[P + '/change'] = null; }
+    await DB.update(upd); editingChange = false; U.toast('작업취소로 처리했습니다');
+  }
+  if (name === 'startchg') { editingChange = true; form = normDaily && tab === 'daily' ? normDaily(doc.form) : normEquip(doc.form); showMiss = false; render(); U.toast('바꿀 내용을 고친 뒤 ‘변경 요청 보내기’를 누르세요'); }
+  if (name === 'cancelchg') { editingChange = false; form = tab === 'daily' ? normDaily(doc.form) : normEquip(doc.form); render(); }
+  if (name === 'sendchg') {
+    if (missing().length) { goMissing(); return; }
+    if (JSON.stringify(form) === JSON.stringify(tab === 'daily' ? normDaily(doc.form) : normEquip(doc.form))) { U.toast('바뀐 내용이 없습니다'); return; }
+    const r = await ask({ title: '변경 요청', body: '원청 안전관리자에게 알림이 갑니다. 승인되면 변경 내용으로 확정됩니다.', needReason: '예: 장비 고장으로 굴착기 교체', okText: '변경 요청 보내기' });
+    if (!r) return;
+    const pid = DB.key(), f = form;
+    await DB.update({ [P + '/change']: { reason: r, at: Date.now(), by: me.name, form: f }, [P + '/state']: { ...(doc.state || {}), status: 'change', requestedAt: Date.now(), pendingId: pid, rejectReason: null, rejectedAt: null },
+      ['pending/' + pid]: { kind: tab, path: P, coKey: me.key, company: me.name, date: tab === 'daily' ? date : f.from, title: tab === 'daily' ? '명일 안전작업계획서' : '작업계획서 · ' + f.machine, reason: r, at: Date.now() }, ...log('변경요청', r) });
+    editingChange = false; U.toast('변경 요청을 보냈습니다. 승인되면 확정됩니다');
+  }
+  if (name === 'withdraw') {
+    if (!(await ask({ title: '변경 요청 철회', body: '요청을 거두고 기존 확정 내용으로 돌아갑니다.', okText: '철회' }))) return;
+    await DB.update({ [P + '/change']: null, ['pending/' + doc.state.pendingId]: null, [P + '/state']: { ...doc.state, status: 'confirmed', pendingId: null }, ...log('변경철회') });
+  }
+}
+
+function bindForm() {
+  const F = $('form');
+  F.addEventListener('input', e => { const p = e.target.dataset.p; if (!p || !form) return; U.setPath(form, p, e.target.type === 'checkbox' ? e.target.checked : e.target.value); autosave(); if (showMiss) { missSet = new Set(missing().map(x => x.path)); e.target.classList.toggle('miss', missSet.has(p)); } renderBar(); });
+  F.addEventListener('change', e => { if (e.target.dataset.p && /workers|count|isNew|workType/.test(e.target.dataset.p)) render(); });
+  root.addEventListener('click', async e => {
+    const b = e.target.closest('button,a'); if (!b) return; const d = b.dataset;
+    if (d.chip) { U.setPath(form, d.chip, d.v); autosave(); render(); return; }
+    if (d.add === 'item') { form.items.push(blankItem()); act = form.items.length - 1; autosave(); render(); return; }
+    if (d.add === 'staff') { form.staff.push({ role: '', name: '', phone: '', duty: '' }); autosave(); render(); return; }
+    if (d.add === 'equip') { form.equip.push({ name: '', count: '', newCount: '', plan: '', docs: '', ndt: '' }); autosave(); render(); return; }
+    if (d.add === 'lift') { form.lifts.push({ kind: '', max: '', ok: '' }); autosave(); render(); return; }
+    if (d.delitem != null) { form.items.splice(+d.delitem, 1); if (!form.items.length) form.items.push(blankItem()); act = null; autosave(); render(); return; }
+    if (d.dup != null) { form.items.splice(+d.dup + 1, 0, U.clone(form.items[+d.dup])); autosave(); render(); return; }
+    if (d.delstaff != null) { form.staff.splice(+d.delstaff, 1); autosave(); render(); return; }
+    if (d.delequip != null) { form.equip.splice(+d.delequip, 1); autosave(); render(); return; }
+    if (d.act != null) { act = act === +d.act ? null : +d.act; render(); return; }
+    if (d.zone) { const z = C.zones.find(z => z.n === d.zone); form.items[act].regions.push({ x: z.x, y: z.y, w: z.w, h: z.h, z: z.n }); if (!form.items[act].loc) form.items[act].loc = z.n; autosave(); render(); return; }
+    if (d.mode) { mapMode = d.mode; renderMap(); return; }
+    if (d.clrroute) { form.map.route = []; autosave(); render(); return; }
+    if (d.kind) { const k = form.kinds, i = k.indexOf(d.kind); i < 0 ? k.push(d.kind) : k.splice(i, 1); autosave(); render(); return; }
+    if (d.allgood) { form.checks = CHECKS.map(() => '양호'); autosave(); render(); return; }
+    if (d.fav != null) { const it = U.clone(form.items[+d.fav]); if (!it.sub && !it.content) { U.toast('세부공종이나 작업 내용을 먼저 입력하세요'); return; } await DB.set(`prefs/${me.key}/fav/${DB.key()}`, it); U.toast('자주 쓰는 작업에 저장했습니다'); return; }
+    if (d.q === 'fav') return pickFav();
+    if (d.q === 'recent') return pickRecent();
+    if (d.gomiss) return goMissing();
+    if (d.neweq) { eqId = DB.key(); editingChange = false; showMiss = false; mapMode = 'rect'; preset = blankEquip(date); open(); return; }
+    if (d.copyeq) { const src = eqList[d.copyeq].form; eqId = DB.key(); editingChange = false; showMiss = false; preset = { ...U.clone(src), from: date, to: date, writeDate: U.iso(new Date()), checks: CHECKS.map(() => '') }; open(); autosave(); U.toast('복사했습니다 — 사용기간과 점검 결과를 확인하세요'); return; }
+    if (d.open) { eqId = d.open; editingChange = false; showMiss = false; open(); return; }
+    if (d.close) { eqId = null; editingChange = false; open(); return; }
+    if (d.deleq) { if (!d.sure) { b.dataset.sure = '1'; b.textContent = '한 번 더 누르면 삭제'; return; } await DB.set('equip/' + eqId, null); eqId = null; open(); U.toast('삭제했습니다'); return; }
+    if (d.goto) { date = d.goto; tab = 'daily'; open(); return; }
+    const name = ['export', 'confirm', 'cancelwork', 'startchg', 'cancelchg', 'sendchg', 'withdraw'].find(k => d[k]);
+    if (name) { b.disabled = true; try { await act_(name, b); } catch (x) { U.toast('처리 실패: ' + x.message); } b.disabled = false; if (form) render(); }
+  });
+}
+
+/* ── 반복 작업 줄이기: 최근 작성 · 자주 쓰는 작업 ── */
+async function pickRecent() {
+  const idx = await DB.get('coIndex/' + me.key) || {};
+  const dates = Object.keys(idx).filter(d => d !== date).sort().reverse().slice(0, 10);
+  if (!dates.length) { U.toast('불러올 지난 작성 내용이 없습니다'); return; }
+  const w = document.createElement('div'); w.className = 'modal';
+  w.innerHTML = `<div class="card"><h2>최근 작성 불러오기</h2><p class="mut">고른 날짜의 작업·책임자·장비를 그대로 가져옵니다(배치도 구간 포함). 가져온 뒤 바뀐 부분만 고치세요.</p><div class="list">${dates.map(d => `<div class="it"><span>${d} (${U.dow(d)})</span><button class="sm pri" data-pick="${d}">가져오기</button></div>`).join('')}</div><button class="wide" data-x="1">닫기</button></div>`;
+  document.body.appendChild(w);
+  w.onclick = async e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.pick) { const f = await DB.get(`plans/${b.dataset.pick}/${me.key}/form`); if (f) { form = normDaily(f); autosave(); render(); U.toast(b.dataset.pick + ' 내용을 가져왔습니다'); } } w.remove(); };
+}
+function pickFav() {
+  const ids = Object.keys(favs);
+  if (!ids.length) { U.toast('저장된 자주 쓰는 작업이 없습니다. 작업 카드의 ★ 로 저장하세요'); return; }
+  const w = document.createElement('div'); w.className = 'modal';
+  w.innerHTML = `<div class="card"><h2>자주 쓰는 작업</h2><div class="list">${ids.map(id => { const f = favs[id]; return `<div class="it"><span><b>${U.esc(f.sub || '')}</b> ${U.esc(f.loc || '')} · ${U.esc((f.content || '').slice(0, 30))}</span><span><button class="sm pri" data-add2="${id}">추가</button> <button class="sm warn" data-rm="${id}">✕</button></span></div>`; }).join('')}</div><button class="wide" data-x="1">닫기</button></div>`;
+  document.body.appendChild(w);
+  w.onclick = async e => { const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.add2) { const it = Object.assign(blankItem(), U.clone(favs[b.dataset.add2])); const empty = form.items.length === 1 && !form.items[0].content && !form.items[0].sub; if (empty) form.items = [it]; else form.items.push(it); autosave(); render(); U.toast('추가했습니다'); }
+    if (b.dataset.rm) { await DB.set(`prefs/${me.key}/fav/${b.dataset.rm}`, null); b.closest('.it').remove(); return; }
+    w.remove(); };
+}
+
+/* ── 시작 ── */
+(async () => {
+  await Auth.init();
+  const done = m => { me = m; shell(); };
+  const r = await Auth.resume();
+  if (r && r.kind === 'co') r.mustChange ? SP.pwScreen(root, done) : done(r);
+  else SP.loginScreen(root, 'co', done);
+})();
+}
+</script>
+</body>
+</html>

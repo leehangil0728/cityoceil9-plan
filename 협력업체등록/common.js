@@ -1,0 +1,417 @@
+/* 현장 작업계획 플랫폼 — 공통 모듈
+   로그인(원청: 사번 / 업체: 업체명, 초기 비밀번호 0000) · 저장(Firebase 또는 시험 모드) ·
+   양식 항목 · 필수 항목 검사 · 상태 · 배치도 · 원본 양식(xlsx/pptx)으로 내보내기 */
+(function () {
+'use strict';
+const C = window.PLAN_CONFIG;
+const FB = C.firebase || {};
+const ONLINE = !!(FB.apiKey && FB.databaseURL && window.firebase);
+const PW_SUFFIX = '#sos9';                       // Firebase 최소 6자 규칙 때문에 내부적으로 덧붙임
+const HDC_DOMAIN = '@hdc.' + C.emailDomain, CO_DOMAIN = '@co.' + C.emailDomain;
+
+/* ── 작은 도구 ─────────────────────────────── */
+const U = {
+  esc: s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),
+  pad: n => String(n).padStart(2, '0'),
+  iso: d => d.getFullYear() + '-' + U.pad(d.getMonth() + 1) + '-' + U.pad(d.getDate()),
+  addDays: (iso, n) => { const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return U.iso(d); },
+  dow: iso => '일월화수목금토'[new Date(iso + 'T00:00:00').getDay()],
+  clone: o => JSON.parse(JSON.stringify(o == null ? null : o)),
+  fmtTime: t => t ? new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '',
+  hex: s => [...new TextEncoder().encode(String(s).trim())].map(b => b.toString(16).padStart(2, '0')).join(''),
+  coKey: name => 'c' + U.hex(name),
+  empKey: no => 'e' + String(no).trim().replace(/[^0-9A-Za-z]/g, ''),
+  toast(msg) {
+    let t = document.getElementById('__toast');
+    if (!t) { t = document.createElement('div'); t.id = '__toast'; t.className = 'toast'; document.body.appendChild(t); }
+    t.textContent = msg; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 2600);
+  },
+  getPath(o, p) { return p.split('.').reduce((a, k) => a == null ? a : a[k], o); },
+  setPath(o, p, v) { const ks = p.split('.'); let x = o; ks.slice(0, -1).forEach(k => { if (x[k] == null) x[k] = {}; x = x[k]; }); x[ks[ks.length - 1]] = v; },
+  download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); },
+};
+
+/* ── 저장소: Firebase 또는 이 기기(시험 모드) ───────── */
+let fdb = null, fauth = null;
+const LS = 'siteplan_v2';
+// 시험 모드에서 한 화면에 협력업체·관리자 화면을 같이 띄워 시험할 때 저장 공간을 나눠 씀
+const SHARED = (() => { try { return window.parent !== window && window.parent.__SP_SHARED; } catch (e) { return null; } })();
+let tree = {}; try { tree = JSON.parse(localStorage.getItem(LS) || '{}'); } catch (e) {}
+if (SHARED) tree = SHARED.tree;
+const persist = () => { try { localStorage.setItem(LS, JSON.stringify(tree)); } catch (e) {} if (SHARED) SHARED.notify(); };
+const parts = p => String(p).split('/').filter(Boolean);
+const lget = p => { let n = tree; for (const k of parts(p)) { if (n == null || typeof n !== 'object') return null; n = n[k]; } return n === undefined ? null : U.clone(n); };
+const lwatchers = [];
+function lset(p, v) {
+  const ks = parts(p); let n = tree;
+  ks.slice(0, -1).forEach(k => { if (typeof n[k] !== 'object' || !n[k]) n[k] = {}; n = n[k]; });
+  if (v == null) delete n[ks[ks.length - 1]]; else n[ks[ks.length - 1]] = U.clone(v);
+}
+function lnotify(paths) { persist(); lwatchers.forEach(w => { if (paths.some(p => p.startsWith(w.p) || w.p.startsWith(p))) w.cb(lget(w.p)); }); }
+if (SHARED) SHARED.listeners.push(() => lwatchers.forEach(w => w.cb(lget(w.p))));
+
+const DB = {
+  online: ONLINE,
+  async get(p) { if (!fdb) return lget(p); return (await fdb.ref(p).once('value')).val(); },
+  async set(p, v) { if (!fdb) { lset(p, v); lnotify([p]); return; } return fdb.ref(p).set(v); },
+  async update(map) { if (!fdb) { Object.entries(map).forEach(([p, v]) => lset(p, v)); lnotify(Object.keys(map)); return; } return fdb.ref().update(map); },
+  key() { return fdb ? fdb.ref().push().key : 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); },
+  watch(p, cb) {
+    if (!fdb) { const w = { p, cb }; lwatchers.push(w); cb(lget(p)); return () => { const i = lwatchers.indexOf(w); if (i >= 0) lwatchers.splice(i, 1); }; }
+    const ref = fdb.ref(p), h = ref.on('value', s => cb(s.val()), e => console.warn('watch', p, e.message));
+    return () => ref.off('value', h);
+  },
+  async byCompany(root, coKey) {   // equip 처럼 coKey 로 거르는 목록
+    if (!fdb) { const all = lget(root) || {}; return Object.fromEntries(Object.entries(all).filter(([, v]) => v && v.coKey === coKey)); }
+    return (await fdb.ref(root).orderByChild('coKey').equalTo(coKey).once('value')).val() || {};
+  },
+};
+
+/* ── 로그인 ─────────────────────────────────── */
+const Auth = {
+  me: null,
+  async init() {
+    if (!ONLINE) return 'local';
+    firebase.initializeApp(FB);
+    fauth = firebase.auth(); fdb = firebase.database();
+    await new Promise(res => { const off = fauth.onAuthStateChanged(() => { off(); res(); }); });
+    return 'online';
+  },
+  async resume() {           // 새로고침 후 로그인 유지
+    if (ONLINE) { const u = fauth.currentUser; if (!u) return null; return this._profile(u.uid, u.email); }
+    const s = sessionGet(); return s ? this._profile(s.uid, s.email) : null;
+  },
+  emailOf(kind, id) { return kind === 'hdc' ? U.empKey(id) + HDC_DOMAIN : U.coKey(id) + CO_DOMAIN; },
+  async login(kind, id, pw) {
+    id = String(id || '').trim(); pw = String(pw || '');
+    if (!id || !pw) throw new Error(kind === 'hdc' ? '사번과 비밀번호를 입력하세요' : '업체명과 비밀번호를 입력하세요');
+    const email = this.emailOf(kind, id);
+    let uid, created = false;
+    if (ONLINE) {
+      try { uid = (await fauth.signInWithEmailAndPassword(email, pw + PW_SUFFIX)).user.uid; }
+      catch (e) {
+        if (pw !== '0000') throw new Error('비밀번호가 맞지 않습니다');
+        try { uid = (await fauth.createUserWithEmailAndPassword(email, pw + PW_SUFFIX)).user.uid; created = true; }
+        catch (e2) { throw new Error(e2.code === 'auth/email-already-in-use' ? '비밀번호가 맞지 않습니다 (이미 비밀번호를 바꾼 계정입니다)' : '로그인 실패: ' + e2.message); }
+      }
+    } else {
+      const acc = lget('__auth/' + email.replace(/[.@]/g, '_'));
+      if (acc) { if (acc.pw !== pw) throw new Error('비밀번호가 맞지 않습니다'); uid = acc.uid; }
+      else { if (pw !== '0000') throw new Error('비밀번호가 맞지 않습니다'); uid = 'u' + Date.now().toString(36); lset('__auth/' + email.replace(/[.@]/g, '_'), { pw, uid }); persist(); created = true; }
+      sessionSet({ uid, email });
+    }
+    // 등록된 사번/업체인지 확인 (원청은 명단이 비어 있으면 첫 로그인자가 관리자가 됨)
+    const key = email.split('@')[0];
+    if (kind === 'hdc') {
+      const staff = await DB.get('staff');
+      if (!staff || !Object.keys(staff).length) { await DB.update({ ['users/' + uid]: { mustChange: true, kind, key }, ['staff/' + key]: { no: id, name: '', title: '최초 관리자', addedAt: Date.now() } }); created = false; }
+      else if (!staff[key]) { await this._reject(created); throw new Error('등록되지 않은 사번입니다. 원청 관리자에게 등록을 요청하세요'); }
+    } else {
+      const co = await DB.get('companies/' + key);
+      if (!co) { await this._reject(created); throw new Error('등록되지 않은 업체입니다. 원청 안전관리자에게 등록을 요청하세요'); }
+    }
+    if (created) await DB.set('users/' + uid, { mustChange: true, kind, key });
+    return this._profile(uid, email);
+  },
+  async _reject(created) {
+    if (ONLINE) { try { if (created) await fauth.currentUser.delete(); else await fauth.signOut(); } catch (e) { await fauth.signOut(); } }
+    else sessionSet(null);
+  },
+  async _profile(uid, email) {
+    const key = email.split('@')[0], kind = email.endsWith(HDC_DOMAIN) ? 'hdc' : 'co';
+    const p = await DB.get('users/' + uid) || {};
+    const info = kind === 'hdc' ? await DB.get('staff/' + key) : await DB.get('companies/' + key);
+    if (!info) { await this.logout(); return null; }
+    this.me = { uid, email, key, kind, mustChange: p.mustChange !== false, name: kind === 'hdc' ? (info.name || info.no) : info.name, no: info.no || '', title: info.title || '' };
+    return this.me;
+  },
+  async changePassword(npw, npw2) {
+    npw = String(npw || '');
+    if (npw.length < 4) throw new Error('비밀번호는 4자 이상으로 정하세요');
+    if (npw === '0000') throw new Error('초기 비밀번호(0000)와 다른 비밀번호로 정하세요');
+    if (npw !== npw2) throw new Error('두 번 입력한 비밀번호가 다릅니다');
+    if (ONLINE) await fauth.currentUser.updatePassword(npw + PW_SUFFIX);
+    else { const k = '__auth/' + this.me.email.replace(/[.@]/g, '_'); lset(k, { ...lget(k), pw: npw }); persist(); }
+    await DB.set('users/' + this.me.uid + '/mustChange', false);
+    this.me.mustChange = false;
+  },
+  async logout() { this.me = null; if (ONLINE) await fauth.signOut(); else sessionSet(null); },
+};
+function sessionGet() { try { return JSON.parse(sessionStorage.getItem('siteplan_session') || 'null'); } catch (e) { return window.__session || null; } }
+function sessionSet(v) { window.__session = v; try { v ? sessionStorage.setItem('siteplan_session', JSON.stringify(v)) : sessionStorage.removeItem('siteplan_session'); } catch (e) {} }
+
+/* ── 상태 ─────────────────────────────────── */
+const STATUS = {
+  draft: { t: '작성중', c: '#b36b00', bg: '#fff4e0' },
+  confirmed: { t: '확정', c: '#11845b', bg: '#e4f4ec' },
+  change: { t: '변경 승인대기', c: '#7a3fd1', bg: '#efe8fb' },
+  cancelled: { t: '작업취소', c: '#d93025', bg: '#fdecea' },
+};
+const badge = st => { const s = STATUS[st || 'draft']; return `<span class="badge" style="color:${s.c};background:${s.bg}">${s.t}</span>`; };
+
+/* ── 양식 항목 ─────────────────────────────── */
+const EQ_KINDS = ['굴착 작업', '차량계 건설기계', '하역운반기계', '중량물 취급'];
+const CHECKS = ['작업장소의 지반 및 지장물 상태를 파악여부 확인', '운행경로의 지정 및 작업지휘자, 신호수(유도원)의 배치 확인', '작업구간 타근로자 접근통제 조치의 확인', '전도등의 방지조치 확인(갓길의 붕괴방지, 도로 폭)', '과부하방지장치, 권과방지장치등 방호장치의 작동유무', '제동/조종/하역/유압 장치 및 바퀴의 기능 이상 유무', '전도/후미/방향지시기 및 경보장치 기능 이상 유무', '고압선 등 작업반경내 장애물과의 접촉위험 시상 유무'];
+const SURVEY = [['terrain', '작업구간 지형 및 지반상태'], ['shape', '형상·지질 및 지층의 상태'], ['crack', '균열·함수·용수 및 동결의 유무 또는 상태'], ['buried', '매설물 등의 유무 또는 상태'], ['water', '지반의 지하수위 상태']];
+const blankItem = () => ({ loc: '', sub: '', content: '', measure: '', workers: '', leader: '', isNew: false, regions: [] });
+const blankDaily = () => ({ workType: '', writer: '', chief: '', items: [blankItem()], staff: [{ role: '소장', name: '', phone: '', duty: '' }], equip: [] });
+const blankEquip = from => ({ kinds: [], writeDate: U.iso(new Date()), machine: '', regNo: '', from: from || '', to: from || '', place: '', director: '', signal: '', operator: '', licenseType: '', licenseNo: '', survey: {}, lifts: [{ kind: '', max: '', ok: '' }], method: '', checks: CHECKS.map(() => ''), map: { work: [], signal: [], director: [], route: [] } });
+function normDaily(f) { f = Object.assign(blankDaily(), U.clone(f) || {}); f.items = (f.items || []).map(i => Object.assign(blankItem(), i, { regions: i.regions || [] })); if (!f.items.length) f.items = [blankItem()]; f.staff = f.staff || []; f.equip = f.equip || []; return f; }
+function normEquip(f) { const b = blankEquip(); f = Object.assign(b, U.clone(f) || {}); f.map = Object.assign({ work: [], signal: [], director: [], route: [] }, f.map || {}); f.checks = CHECKS.map((_, i) => (f.checks || [])[i] || ''); f.lifts = f.lifts && f.lifts.length ? f.lifts : [{ kind: '', max: '', ok: '' }]; f.survey = f.survey || {}; f.kinds = f.kinds || []; return f; }
+
+/* ── 필수 항목 검사 → [{path, label}] ───────────── */
+const blank = v => v == null || String(v).trim() === '';
+function validateDaily(f) {
+  const m = [], need = (p, l) => { if (blank(U.getPath(f, p))) m.push({ path: p, label: l }); };
+  need('workType', '공종'); need('writer', '작성자'); need('chief', '책임자');
+  const items = f.items.filter(i => !blank(i.loc) || !blank(i.sub) || !blank(i.content));
+  if (!items.length) m.push({ path: 'items.0.content', label: '작업내용 1건 이상' });
+  f.items.forEach((it, i) => {
+    if (!items.includes(it) && f.items.length > 1) return;
+    [['loc', '작업위치'], ['sub', '세부공종'], ['content', '작업 내용'], ['measure', '안전관리대책'], ['leader', '작업팀장']].forEach(([k, l]) => need(`items.${i}.${k}`, `${i + 1}번 작업 ${l}`));
+    if (!(+it.workers > 0)) m.push({ path: `items.${i}.workers`, label: `${i + 1}번 작업 인원` });
+    if (!(it.regions || []).length) m.push({ path: `items.${i}.regions`, label: `${i + 1}번 작업 배치도 구간` });
+  });
+  if (!f.staff.length) m.push({ path: 'staff', label: '상주 책임자 1명 이상' });
+  f.staff.forEach((s, i) => { need(`staff.${i}.role`, `책임자 ${i + 1} 구분`); need(`staff.${i}.name`, `책임자 ${i + 1} 근무자`); need(`staff.${i}.phone`, `책임자 ${i + 1} 비상연락처`); });
+  f.equip.forEach((e, i) => { need(`equip.${i}.name`, `장비 ${i + 1} 장비명`); if (!(+e.count > 0)) m.push({ path: `equip.${i}.count`, label: `장비 ${i + 1} 대수` }); ['plan', 'docs', 'ndt'].forEach((k, j) => need(`equip.${i}.${k}`, `장비 ${i + 1} ${['작업계획서', '장비관련 서류', '비파괴 검사'][j]} 여부`)); });
+  return m;
+}
+function validateEquip(f) {
+  const m = [], need = (p, l) => { if (blank(U.getPath(f, p))) m.push({ path: p, label: l }); };
+  if (!f.kinds.length) m.push({ path: 'kinds', label: '작업 구분' });
+  [['machine', '건설기계명'], ['regNo', '등록번호'], ['from', '사용 시작일'], ['to', '사용 종료일'], ['place', '사용장소'], ['director', '작업지휘자'], ['signal', '신호수'], ['operator', '운전원'], ['licenseType', '면허 종류'], ['licenseNo', '면허번호'], ['method', '세부작업방법']].forEach(([k, l]) => need(k, l));
+  if (f.from && f.to && f.from > f.to) m.push({ path: 'to', label: '사용 종료일이 시작일보다 빠름' });
+  SURVEY.forEach(([k, l]) => need('survey.' + k, '사전조사: ' + l));
+  f.checks.forEach((v, i) => { if (blank(v)) m.push({ path: 'checks.' + i, label: `점검 ${i + 1}번 결과` }); });
+  if (f.kinds.includes('중량물 취급')) f.lifts.forEach((l, i) => { need(`lifts.${i}.kind`, `양중물 ${i + 1} 종류`); need(`lifts.${i}.max`, `양중물 ${i + 1} 최대중량`); need(`lifts.${i}.ok`, `양중물 ${i + 1} 안전성`); });
+  if (!f.map.work.length) m.push({ path: 'map.work', label: '작업계획도: 작업위치' });
+  if (!f.map.signal.length) m.push({ path: 'map.signal', label: '작업계획도: 신호수 위치' });
+  if (!f.map.director.length) m.push({ path: 'map.director', label: '작업계획도: 작업지휘자 위치' });
+  return m;
+}
+/* 변경 전/후 비교 → [{label, before, after}] */
+function diff(a, b, prefix = '') {
+  const out = [], LAB = { workType: '공종', writer: '작성자', chief: '책임자', loc: '작업위치', sub: '세부공종', content: '작업 내용', measure: '안전관리대책', workers: '인원', leader: '작업팀장', isNew: '신규자', regions: '배치도 구간', role: '구분', name: '이름/장비명', phone: '연락처', duty: '담당업무', count: '대수', newCount: '신규', plan: '작업계획서', docs: '서류', ndt: '비파괴', machine: '건설기계명', regNo: '등록번호', from: '사용 시작', to: '사용 종료', place: '사용장소', director: '작업지휘자', signal: '신호수', operator: '운전원', licenseType: '면허종류', licenseNo: '면허번호', method: '세부작업방법', kinds: '작업 구분', items: '작업', staff: '책임자', equip: '장비', lifts: '양중물', checks: '점검', survey: '사전조사', map: '작업계획도', kind: '종류', max: '최대중량', ok: '안전성' };
+  const keys = new Set([...Object.keys(a || {}), ...Object.keys(b || {})]);
+  keys.forEach(k => {
+    const x = (a || {})[k], y = (b || {})[k], lab = (prefix ? prefix + ' ' : '') + (/^\d+$/.test(k) ? (+k + 1) + '번' : (LAB[k] || k));
+    if (k === 'regions' || k === 'map' || k === 'kinds') { if (JSON.stringify(x || []) !== JSON.stringify(y || [])) out.push({ label: lab, before: k === 'kinds' ? (x || []).join(', ') : '(변경됨)', after: k === 'kinds' ? (y || []).join(', ') : '(배치도 수정)' }); return; }
+    if (x && typeof x === 'object' || y && typeof y === 'object') out.push(...diff(x || {}, y || {}, lab));
+    else if (String(x ?? '') !== String(y ?? '')) out.push({ label: lab, before: String(x ?? ''), after: String(y ?? '') });
+  });
+  return out;
+}
+
+/* ── 배치도 ─────────────────────────────────
+   shapes: {t:'rect',x,y,w,h,c,lb,dash,del} {t:'pin',x,y,c,lb,del} {t:'line',pts,c} */
+function MapView(el, opts = {}) {
+  el.classList.add('mapv');
+  el.innerHTML = `<img src="${opts.src || 'map.jpg'}" alt="현장 배치도" draggable="false"><svg viewBox="0 0 100 100" preserveAspectRatio="none"></svg><div class="mv-layer"></div>`;
+  const svg = el.querySelector('svg'), layer = el.querySelector('.mv-layer');
+  let dels = [], mode = null, onDraw = null, st = null, tmp = null;
+  const pct = e => { const r = el.getBoundingClientRect(); return { x: +Math.max(0, Math.min(100, (e.clientX - r.left) / r.width * 100)).toFixed(2), y: +Math.max(0, Math.min(100, (e.clientY - r.top) / r.height * 100)).toFixed(2) }; };
+  const api = {
+    render(shapes) {
+      dels = [];
+      svg.innerHTML = shapes.filter(s => s.t === 'line' && s.pts.length).map(s => `<polyline points="${s.pts.map(p => (+p.x) + ',' + (+p.y)).join(' ')}" fill="none" stroke="${s.c || '#7a3fd1'}" stroke-dasharray="2 1.2" vector-effect="non-scaling-stroke" style="stroke-width:3px"/>` + s.pts.map(p => `<circle cx="${+p.x}" cy="${+p.y}" r="0.8" fill="${s.c || '#7a3fd1'}"/>`).join('')).join('');
+      layer.innerHTML = shapes.filter(s => s.t !== 'line').map(s => {
+        const i = s.del ? dels.push(s.del) - 1 : -1, x = i >= 0 ? `<button class="mv-x" data-i="${i}" aria-label="지우기">✕</button>` : '';
+        return s.t === 'rect'
+          ? `<div class="mv-rect" style="left:${+s.x}%;top:${+s.y}%;width:${+s.w}%;height:${+s.h}%;border-color:${s.c};${s.dash ? 'border-style:dashed;' : ''}${s.dim ? 'opacity:.35;' : ''}"><span class="mv-lb" style="background:${s.c}">${U.esc(s.lb || '')}</span>${x}</div>`
+          : `<div class="mv-pin" style="left:${+s.x}%;top:${+s.y}%;background:${s.c}">${U.esc(s.lb || '')}${x}</div>`;
+      }).join('');
+    },
+    draw(m, cb) { mode = m; onDraw = cb; el.classList.toggle('mv-draw', !!m); },
+  };
+  layer.addEventListener('click', e => { const b = e.target.closest('.mv-x'); if (b) { e.stopPropagation(); dels[+b.dataset.i](); opts.onChange && opts.onChange(); } });
+  el.addEventListener('pointerdown', e => {
+    if (!mode || e.target.closest('.mv-x')) return;
+    const p = pct(e);
+    if (mode !== 'rect') { onDraw({ t: 'point', ...p }); return; }
+    st = p; tmp = document.createElement('div'); tmp.className = 'mv-tmp'; el.appendChild(tmp);
+    try { el.setPointerCapture(e.pointerId); } catch (x) {}
+  });
+  el.addEventListener('pointermove', e => { if (!st) return; const p = pct(e); Object.assign(tmp.style, { left: Math.min(st.x, p.x) + '%', top: Math.min(st.y, p.y) + '%', width: Math.abs(p.x - st.x) + '%', height: Math.abs(p.y - st.y) + '%' }); });
+  el.addEventListener('pointerup', e => {
+    if (!st) return; const p = pct(e); tmp.remove();
+    const r = { x: Math.min(st.x, p.x), y: Math.min(st.y, p.y), w: +Math.abs(p.x - st.x).toFixed(2), h: +Math.abs(p.y - st.y).toFixed(2) }; st = null;
+    if (r.w < 1.5 || r.h < 1.5) return;
+    const z = C.zones.slice(1).find(z => r.x + r.w / 2 >= z.x && r.x + r.w / 2 <= z.x + z.w && r.y + r.h / 2 >= z.y && r.y + r.h / 2 <= z.y + z.h);
+    r.z = z ? z.n : C.zones[0].n; onDraw({ t: 'rect', ...r });
+  });
+  return api;
+}
+const COLORS = ['#2f6fde', '#11845b', '#b36b00', '#7a3fd1', '#0f8b9e', '#c2410c', '#4d7c0f', '#be185d', '#334155', '#0369a1'];
+function equipShapes(f, editable, onChange) {
+  const m = f.map, del = editable ? (arr, i) => () => { arr.splice(i, 1); onChange && onChange(); } : () => null, out = [];
+  out.push({ t: 'line', pts: m.route, c: '#7a3fd1' });
+  m.work.forEach((r, i) => out.push({ t: 'rect', ...r, c: '#d93025', lb: '작업위치', del: editable ? del(m.work, i) : null }));
+  m.signal.forEach((p, i) => out.push({ t: 'pin', ...p, c: '#b36b00', lb: '신호수', del: editable ? del(m.signal, i) : null }));
+  m.director.forEach((p, i) => out.push({ t: 'pin', ...p, c: '#11845b', lb: '작업지휘자', del: editable ? del(m.director, i) : null }));
+  return out;
+}
+
+/* ── 원본 양식으로 내보내기 ─────────────────────── */
+async function loadTemplate(name) {
+  if (window.TEMPLATES && window.TEMPLATES[name]) { const b = atob(window.TEMPLATES[name]); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+  const r = await fetch('templates/' + name); if (!r.ok) throw new Error('양식 파일을 찾지 못했습니다(templates/' + name + ')'); return new Uint8Array(await r.arrayBuffer());
+}
+const XNS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+const colNum = ref => ref.replace(/\d+/g, '').split('').reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0);
+function xlSet(doc, ref, val) {
+  const rn = +ref.match(/\d+/)[0], sd = doc.getElementsByTagNameNS(XNS, 'sheetData')[0];
+  let row = [...sd.children].find(r => +r.getAttribute('r') === rn);
+  if (!row) { row = doc.createElementNS(XNS, 'row'); row.setAttribute('r', rn); sd.insertBefore(row, [...sd.children].find(r => +r.getAttribute('r') > rn) || null); }
+  let c = [...row.children].find(x => x.getAttribute('r') === ref);
+  if (!c) { c = doc.createElementNS(XNS, 'c'); c.setAttribute('r', ref); row.insertBefore(c, [...row.children].find(x => colNum(x.getAttribute('r')) > colNum(ref)) || null); }
+  while (c.firstChild) c.removeChild(c.firstChild);
+  c.removeAttribute('t');
+  if (val === '' || val == null) return;
+  if (typeof val === 'number') { const v = doc.createElementNS(XNS, 'v'); v.textContent = String(val); c.appendChild(v); return; }
+  c.setAttribute('t', 'inlineStr');
+  const is = doc.createElementNS(XNS, 'is'), t = doc.createElementNS(XNS, 't');
+  t.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve'); t.textContent = String(val); is.appendChild(t); c.appendChild(is);
+}
+const yn = v => v === 'YES' ? 'YES ■, NO □' : v === 'NO' ? 'YES □, NO ■' : 'YES □, NO □';
+async function exportDaily(form, meta) {
+  if (!window.JSZip) throw new Error('내보내기 도구를 불러오지 못했습니다(인터넷 연결 확인)');
+  const zip = await JSZip.loadAsync(await loadTemplate('daily.xlsx'));
+  const P = new DOMParser(), S = new XMLSerializer();
+  const wb = P.parseFromString(await zip.file('xl/workbook.xml').async('string'), 'application/xml');
+  const sheets = [...wb.getElementsByTagNameNS(XNS, 'sheet')];
+  const idx = sheets.findIndex(s => /명일/.test(s.getAttribute('name')) && /협력사/.test(s.getAttribute('name')));
+  const rid = sheets[idx].getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+  const rels = P.parseFromString(await zip.file('xl/_rels/workbook.xml.rels').async('string'), 'application/xml');
+  const target = [...rels.getElementsByTagName('Relationship')].find(r => r.getAttribute('Id') === rid).getAttribute('Target');
+  const path = 'xl/' + target.replace(/^\/?xl\//, '');
+  const doc = P.parseFromString(await zip.file(path).async('string'), 'application/xml');
+  const [y, mo, d] = meta.date.split('-');
+  xlSet(doc, 'B3', '현장명 : ' + C.siteName); xlSet(doc, 'H3', `작업일 : ${y.slice(2)} 년 ${mo} 월 ${d} 일`);
+  xlSet(doc, 'D4', meta.company); xlSet(doc, 'G4', form.workType); xlSet(doc, 'H4', '작성자 : ' + form.writer); xlSet(doc, 'J4', '책임자 ' + form.chief + ' (인)');
+  const fill = (rows, list) => {
+    const extra = list.slice(rows.length);
+    rows.forEach((r, i) => {
+      const it = list[i] || {};
+      let content = it.content || '';
+      if (i === rows.length - 1 && extra.length) content += '\n' + extra.map(e => `· ${e.loc} ${e.sub}: ${e.content} (${e.workers}명)`).join('\n');
+      xlSet(doc, 'B' + r, it.loc || ''); xlSet(doc, 'C' + r, it.sub || ''); xlSet(doc, 'D' + r, content); xlSet(doc, 'G' + r, it.measure || '');
+      xlSet(doc, 'J' + r, it.workers ? +it.workers + (i === rows.length - 1 ? extra.reduce((s, e) => s + (+e.workers || 0), 0) : 0) : ''); xlSet(doc, 'K' + r, it.leader || '');
+    });
+    return extra.length;
+  };
+  const items = form.items.filter(i => i.content || i.sub);
+  const over1 = fill([8, 10, 12, 14, 16, 18], items.filter(i => !i.isNew));
+  const over2 = fill([21, 23], items.filter(i => i.isNew));
+  xlSet(doc, 'J25', items.reduce((s, i) => s + (+i.workers || 0), 0));
+  const staffRows = [29, 30, 31, 32, 33, 34];
+  staffRows.forEach((r, i) => { const s = form.staff[i] || {}; xlSet(doc, 'B' + r, s.role || ''); xlSet(doc, 'C' + r, s.name || ''); xlSet(doc, 'D' + r, s.phone || ''); xlSet(doc, 'F' + r, s.duty ? 'ㆍ' + s.duty : ''); });
+  xlSet(doc, 'C35', form.staff.filter(s => s.name).length);
+  [38, 39, 40, 41, 42].forEach((r, i) => { const e = form.equip[i]; xlSet(doc, 'B' + r, e ? e.name : ''); xlSet(doc, 'C' + r, e ? +e.count || 0 : ''); xlSet(doc, 'D' + r, e ? +e.newCount || 0 : ''); xlSet(doc, 'E' + r, yn(e && e.plan)); xlSet(doc, 'F' + r, yn(e && e.docs)); xlSet(doc, 'G' + r, yn(e && e.ndt)); });
+  xlSet(doc, 'C43', form.equip.reduce((s, e) => s + (+e.count || 0), 0)); xlSet(doc, 'D43', form.equip.reduce((s, e) => s + (+e.newCount || 0), 0));
+  zip.file(path, S.serializeToString(doc));
+  // 계산 체인 제거(값을 직접 넣었으므로) · 이 시트를 열리게
+  if (zip.file('xl/calcChain.xml')) {
+    zip.remove('xl/calcChain.xml');
+    const ct = await zip.file('[Content_Types].xml').async('string'); zip.file('[Content_Types].xml', ct.replace(/<Override[^>]*calcChain[^>]*\/>/, ''));
+    zip.file('xl/_rels/workbook.xml.rels', (await zip.file('xl/_rels/workbook.xml.rels').async('string')).replace(/<Relationship[^>]*calcChain[^>]*\/>/, ''));
+  }
+  const bv = wb.getElementsByTagNameNS(XNS, 'workbookView')[0]; if (bv) { bv.setAttribute('activeTab', idx); bv.removeAttribute('firstSheet'); }
+  zip.file('xl/workbook.xml', S.serializeToString(wb));
+  for (const f of Object.keys(zip.files).filter(n => /^xl\/worksheets\/sheet\d+\.xml$/.test(n))) {
+    let s = await zip.file(f).async('string'); s = s.replace(/ tabSelected="1"/g, ''); if (f === path) s = s.replace(/<sheetView /, '<sheetView tabSelected="1" '); zip.file(f, s);
+  }
+  const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 }, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  U.download(blob, `명일안전작업계획서_${meta.company}_${meta.date}.xlsx`);
+  return over1 + over2;
+}
+const ANS = 'http://schemas.openxmlformats.org/drawingml/2006/main';
+function pSet(doc, tc, text) {
+  const body = tc.getElementsByTagNameNS(ANS, 'txBody')[0], ps = [...body.getElementsByTagNameNS(ANS, 'p')], p0 = ps[0];
+  const r0 = p0 && p0.getElementsByTagNameNS(ANS, 'r')[0];
+  const rPr = r0 ? r0.getElementsByTagNameNS(ANS, 'rPr')[0] : p0 && p0.getElementsByTagNameNS(ANS, 'endParaRPr')[0];
+  const pPr = p0 && p0.getElementsByTagNameNS(ANS, 'pPr')[0];
+  ps.forEach(p => body.removeChild(p));
+  String(text == null ? '' : text).split('\n').forEach(line => {
+    const p = doc.createElementNS(ANS, 'a:p'); if (pPr) p.appendChild(pPr.cloneNode(true));
+    const r = doc.createElementNS(ANS, 'a:r');
+    if (rPr) { const rp = doc.createElementNS(ANS, 'a:rPr'); [...rPr.attributes].forEach(a => rp.setAttribute(a.name, a.value)); [...rPr.childNodes].forEach(n => rp.appendChild(n.cloneNode(true))); r.appendChild(rp); }
+    const t = doc.createElementNS(ANS, 'a:t'); t.textContent = line; r.appendChild(t); p.appendChild(r); body.appendChild(p);
+  });
+}
+async function planPng(f, w = 1100) {
+  const img = new Image(); img.src = 'map.jpg';
+  await (img.decode ? img.decode().catch(() => new Promise(r => { img.onload = r; })) : new Promise(r => { img.onload = r; }));
+  const h = Math.round(w * img.naturalHeight / img.naturalWidth), cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const g = cv.getContext('2d'), X = v => v / 100 * w, Y = v => v / 100 * h;
+  g.drawImage(img, 0, 0, w, h); g.lineWidth = 6; g.font = 'bold 30px sans-serif';
+  if (f.map.route.length > 1) { g.strokeStyle = '#7a3fd1'; g.setLineDash([22, 12]); g.beginPath(); f.map.route.forEach((p, i) => i ? g.lineTo(X(p.x), Y(p.y)) : g.moveTo(X(p.x), Y(p.y))); g.stroke(); g.setLineDash([]); }
+  f.map.work.forEach(r => { g.strokeStyle = '#d93025'; g.fillStyle = 'rgba(217,48,37,.12)'; g.fillRect(X(r.x), Y(r.y), X(r.w), Y(r.h)); g.strokeRect(X(r.x), Y(r.y), X(r.w), Y(r.h)); g.fillStyle = '#d93025'; g.fillRect(X(r.x), Y(r.y) - 40, 150, 40); g.fillStyle = '#fff'; g.fillText('작업위치', X(r.x) + 10, Y(r.y) - 10); });
+  [['signal', '신호수', '#b36b00'], ['director', '작업지휘자', '#11845b']].forEach(([k, l, c]) => f.map[k].forEach(p => { const tw = g.measureText(l).width + 30; g.fillStyle = c; g.beginPath(); g.roundRect ? g.roundRect(X(p.x) - tw / 2, Y(p.y) - 22, tw, 44, 22) : g.rect(X(p.x) - tw / 2, Y(p.y) - 22, tw, 44); g.fill(); g.fillStyle = '#fff'; g.fillText(l, X(p.x) - tw / 2 + 15, Y(p.y) + 11); }));
+  return new Promise(r => cv.toBlob(r, 'image/png'));
+}
+async function exportEquip(form, meta) {
+  if (!window.JSZip) throw new Error('내보내기 도구를 불러오지 못했습니다(인터넷 연결 확인)');
+  const zip = await JSZip.loadAsync(await loadTemplate('equip.pptx'));
+  const P = new DOMParser(), S = new XMLSerializer();
+  const doc = P.parseFromString(await zip.file('ppt/slides/slide1.xml').async('string'), 'application/xml');
+  const rows = [...doc.getElementsByTagNameNS(ANS, 'tbl')[0].getElementsByTagNameNS(ANS, 'tr')];
+  const cell = (r, c) => [...rows[r].children].filter(n => n.localName === 'tc')[c];
+  const set = (r, c, v) => pSet(doc, cell(r, c), v);
+  const dot = s => s ? s.replace(/-/g, '.') : '';
+  // 제목의 작업 구분 체크
+  const tps = [...cell(0, 0).getElementsByTagNameNS(ANS, 'p')], kp = tps.find(p => /[■□]/.test(p.textContent));
+  if (kp) { const r0 = kp.getElementsByTagNameNS(ANS, 'r'); const keep = r0[0]; [...r0].slice(1).forEach(r => kp.removeChild(r)); keep.getElementsByTagNameNS(ANS, 't')[0].textContent = EQ_KINDS.map(k => (form.kinds.includes(k) ? '■ ' : '□ ') + k).join('     '); }
+  set(1, 1, C.siteName); set(1, 9, dot(form.writeDate));
+  set(4, 2, form.machine); set(5, 2, form.regNo); set(6, 2, meta.company); set(7, 2, `${dot(form.from)} – ${dot(form.to)}`); set(8, 2, form.place);
+  set(9, 2, form.director + '  (인)'); set(10, 2, form.signal + '  (인)'); set(11, 2, form.operator + '  (인)'); set(12, 4, form.licenseType); set(13, 4, form.licenseNo);
+  [[5, 'terrain'], [7, 'shape'], [8, 'crack'], [9, 'buried'], [10, 'water']].forEach(([r, k]) => set(r, 11, form.survey[k] || ''));
+  [12, 13].forEach((r, i) => { const l = form.lifts[i] || {}; set(r, 6, l.kind || ''); set(r, 9, l.max || ''); set(r, 11, `${l.ok === 'OK' ? '■' : '□'} OK,   ${l.ok === 'NO' ? '■' : '□'} NO`); });
+  set(17, 0, form.method);
+  form.checks.forEach((v, i) => { set(17 + i, 10, (v === '양호' ? '■' : '□') + ' 양호'); set(17 + i, 12, (v === '불량' ? '■' : '□') + ' 불량'); });
+  set(25, 0, `협력회사 소장:   ${meta.chief || ''}  (인)`);
+  zip.file('ppt/slides/slide1.xml', S.serializeToString(doc));
+  // 작업계획도 그림 교체 (원본 위치도 자리: image6.png)
+  try { const png = await planPng(form); if (png) zip.file('ppt/media/image6.png', png); } catch (e) { console.warn('작업계획도 그림 실패', e); }
+  const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 }, mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
+  U.download(blob, `작업(변경)계획서_${meta.company}_${form.machine}_${form.from}.pptx`);
+}
+
+/* ── 로그인 화면(공통) ─────────────────────────── */
+function loginScreen(root, kind, onDone) {
+  const isHdc = kind === 'hdc';
+  root.innerHTML = `<div class="login card">
+    <h2>${isHdc ? '원청 관리자 로그인' : '협력업체 로그인'}</h2>
+    <p class="mut">${U.esc(C.siteName)}${DB.online ? '' : ' · <b style="color:#b36b00">시험 모드(이 기기에만 저장)</b>'}</p>
+    <label>${isHdc ? '사번' : '업체명'}<input id="lgId" ${isHdc ? 'inputmode="numeric"' : 'list="lgCo"'} autocomplete="username"></label>
+    <label>비밀번호<input id="lgPw" type="password" autocomplete="current-password"></label>
+    <button class="pri wide" id="lgGo">로그인</button>
+    <p class="mut sm">처음 로그인할 때 비밀번호는 <b>0000</b> 입니다. 로그인하면 바로 새 비밀번호를 정합니다.</p>
+    ${isHdc ? '' : `<datalist id="lgCo">${C.companies.map(c => `<option value="${U.esc(c)}">`).join('')}</datalist>`}
+  </div>`;
+  const go = async () => {
+    const b = root.querySelector('#lgGo'); b.disabled = true; b.textContent = '확인 중…';
+    try { const me = await Auth.login(kind, root.querySelector('#lgId').value, root.querySelector('#lgPw').value); if (me.kind !== kind) { await Auth.logout(); throw new Error('다른 화면용 계정입니다'); } me.mustChange ? pwScreen(root, onDone) : onDone(me); }
+    catch (e) { U.toast(e.message); b.disabled = false; b.textContent = '로그인'; }
+  };
+  root.querySelector('#lgGo').onclick = go;
+  root.querySelector('#lgPw').onkeydown = e => { if (e.key === 'Enter') go(); };
+}
+function pwScreen(root, onDone) {
+  root.innerHTML = `<div class="login card">
+    <h2>새 비밀번호 정하기</h2>
+    <p class="mut">${U.esc(Auth.me.name)} — 처음 로그인하셨습니다. 비밀번호를 바꿔야 다음 화면으로 넘어갑니다.</p>
+    <label>새 비밀번호 (4자 이상, 0000 제외)<input id="pw1" type="password" autocomplete="new-password"></label>
+    <label>새 비밀번호 한 번 더<input id="pw2" type="password" autocomplete="new-password"></label>
+    <button class="pri wide" id="pwGo">비밀번호 바꾸기</button>
+    <button class="wide" id="pwOut">로그아웃</button>
+  </div>`;
+  root.querySelector('#pwGo').onclick = async () => {
+    try { await Auth.changePassword(root.querySelector('#pw1').value, root.querySelector('#pw2').value); U.toast('비밀번호를 바꿨습니다'); onDone(Auth.me); }
+    catch (e) { U.toast(e.code === 'auth/requires-recent-login' ? '다시 로그인한 뒤 바꿔 주세요' : e.message); }
+  };
+  root.querySelector('#pwOut').onclick = async () => { await Auth.logout(); location.reload(); };
+}
+
+window.SP = { C, U, DB, Auth, STATUS, badge, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, loginScreen, pwScreen };
+})();

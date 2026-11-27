@@ -1,0 +1,94 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "staff": {
+      ".read": "auth != null",
+      "$emp": {
+        ".write": "(auth != null && auth.token.email.endsWith('@hdc.sos9.app') && root.child('staff').child(auth.token.email.replace('@hdc.sos9.app', '')).exists() && root.child('users').child(auth.uid).child('mustChange').val() === false) || (auth != null && !root.child('staff').exists() && auth.token.email === $emp + '@hdc.sos9.app')"
+      }
+    },
+
+    "companies": {
+      ".read": "auth != null",
+      "$co": {
+        ".write": "auth != null && auth.token.email.endsWith('@hdc.sos9.app') && root.child('staff').child(auth.token.email.replace('@hdc.sos9.app', '')).exists() && root.child('users').child(auth.uid).child('mustChange').val() === false"
+      }
+    },
+
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        "mustChange": { ".validate": "newData.isBoolean()" }
+      }
+    },
+
+    "plans": {
+      ".read": "auth != null && auth.token.email.endsWith('@hdc.sos9.app') && root.child('staff').child(auth.token.email.replace('@hdc.sos9.app', '')).exists()",
+      "$date": {
+        "$co": {
+          ".read": "auth != null && auth.token.email === $co + '@co.sos9.app'",
+          ".write": "auth != null && auth.token.email.endsWith('@hdc.sos9.app') && root.child('staff').child(auth.token.email.replace('@hdc.sos9.app', '')).exists() && root.child('users').child(auth.uid).child('mustChange').val() === false",
+          "form": {
+            ".write": "auth != null && auth.token.email === $co + '@co.sos9.app' && root.child('companies').child($co).exists() && root.child('users').child(auth.uid).child('mustChange').val() === false && (!data.parent().child('state/status').exists() || data.parent().child('state/status').val() === 'draft')"
+          },
+          "state": {
+            ".write": "auth != null && auth.token.email === $co + '@co.sos9.app' && root.child('companies').child($co).exists() && root.child('users').child(auth.uid).child('mustChange').val() === false && ( ((!data.exists() || data.child('status').val() === 'draft') && (newData.child('status').val() === 'draft' || newData.child('status').val() === 'confirmed' || newData.child('status').val() === 'cancelled')) || (data.child('status').val() === 'confirmed' && (newData.child('status').val() === 'change' || newData.child('status').val() === 'cancelled')) || (data.child('status').val() === 'change' && newData.child('status').val() === 'cancelled') || (data.child('status').val() === 'change' && newData.child('status').val() === 'confirmed' && newData.child('approvedAt').val() === data.child('approvedAt').val()) )",
+            "status": { ".validate": "newData.val() === 'draft' || newData.val() === 'confirmed' || newData.val() === 'change' || newData.val() === 'cancelled'" }
+          },
+          "change": {
+            ".write": "auth != null && auth.token.email === $co + '@co.sos9.app' && root.child('users').child(auth.uid).child('mustChange').val() === false && (data.parent().child('state/status').val() === 'confirmed' || data.parent().child('state/status').val() === 'change')"
+          },
+          "log": {
+            "$id": { ".write": "auth != null && auth.token.email === $co + '@co.sos9.app' && !data.exists()" }
+          }
+        }
+      }
+    },
+
+    "coIndex": {
+      "$co": {
+        ".read": "auth != null && (auth.token.email === $co + '@co.sos9.app' || auth.token.email.endsWith('@hdc.sos9.app'))",
+        ".write": "auth != null && auth.token.email === $co + '@co.sos9.app'"
+      }
+    },
+
+    "prefs": {
+      "$co": {
+        ".read": "auth != null && auth.token.email === $co + '@co.sos9.app'",
+        ".write": "auth != null && auth.token.email === $co + '@co.sos9.app'"
+      }
+    },
+
+    "equip": {
+      ".indexOn": ["coKey"],
+      ".read": "auth != null && ((auth.token.email.endsWith('@hdc.sos9.app') && root.child('staff').child(auth.token.email.replace('@hdc.sos9.app', '')).exists()) || (query.orderByChild === 'coKey' && query.equalTo + '@co.sos9.app' === auth.token.email))",
+      "$id": {
+        ".read": "auth != null && (!data.exists() || data.child('coKey').val() + '@co.sos9.app' === auth.token.email)",
+        ".write": "auth != null && ( (auth.token.email.endsWith('@hdc.sos9.app') && root.child('staff').child(auth.token.email.replace('@hdc.sos9.app', '')).exists() && root.child('users').child(auth.uid).child('mustChange').val() === false) || (!data.exists() && newData.child('coKey').val() + '@co.sos9.app' === auth.token.email && root.child('companies').child(newData.child('coKey').val()).exists() && newData.child('state/status').val() === 'draft') || (data.exists() && !newData.exists() && data.child('coKey').val() + '@co.sos9.app' === auth.token.email && data.child('state/status').val() === 'draft') )",
+        "coKey": { ".validate": "!data.exists() || data.val() === newData.val()" },
+        "form": {
+          ".write": "auth != null && data.parent().child('coKey').val() + '@co.sos9.app' === auth.token.email && root.child('users').child(auth.uid).child('mustChange').val() === false && data.parent().child('state/status').val() === 'draft'"
+        },
+        "state": {
+          ".write": "auth != null && data.parent().child('coKey').val() + '@co.sos9.app' === auth.token.email && root.child('users').child(auth.uid).child('mustChange').val() === false && ( ((!data.exists() || data.child('status').val() === 'draft') && (newData.child('status').val() === 'draft' || newData.child('status').val() === 'confirmed' || newData.child('status').val() === 'cancelled')) || (data.child('status').val() === 'confirmed' && (newData.child('status').val() === 'change' || newData.child('status').val() === 'cancelled')) || (data.child('status').val() === 'change' && newData.child('status').val() === 'cancelled') || (data.child('status').val() === 'change' && newData.child('status').val() === 'confirmed' && newData.child('approvedAt').val() === data.child('approvedAt').val()) )"
+        },
+        "change": {
+          ".write": "auth != null && data.parent().child('coKey').val() + '@co.sos9.app' === auth.token.email && (data.parent().child('state/status').val() === 'confirmed' || data.parent().child('state/status').val() === 'change')"
+        },
+        "log": {
+          "$lid": { ".write": "auth != null && data.parent().parent().child('coKey').val() + '@co.sos9.app' === auth.token.email && !data.exists()" }
+        }
+      }
+    },
+
+    "pending": {
+      ".read": "auth != null && auth.token.email.endsWith('@hdc.sos9.app') && root.child('staff').child(auth.token.email.replace('@hdc.sos9.app', '')).exists()",
+      "$id": {
+        ".write": "auth != null && ( (auth.token.email.endsWith('@hdc.sos9.app') && root.child('staff').child(auth.token.email.replace('@hdc.sos9.app', '')).exists()) || (!data.exists() && newData.child('coKey').val() + '@co.sos9.app' === auth.token.email) || (data.exists() && !newData.exists() && data.child('coKey').val() + '@co.sos9.app' === auth.token.email) )"
+      }
+    }
+  }
+}
