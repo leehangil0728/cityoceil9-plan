@@ -2,9 +2,27 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
+window.APP_V='202611280854';
+(function(){
+  function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
+    if(!j||!j.v||j.v===window.APP_V) return;
+    var k='swp_reload_'+j.v;
+    if(auto&&!sessionStorage.getItem(k)){ sessionStorage.setItem(k,'1'); return fetch(location.href,{cache:'reload'}).then(function(){location.reload();},function(){location.reload();}); }
+    if(document.getElementById('__newver')) return;
+    var d=document.createElement('div'); d.id='__newver';
+    d.style.cssText='position:fixed;left:50%;bottom:76px;transform:translateX(-50%);z-index:10002;background:#1f2937;color:#fff;padding:10px 14px;border-radius:10px;box-shadow:0 4px 14px rgba(0,0,0,.3);font-size:14px;display:flex;gap:10px;align-items:center';
+    d.innerHTML='새 버전이 올라왔습니다 <button type="button" style="padding:6px 12px;border-radius:6px;border:0;background:#2563eb;color:#fff;font-size:14px">새로고침</button>';
+    d.querySelector('button').onclick=function(){ fetch(location.href,{cache:'reload'}).then(function(){location.reload();},function(){location.reload();}); };
+    document.body.appendChild(d);
+  }).catch(function(){}); }
+  check(true);
+  document.addEventListener('visibilitychange',function(){ if(document.visibilityState==='visible') check(false); });
+})();
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시티오 Safety Work Plan · 협력업체</title>
-<link rel="stylesheet" href="common.css">
+<link rel="stylesheet" href="common.css?v=202611280854">
 <style>
 /* VOICE: 협력업체가 휴대폰으로 빠르게 — 종이 양식 순서 그대로, 반복은 버튼 하나로
    IDEA: 명일 안전작업계획서·작업(변경)계획서 결재판
@@ -32,10 +50,10 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;p
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js"></script>
-<script src="common.js"></script>
-<script src="print.js"></script>
-<script src="attach.js"></script>
+<script src="config.js?v=202611280854"></script>
+<script src="common.js?v=202611280854"></script>
+<script src="print.js?v=202611280854"></script>
+<script src="attach.js?v=202611280854"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
