@@ -1,9 +1,10 @@
-/* 현장 작업계획 플랫폼 — 공통 모듈
+/* 시티오 Safety Work Plan — 공통 모듈
    로그인(원청: 사번 / 업체: 업체명, 초기 비밀번호 0000) · 저장(Firebase 또는 시험 모드) ·
-   양식 항목 · 필수 항목 검사 · 상태 · 배치도 · 원본 양식(xlsx/pptx)으로 내보내기 */
+   양식 항목 · 필수 항목 검사 · 상태 · 위험 표시(상등급·고위험) · 배치도 · 원본 양식(xlsx/pptx)으로 내보내기 */
 (function () {
 'use strict';
 const C = window.PLAN_CONFIG;
+C.appName = C.appName || '시티오 Safety Work Plan';
 const FB = C.firebase || {};
 const ONLINE = !!(FB.apiKey && FB.databaseURL && window.firebase);
 const PW_SUFFIX = '#sos9';                       // Firebase 최소 6자 규칙 때문에 내부적으로 덧붙임
@@ -141,13 +142,50 @@ function sessionGet() { try { return JSON.parse(sessionStorage.getItem('siteplan
 function sessionSet(v) { window.__session = v; try { v ? sessionStorage.setItem('siteplan_session', JSON.stringify(v)) : sessionStorage.removeItem('siteplan_session'); } catch (e) {} }
 
 /* ── 상태 ─────────────────────────────────── */
+/* 확정 후 협력업체 수정 절차: confirmed → unlockReq(수정 요청) → [원청 승인] editing(잠금 해제·수정 중)
+   → change(최종 승인대기) → [원청 최종 승인] confirmed.  원청은 어느 단계에서나 직접 수정 가능(기록 남김) */
 const STATUS = {
   draft: { t: '작성중', c: '#b36b00', bg: '#fff4e0' },
   confirmed: { t: '확정', c: '#11845b', bg: '#e4f4ec' },
-  change: { t: '변경 승인대기', c: '#7a3fd1', bg: '#efe8fb' },
+  unlockReq: { t: '수정요청(승인대기)', c: '#7a3fd1', bg: '#efe8fb' },
+  editing: { t: '수정 중(잠금 해제)', c: '#2f6fde', bg: '#e8f0fe' },
+  change: { t: '최종 승인대기', c: '#7a3fd1', bg: '#efe8fb' },
   cancelled: { t: '작업취소', c: '#d93025', bg: '#fdecea' },
 };
-const badge = st => { const s = STATUS[st || 'draft']; return `<span class="badge" style="color:${s.c};background:${s.bg}">${s.t}</span>`; };
+const badge = st => { const s = STATUS[st || 'draft'] || STATUS.draft; return `<span class="badge" style="color:${s.c};background:${s.bg}">${s.t}</span>`; };
+
+/* ── 위험 표시 ─────────────────────────────────
+   상등급: 원청이 올린 I-Safety 위험성평가 상등급(hirisk) 과 업체명 + 작업 키워드 + 날짜로 맞춰 봄(추정).
+   고위험: 작업 내용 키워드(고소·화기·밀폐·중량물·굴착 등)와 작업계획서 대상 장비. 업체 입력 항목은 늘리지 않음. */
+const HI_RULES = [
+  { name: '항타·인양', hz: /항타|리더|인양|기립|반입 및 조립/, work: /항타|천공|리더|로드|기중기|크레인|하역|조립|인양|기립/ },
+  { name: '굴착', hz: /굴착|되메우기/, work: /굴착|터파기|되메우기|B\/H|백호|굴삭/ },
+  { name: '침사지', hz: /침사지|슬라임/, work: /침사지|슬라임|SCW/i },
+  { name: '내부작업', hz: /내부|전등|사다리/, work: /내부|전등|사다리|실내|에폭시|몰탈|화장실/ },
+];
+const HR_WORDS = [['고소', /고소|비계|달비계|작업발판|사다리|개구부|안전대/], ['화기', /화기|용접|용단|절단|그라인더|토치/], ['밀폐', /밀폐|맨홀|탱크|정화조|집수정/], ['중량물', /중량물|인양|양중|크레인|기중기|카고|하역/], ['굴착', /굴착|터파기|되메우기|흙막이|백호|굴삭/], ['항타·천공', /항타|천공|SCW|파일|리더/i], ['전기', /활선|고압|분전반|정전작업/], ['해체', /해체|철거/]];
+const normCo = s => String(s || '').replace(/주식회사|유한회사|\(주\)|㈜|\(유\)/g, '').replace(/[\s()·.,\-]/g, '').toLowerCase();
+const ymd = iso => String(iso || '').replace(/-/g, '');
+const Risk = {
+  items: {}, meta: null, subs: [], on: false, RULES: HI_RULES, normCo,
+  watch(cb) { this.subs.push(cb); if (this.on) { cb(); return; } this.on = true; DB.watch('hirisk', v => { this.items = (v && v.items) || {}; this.meta = (v && v.meta) || null; this.subs.forEach(f => f()); }); },
+  sameCo(a, b) { a = normCo(a); b = normCo(b); return !!a && !!b && (a === b || (a.length > 1 && b.length > 1 && (a.includes(b) || b.includes(a)))); },
+  inRange(h, date) { const d = ymd(date); return !d || ((!h.fr || h.fr <= d) && (!h.to || d <= h.to)); },
+  active(company, date) { return Object.entries(this.items).filter(([, h]) => h && (!company || this.sameCo(h.co, company)) && this.inRange(h, date)).map(([id, h]) => Object.assign({ id }, h)); },
+  isCommon: h => /보건/.test(h.mt || '') || /전공종/.test(h.wk || ''),
+  hiOf(text, company, date) { return this.active(company, date).filter(h => !this.isCommon(h) && HI_RULES.some(r => r.work.test(text) && r.hz.test([h.dt, h.wk, h.hz].join(' ')))); },
+  hrOf(text) { return HR_WORDS.filter(([, re]) => re.test(text)).map(([n]) => n); },
+  item(it, company, date) { return { hi: this.hiOf([it.sub, it.content, it.loc].join(' '), company, date), hr: this.hrOf([it.sub, it.content].join(' ')) }; },
+  equip(f, company, date) { const t = [f.machine, (f.kinds || []).join(' '), f.method, f.place].join(' '); return { hi: this.hiOf(t, company, date || f.from), hr: ['작업계획서 대상 장비'].concat(this.hrOf(t)) }; },
+  text(it) { return [it.sub, it.content].join(' '); },
+  badges(r) { return (r.hi.length ? `<span class="rk hi" title="${U.esc('위험성평가 상등급: ' + r.hi.map(h => h.hz).join(' / '))}">상등급</span>` : '') + (r.hr.length ? `<span class="rk hr" title="${U.esc('고위험: ' + r.hr.join(', '))}">고위험</span>` : ''); },
+};
+/* 작업위치 글자에서 배치도 구역 찾기 (901~909동, 토목부지) */
+function zonesIn(text) {
+  const t = String(text || ''), out = [];
+  C.zones.forEach(z => { const num = z.n.replace(/동$/, ''); if (t.includes(z.n) || (/^\d+$/.test(num) && new RegExp('(^|[^0-9])' + num + '([^0-9]|$)').test(t))) out.push(z); });
+  return out;
+}
 
 /* ── 양식 항목 ─────────────────────────────── */
 const EQ_KINDS = ['굴착 작업', '차량계 건설기계', '하역운반기계', '중량물 취급'];
@@ -218,7 +256,7 @@ function MapView(el, opts = {}) {
       layer.innerHTML = shapes.filter(s => s.t !== 'line').map(s => {
         const i = s.del ? dels.push(s.del) - 1 : -1, x = i >= 0 ? `<button class="mv-x" data-i="${i}" aria-label="지우기">✕</button>` : '';
         return s.t === 'rect'
-          ? `<div class="mv-rect" style="left:${+s.x}%;top:${+s.y}%;width:${+s.w}%;height:${+s.h}%;border-color:${s.c};${s.dash ? 'border-style:dashed;' : ''}${s.dim ? 'opacity:.35;' : ''}"><span class="mv-lb" style="background:${s.c}">${U.esc(s.lb || '')}</span>${x}</div>`
+          ? `<div class="mv-rect ${s.cls || ''}" ${s.tip ? `title="${U.esc(s.tip)}"` : ''} style="left:${+s.x}%;top:${+s.y}%;width:${+s.w}%;height:${+s.h}%;border-color:${s.c};${s.dash ? 'border-style:dashed;' : ''}${s.fill ? 'background:' + s.fill + ';' : ''}${s.dim ? 'opacity:.35;' : ''}"><span class="mv-lb" style="background:${s.c}">${U.esc(s.lb || '')}</span>${x}</div>`
           : `<div class="mv-pin" style="left:${+s.x}%;top:${+s.y}%;background:${s.c}">${U.esc(s.lb || '')}${x}</div>`;
       }).join('');
     },
@@ -274,48 +312,63 @@ function xlSet(doc, ref, val) {
   t.setAttributeNS('http://www.w3.org/XML/1998/namespace', 'xml:space', 'preserve'); t.textContent = String(val); is.appendChild(t); c.appendChild(is);
 }
 const yn = v => v === 'YES' ? 'YES ■, NO □' : v === 'NO' ? 'YES □, NO ■' : 'YES □, NO □';
-async function exportDaily(form, meta) {
-  if (!window.JSZip) throw new Error('내보내기 도구를 불러오지 못했습니다(인터넷 연결 확인)');
-  const zip = await JSZip.loadAsync(await loadTemplate('daily.xlsx'));
-  const P = new DOMParser(), S = new XMLSerializer();
-  const wb = P.parseFromString(await zip.file('xl/workbook.xml').async('string'), 'application/xml');
-  const sheets = [...wb.getElementsByTagNameNS(XNS, 'sheet')];
-  const idx = sheets.findIndex(s => /명일/.test(s.getAttribute('name')) && /협력사/.test(s.getAttribute('name')));
-  const rid = sheets[idx].getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
-  const rels = P.parseFromString(await zip.file('xl/_rels/workbook.xml.rels').async('string'), 'application/xml');
-  const target = [...rels.getElementsByTagName('Relationship')].find(r => r.getAttribute('Id') === rid).getAttribute('Target');
-  const path = 'xl/' + target.replace(/^\/?xl\//, '');
-  const doc = P.parseFromString(await zip.file(path).async('string'), 'application/xml');
-  const [y, mo, d] = meta.date.split('-');
-  xlSet(doc, 'B3', '현장명 : ' + C.siteName); xlSet(doc, 'H3', `작업일 : ${y.slice(2)} 년 ${mo} 월 ${d} 일`);
-  xlSet(doc, 'D4', meta.company); xlSet(doc, 'G4', form.workType); xlSet(doc, 'H4', '작성자 : ' + form.writer); xlSet(doc, 'J4', '책임자 ' + form.chief + ' (인)');
-  const fill = (rows, list) => {
-    const extra = list.slice(rows.length);
-    rows.forEach((r, i) => {
-      const it = list[i] || {};
+/* 명일 안전작업계획서 칸 위치 (원본양식 '명일 작업계획서 양식(REV.1).xlsx' 기준, 2026-11-28 재확인)
+   B3 현장명 · H3 작업일 · D4 협력회사 · G4 공종 · J4 작성자(인) · 작업 8~18행(짝수, 2행 병합) B/C/D/G/J/K ·
+   신규자 21·23행 · J25 총원 · 책임자 29~34행 B/C/D/F · C35 계 · 장비 38~42행 B~G · C43/D43 계 · C50 협력회사책임자(인)
+   → 값 표 {셀: 값} 과 각 행에 들어간 작업 rows {행: 작업} 을 돌려줌(인쇄에서도 같은 표 사용) */
+function dailyCells(form, meta) {
+  const v = {}, rows = {}, [y, mo, d] = meta.date.split('-');
+  v.B3 = '현장명 : ' + C.siteName; v.H3 = `작업일 : ${y.slice(2)} 년 ${mo} 월 ${d} 일`;
+  v.D4 = meta.company; v.G4 = form.workType; v.J4 = (form.writer || '') + '   (인)'; v.C50 = (form.chief || '') + '   (인)';
+  const fill = (rr, list) => {
+    const extra = list.slice(rr.length);
+    rr.forEach((r, i) => {
+      const it = list[i] || {}; if (list[i]) rows[r] = list[i];
       let content = it.content || '';
-      if (i === rows.length - 1 && extra.length) content += '\n' + extra.map(e => `· ${e.loc} ${e.sub}: ${e.content} (${e.workers}명)`).join('\n');
-      xlSet(doc, 'B' + r, it.loc || ''); xlSet(doc, 'C' + r, it.sub || ''); xlSet(doc, 'D' + r, content); xlSet(doc, 'G' + r, it.measure || '');
-      xlSet(doc, 'J' + r, it.workers ? +it.workers + (i === rows.length - 1 ? extra.reduce((s, e) => s + (+e.workers || 0), 0) : 0) : ''); xlSet(doc, 'K' + r, it.leader || '');
+      if (i === rr.length - 1 && extra.length) content += '\n' + extra.map(e => `· ${e.loc} ${e.sub}: ${e.content} (${e.workers}명)`).join('\n');
+      v['B' + r] = it.loc || ''; v['C' + r] = it.sub || ''; v['D' + r] = content; v['G' + r] = it.measure || '';
+      v['J' + r] = it.workers ? +it.workers + (i === rr.length - 1 ? extra.reduce((s, e) => s + (+e.workers || 0), 0) : 0) : ''; v['K' + r] = it.leader || '';
     });
     return extra.length;
   };
   const items = form.items.filter(i => i.content || i.sub);
-  const over1 = fill([8, 10, 12, 14, 16, 18], items.filter(i => !i.isNew));
-  const over2 = fill([21, 23], items.filter(i => i.isNew));
-  xlSet(doc, 'J25', items.reduce((s, i) => s + (+i.workers || 0), 0));
-  const staffRows = [29, 30, 31, 32, 33, 34];
-  staffRows.forEach((r, i) => { const s = form.staff[i] || {}; xlSet(doc, 'B' + r, s.role || ''); xlSet(doc, 'C' + r, s.name || ''); xlSet(doc, 'D' + r, s.phone || ''); xlSet(doc, 'F' + r, s.duty ? 'ㆍ' + s.duty : ''); });
-  xlSet(doc, 'C35', form.staff.filter(s => s.name).length);
-  [38, 39, 40, 41, 42].forEach((r, i) => { const e = form.equip[i]; xlSet(doc, 'B' + r, e ? e.name : ''); xlSet(doc, 'C' + r, e ? +e.count || 0 : ''); xlSet(doc, 'D' + r, e ? +e.newCount || 0 : ''); xlSet(doc, 'E' + r, yn(e && e.plan)); xlSet(doc, 'F' + r, yn(e && e.docs)); xlSet(doc, 'G' + r, yn(e && e.ndt)); });
-  xlSet(doc, 'C43', form.equip.reduce((s, e) => s + (+e.count || 0), 0)); xlSet(doc, 'D43', form.equip.reduce((s, e) => s + (+e.newCount || 0), 0));
+  const over = fill([8, 10, 12, 14, 16, 18], items.filter(i => !i.isNew)) + fill([21, 23], items.filter(i => i.isNew));
+  v.J25 = items.reduce((s, i) => s + (+i.workers || 0), 0);
+  [29, 30, 31, 32, 33, 34].forEach((r, i) => { const s = form.staff[i] || {}; v['B' + r] = s.role || ''; v['C' + r] = s.name || ''; v['D' + r] = s.phone || ''; v['F' + r] = s.duty ? 'ㆍ' + s.duty : ''; });
+  v.C35 = form.staff.filter(s => s.name).length;
+  [38, 39, 40, 41, 42].forEach((r, i) => { const e = form.equip[i]; v['B' + r] = e ? e.name : ''; v['C' + r] = e ? +e.count || 0 : ''; v['D' + r] = e ? +e.newCount || 0 : ''; v['E' + r] = yn(e && e.plan); v['F' + r] = yn(e && e.docs); v['G' + r] = yn(e && e.ndt); });
+  v.C43 = form.equip.reduce((s, e) => s + (+e.count || 0), 0); v.D43 = form.equip.reduce((s, e) => s + (+e.newCount || 0), 0);
+  return { v, rows, over };
+}
+/* 양식 파일 안에서 협력사 작성용 시트 찾기: 이름에 '명일'·'협력사'가 들어간 시트 중 빈 양식(예시 값이 없는 것)을 우선 */
+async function dailySheet(zip) {
+  const P = new DOMParser();
+  const wb = P.parseFromString(await zip.file('xl/workbook.xml').async('string'), 'application/xml');
+  const sheets = [...wb.getElementsByTagNameNS(XNS, 'sheet')];
+  const rels = P.parseFromString(await zip.file('xl/_rels/workbook.xml.rels').async('string'), 'application/xml');
+  const pathOf = s => { const rid = s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id'); return 'xl/' + [...rels.getElementsByTagName('Relationship')].find(r => r.getAttribute('Id') === rid).getAttribute('Target').replace(/^\/?xl\//, ''); };
+  const cands = sheets.map((s, i) => ({ s, i, path: pathOf(s) })).filter(x => /명일/.test(x.s.getAttribute('name')) && /협력사/.test(x.s.getAttribute('name')));
+  if (!cands.length) throw new Error('양식 파일에서 명일 안전작업계획서(협력사작성용) 시트를 찾지 못했습니다');
+  for (const c of cands) { const x = await zip.file(c.path).async('string'); c.blank = !/<c r="D4"[^>]*>(<f>[^<]*<\/f>)?<v>/.test(x); }
+  const pick = cands.find(c => c.blank) || cands[0];
+  return { wb, sheets, idx: pick.i, path: pick.path, others: cands.filter(c => c !== pick) };
+}
+async function exportDaily(form, meta) {
+  if (!window.JSZip) throw new Error('내보내기 도구를 불러오지 못했습니다(인터넷 연결 확인)');
+  const zip = await JSZip.loadAsync(await loadTemplate('daily.xlsx'));
+  const P = new DOMParser(), S = new XMLSerializer();
+  const { wb, idx, path, others } = await dailySheet(zip);
+  const doc = P.parseFromString(await zip.file(path).async('string'), 'application/xml');
+  const { v, over } = dailyCells(form, meta);
+  Object.entries(v).forEach(([ref, val]) => xlSet(doc, ref, val));
   zip.file(path, S.serializeToString(doc));
-  // 계산 체인 제거(값을 직접 넣었으므로) · 이 시트를 열리게
+  // 계산 체인 제거(값을 직접 넣었으므로) · 이 시트를 열리게 · 예시가 들어 있는 다른 시트는 숨김
   if (zip.file('xl/calcChain.xml')) {
     zip.remove('xl/calcChain.xml');
     const ct = await zip.file('[Content_Types].xml').async('string'); zip.file('[Content_Types].xml', ct.replace(/<Override[^>]*calcChain[^>]*\/>/, ''));
     zip.file('xl/_rels/workbook.xml.rels', (await zip.file('xl/_rels/workbook.xml.rels').async('string')).replace(/<Relationship[^>]*calcChain[^>]*\/>/, ''));
   }
+  others.forEach(o => o.s.setAttribute('state', 'hidden'));
   const bv = wb.getElementsByTagNameNS(XNS, 'workbookView')[0]; if (bv) { bv.setAttribute('activeTab', idx); bv.removeAttribute('firstSheet'); }
   zip.file('xl/workbook.xml', S.serializeToString(wb));
   for (const f of Object.keys(zip.files).filter(n => /^xl\/worksheets\/sheet\d+\.xml$/.test(n))) {
@@ -323,7 +376,7 @@ async function exportDaily(form, meta) {
   }
   const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 }, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   U.download(blob, `명일안전작업계획서_${meta.company}_${meta.date}.xlsx`);
-  return over1 + over2;
+  return over;
 }
 const ANS = 'http://schemas.openxmlformats.org/drawingml/2006/main';
 function pSet(doc, tc, text) {
@@ -350,6 +403,20 @@ async function planPng(f, w = 1100) {
   [['signal', '신호수', '#b36b00'], ['director', '작업지휘자', '#11845b']].forEach(([k, l, c]) => f.map[k].forEach(p => { const tw = g.measureText(l).width + 30; g.fillStyle = c; g.beginPath(); g.roundRect ? g.roundRect(X(p.x) - tw / 2, Y(p.y) - 22, tw, 44, 22) : g.rect(X(p.x) - tw / 2, Y(p.y) - 22, tw, 44); g.fill(); g.fillStyle = '#fff'; g.fillText(l, X(p.x) - tw / 2 + 15, Y(p.y) + 11); }));
   return new Promise(r => cv.toBlob(r, 'image/png'));
 }
+/* 작업(변경)계획서 칸 위치 (표의 행,열 — 원본양식 REV.3 기준). 값이 함수면 '작업 구분' 줄처럼 문단 단위로 바꿈 */
+function equipCells(form, meta) {
+  const v = {}, dot = s => s ? s.replace(/-/g, '.') : '';
+  v['0,0'] = t => /[■□]/.test(t) ? EQ_KINDS.map(k => (form.kinds.includes(k) ? '■ ' : '□ ') + k).join('     ') : null;
+  v['1,1'] = C.siteName; v['1,9'] = dot(form.writeDate);
+  v['4,2'] = form.machine; v['5,2'] = form.regNo; v['6,2'] = meta.company; v['7,2'] = `${dot(form.from)} – ${dot(form.to)}`; v['8,2'] = form.place;
+  v['9,2'] = form.director + '  (인)'; v['10,2'] = form.signal + '  (인)'; v['11,2'] = form.operator + '  (인)'; v['12,4'] = form.licenseType; v['13,4'] = form.licenseNo;
+  [[5, 'terrain'], [7, 'shape'], [8, 'crack'], [9, 'buried'], [10, 'water']].forEach(([r, k]) => { v[r + ',11'] = form.survey[k] || ''; });
+  [12, 13].forEach((r, i) => { const l = form.lifts[i] || {}; v[r + ',6'] = l.kind || ''; v[r + ',9'] = l.max || ''; v[r + ',11'] = `${l.ok === 'OK' ? '■' : '□'} OK,   ${l.ok === 'NO' ? '■' : '□'} NO`; });
+  v['17,0'] = form.method;
+  form.checks.forEach((x, i) => { v[(17 + i) + ',10'] = (x === '양호' ? '■' : '□') + ' 양호'; v[(17 + i) + ',12'] = (x === '불량' ? '■' : '□') + ' 불량'; });
+  v['25,0'] = `협력회사 소장:   ${meta.chief || ''}  (인)`;
+  return v;
+}
 async function exportEquip(form, meta) {
   if (!window.JSZip) throw new Error('내보내기 도구를 불러오지 못했습니다(인터넷 연결 확인)');
   const zip = await JSZip.loadAsync(await loadTemplate('equip.pptx'));
@@ -357,19 +424,17 @@ async function exportEquip(form, meta) {
   const doc = P.parseFromString(await zip.file('ppt/slides/slide1.xml').async('string'), 'application/xml');
   const rows = [...doc.getElementsByTagNameNS(ANS, 'tbl')[0].getElementsByTagNameNS(ANS, 'tr')];
   const cell = (r, c) => [...rows[r].children].filter(n => n.localName === 'tc')[c];
-  const set = (r, c, v) => pSet(doc, cell(r, c), v);
-  const dot = s => s ? s.replace(/-/g, '.') : '';
-  // 제목의 작업 구분 체크
-  const tps = [...cell(0, 0).getElementsByTagNameNS(ANS, 'p')], kp = tps.find(p => /[■□]/.test(p.textContent));
-  if (kp) { const r0 = kp.getElementsByTagNameNS(ANS, 'r'); const keep = r0[0]; [...r0].slice(1).forEach(r => kp.removeChild(r)); keep.getElementsByTagNameNS(ANS, 't')[0].textContent = EQ_KINDS.map(k => (form.kinds.includes(k) ? '■ ' : '□ ') + k).join('     '); }
-  set(1, 1, C.siteName); set(1, 9, dot(form.writeDate));
-  set(4, 2, form.machine); set(5, 2, form.regNo); set(6, 2, meta.company); set(7, 2, `${dot(form.from)} – ${dot(form.to)}`); set(8, 2, form.place);
-  set(9, 2, form.director + '  (인)'); set(10, 2, form.signal + '  (인)'); set(11, 2, form.operator + '  (인)'); set(12, 4, form.licenseType); set(13, 4, form.licenseNo);
-  [[5, 'terrain'], [7, 'shape'], [8, 'crack'], [9, 'buried'], [10, 'water']].forEach(([r, k]) => set(r, 11, form.survey[k] || ''));
-  [12, 13].forEach((r, i) => { const l = form.lifts[i] || {}; set(r, 6, l.kind || ''); set(r, 9, l.max || ''); set(r, 11, `${l.ok === 'OK' ? '■' : '□'} OK,   ${l.ok === 'NO' ? '■' : '□'} NO`); });
-  set(17, 0, form.method);
-  form.checks.forEach((v, i) => { set(17 + i, 10, (v === '양호' ? '■' : '□') + ' 양호'); set(17 + i, 12, (v === '불량' ? '■' : '□') + ' 불량'); });
-  set(25, 0, `협력회사 소장:   ${meta.chief || ''}  (인)`);
+  Object.entries(equipCells(form, meta)).forEach(([k, val]) => {
+    const [r, c] = k.split(',').map(Number), tc = cell(r, c);
+    if (typeof val !== 'function') { pSet(doc, tc, val); return; }
+    [...tc.getElementsByTagNameNS(ANS, 'p')].forEach(p => { const nt = val(p.textContent); if (nt == null) return; const rs = [...p.getElementsByTagNameNS(ANS, 'r')]; if (!rs.length) return; rs.slice(1).forEach(r => p.removeChild(r)); rs[0].getElementsByTagNameNS(ANS, 't')[0].textContent = nt; });
+  });
+  // 양식 파일의 예시 서명 그림(작업계획도 image6 이외의 그림)은 지움 — 서명은 내려받은 뒤 직접
+  try {
+    const rx = await zip.file('ppt/slides/_rels/slide1.xml.rels').async('string');
+    const keep = new Set([...rx.matchAll(/Id="([^"]+)"[^>]*Target="[^"]*image6\.png"|Target="[^"]*image6\.png"[^>]*Id="([^"]+)"/g)].map(m => m[1] || m[2]));
+    [...doc.getElementsByTagNameNS('*', 'pic')].forEach(p => { const b = p.getElementsByTagNameNS(ANS, 'blip')[0], id = b && b.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed'); if (id && !keep.has(id)) p.parentNode.removeChild(p); });
+  } catch (e) { console.warn('예시 서명 그림 제거 실패', e); }
   zip.file('ppt/slides/slide1.xml', S.serializeToString(doc));
   // 작업계획도 그림 교체 (원본 위치도 자리: image6.png)
   try { const png = await planPng(form); if (png) zip.file('ppt/media/image6.png', png); } catch (e) { console.warn('작업계획도 그림 실패', e); }
@@ -381,6 +446,7 @@ async function exportEquip(form, meta) {
 function loginScreen(root, kind, onDone) {
   const isHdc = kind === 'hdc';
   root.innerHTML = `<div class="login card">
+    <p class="brand">${U.esc(C.appName)}</p>
     <h2>${isHdc ? '원청 관리자 로그인' : '협력업체 로그인'}</h2>
     <p class="mut">${U.esc(C.siteName)}${DB.online ? '' : ' · <b style="color:#b36b00">시험 모드(이 기기에만 저장)</b>'}</p>
     <label>${isHdc ? '사번' : '업체명'}<input id="lgId" ${isHdc ? 'inputmode="numeric"' : 'list="lgCo"'} autocomplete="username"></label>
@@ -397,15 +463,25 @@ function loginScreen(root, kind, onDone) {
   root.querySelector('#lgGo').onclick = go;
   root.querySelector('#lgPw').onkeydown = e => { if (e.key === 'Enter') go(); };
 }
-function pwScreen(root, onDone) {
+/* 머리 띠 오른쪽(이름 · 비밀번호 변경 · 로그아웃) — 로그인 뒤 모든 화면에서 보임(휴대폰은 머리 띠가 위에 붙어 있음) */
+function headerWho(me, extra = '') {
+  const w = document.getElementById('who'); if (!w) return;
+  w.innerHTML = `<b class="who-name">${U.esc(me.name)}</b>${extra}<button id="pwBtn" class="hide-sm">비밀번호 변경</button><button id="outBtn" class="out">로그아웃</button>`;
+  w.querySelector('#outBtn').onclick = async () => { await Auth.logout(); location.reload(); };
+  w.querySelector('#pwBtn').onclick = () => pwScreen(document.getElementById('root'), () => location.reload(), true);
+}
+function pwScreen(root, onDone, voluntary) {
+  if (Auth.me) headerWho(Auth.me);
   root.innerHTML = `<div class="login card">
-    <h2>새 비밀번호 정하기</h2>
-    <p class="mut">${U.esc(Auth.me.name)} — 처음 로그인하셨습니다. 비밀번호를 바꿔야 다음 화면으로 넘어갑니다.</p>
+    <h2>${voluntary ? '비밀번호 변경' : '새 비밀번호 정하기'}</h2>
+    <p class="mut">${U.esc(Auth.me.name)} — ${voluntary ? '새 비밀번호를 정하세요.' : '처음 로그인하셨습니다. 비밀번호를 바꿔야 다음 화면으로 넘어갑니다.'}</p>
     <label>새 비밀번호 (4자 이상, 0000 제외)<input id="pw1" type="password" autocomplete="new-password"></label>
     <label>새 비밀번호 한 번 더<input id="pw2" type="password" autocomplete="new-password"></label>
     <button class="pri wide" id="pwGo">비밀번호 바꾸기</button>
+    ${voluntary ? '<button class="wide" id="pwBack">돌아가기</button>' : ''}
     <button class="wide" id="pwOut">로그아웃</button>
   </div>`;
+  if (voluntary) root.querySelector('#pwBack').onclick = () => location.reload();
   root.querySelector('#pwGo').onclick = async () => {
     try { await Auth.changePassword(root.querySelector('#pw1').value, root.querySelector('#pw2').value); U.toast('비밀번호를 바꿨습니다'); onDone(Auth.me); }
     catch (e) { U.toast(e.code === 'auth/requires-recent-login' ? '다시 로그인한 뒤 바꿔 주세요' : e.message); }
@@ -413,5 +489,5 @@ function pwScreen(root, onDone) {
   root.querySelector('#pwOut').onclick = async () => { await Auth.logout(); location.reload(); };
 }
 
-window.SP = { C, U, DB, Auth, STATUS, badge, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, loginScreen, pwScreen };
+window.SP = { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, loadTemplate, dailyCells, dailySheet, equipCells, planPng, exportDaily, exportEquip, loginScreen, pwScreen, headerWho };
 })();

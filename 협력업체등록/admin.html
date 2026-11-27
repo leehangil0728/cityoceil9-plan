@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>원청 작업계획 관리</title>
+<title>시티오 Safety Work Plan · 원청 관리</title>
 <link rel="stylesheet" href="common.css">
 <style>
-/* VOICE: 원청 안전관리자의 아침 점검판 — 누가 냈고 무엇이 확정·변경대기인지 한눈에
+/* VOICE: 원청 안전관리자의 아침 점검판 — 누가 냈고 무엇이 확정·승인대기인지, 어디가 위험한지 한눈에
    IDEA: 현장 상황판(배치도 + 업체별 상태 표 + 승인함)
-   PICTURE: 그날 확정된 작업 구간과 장비 작업계획도가 겹친 배치도
+   PICTURE: 그날 작업 구간과 장비 작업계획도가 겹친 배치도, 상등급은 빨간색
    COLOUR/TYPE: 남색 머리, 흰 종이, 상태색, Pretendard/맑은 고딕
    LAYOUT: 위 알림 띠, 탭, 왼쪽 표·상세 / 오른쪽 배치도 */
 .alert{display:none;background:var(--purple);color:#fff;padding:10px 16px;font-weight:700;cursor:pointer;align-items:center;gap:10px}
@@ -21,11 +21,13 @@
 .daybar input{width:auto}
 main{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;padding:12px 16px 40px;align-items:start}
 @media(max-width:960px){main{grid-template-columns:1fr}}
-.side{position:sticky;top:8px}
+.side{position:sticky;top:calc(var(--hdr) + 8px)}
 @media(max-width:960px){.side{position:static}}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin-bottom:12px}
 .kpi{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:12.5px;color:var(--mut)}
 .kpi b{display:block;font-size:22px;color:var(--ink)}
+.wx{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13.5px;margin-bottom:12px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.wx .warn{color:var(--red);font-weight:700}
 tr.click{cursor:pointer}tr.click:hover{background:#f7f8fb}tr.sel{background:#eef4ff}
 .dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px}
 .dl dt{color:var(--mut)}
@@ -36,10 +38,12 @@ tr.click{cursor:pointer}tr.click:hover{background:#f7f8fb}tr.sel{background:#eef
 .legend span{display:inline-flex;align-items:center;gap:4px}
 .legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
 .pre{white-space:pre-wrap}
+.stage{display:inline-block;font-size:12px;font-weight:700;border-radius:5px;padding:1px 8px;background:#efe8fb;color:#4b2390}
+.btns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:10px}
 </style>
 </head>
 <body>
-<header class="top"><h1>원청 작업계획 관리</h1><div class="who" id="who"></div></header>
+<header class="top"><h1>시티오 Safety Work Plan<small>원청 관리</small></h1><div class="who" id="who"></div></header>
 <div class="alert" id="alert" role="status"></div>
 <div id="root"></div>
 <script src="vendor/jszip.min.js"></script>
@@ -48,112 +52,160 @@ tr.click{cursor:pointer}tr.click:hover{background:#f7f8fb}tr.sel{background:#eef
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="config.js"></script>
 <script src="common.js"></script>
+<script src="print.js"></script>
+<script src="attach.js"></script>
 <script>
 {
-const { C, U, DB, Auth, STATUS, badge, CHECKS, SURVEY, normDaily, normEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip } = SP;
+const { C, U, DB, Auth, STATUS, badge, Risk, CHECKS, SURVEY, normDaily, normEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
 const $ = id => document.getElementById(id), root = $('root');
 let me, tab = 'day', date = U.addDays(U.iso(new Date()), 1), plans = {}, equip = {}, pending = {}, companies = {}, staff = {}, sel = null, map, unDay = null, seenPending = null;
+let hidden = new Set(), hiSel = null, wx = {}, attList = {};
+const SITE_LL = { lat: 37.457, lon: 126.643 };   // 시티오씨엘 9단지 부근(날씨용)
 
 function shell() {
-  $('who').innerHTML = `<b>${U.esc(me.name)}</b> <span>${U.esc(me.title || '')}</span><button id="ntf">알림 켜기</button><button id="pwBtn">비밀번호 변경</button><button id="outBtn">로그아웃</button>`;
-  $('outBtn').onclick = async () => { await Auth.logout(); location.reload(); };
-  $('pwBtn').onclick = () => SP.pwScreen(root, () => location.reload());
+  SP.headerWho(me, `<span class="hide-sm" style="opacity:.8">${U.esc(me.title || '')}</span><button id="ntf" class="hide-sm">알림 켜기</button>`);
   $('ntf').onclick = async () => { try { const p = await Notification.requestPermission(); U.toast(p === 'granted' ? '바탕화면 알림을 켰습니다' : '브라우저에서 알림이 허용되지 않았습니다'); } catch (e) { U.toast('이 브라우저는 바탕화면 알림을 지원하지 않습니다'); } };
   root.innerHTML = `<nav class="tabs" id="tabs"></nav><div class="daybar" id="daybar"></div>
-    <main><section id="main"></section><aside class="side"><div class="card"><h2>배치도 <small id="mapTitle"></small></h2><div id="map"></div><div class="legend" id="legend"></div></div></aside></main>`;
+    <main><section id="main"></section><aside class="side"><div class="card"><h2>배치도 <small id="mapTitle"></small></h2><div id="map"></div><div class="legend" id="legend"></div><div class="filter" id="filter"></div></div></aside></main>`;
   map = MapView($('map'));
   $('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; sel = null; render(); } };
   $('alert').onclick = () => { tab = 'chg'; render(); };
   root.addEventListener('click', onClick);
+  root.addEventListener('change', onChange);
   DB.watch('companies', v => { companies = v || {}; render(); });
   DB.watch('staff', v => { staff = v || {}; if (tab === 'acct') render(); });
   DB.watch('equip', v => { equip = v || {}; render(); });
   DB.watch('pending', v => { pending = v || {}; alertNew(); render(); });
+  Risk.watch(() => render());
   watchDay();
 }
-function watchDay() { if (unDay) unDay(); unDay = DB.watch('plans/' + date, v => { plans = v || {}; render(); }); }
+function watchDay() { if (unDay) unDay(); unDay = DB.watch('plans/' + date, v => { plans = v || {}; render(); }); loadWx(); }
 
-/* ── 변경 요청 알림: 화면 띠 + 소리 + (허용 시) 바탕화면 알림 ── */
+/* ── 승인 요청 알림: 화면 띠 + 소리 + (허용 시) 바탕화면 알림 ── */
+const stageName = p => p.stage === 'unlock' ? '① 수정 요청(잠금 해제)' : p.stage === 'final' ? '② 수정 완료 · 최종 승인' : '변경 승인';
 function alertNew() {
   const ids = Object.keys(pending), n = ids.length;
   $('alert').classList.toggle('on', n > 0);
-  $('alert').innerHTML = n ? `🔔 변경 승인 요청 ${n}건 — 눌러서 검토하기` : '';
-  document.title = (n ? `(${n}) ` : '') + '원청 작업계획 관리';
+  $('alert').innerHTML = n ? `🔔 승인 요청 ${n}건 — 눌러서 검토하기` : '';
+  document.title = (n ? `(${n}) ` : '') + C.appName + ' · 원청 관리';
   if (seenPending) {
     const fresh = ids.filter(id => !seenPending.has(id));
     if (fresh.length) {
       beep(); const p = pending[fresh[0]];
-      U.toast(`변경 요청: ${p.company} · ${p.title}`);
-      try { if (Notification.permission === 'granted') new Notification('변경 승인 요청', { body: `${p.company} · ${p.title}\n사유: ${p.reason}` }); } catch (e) {}
+      U.toast(`${stageName(p)}: ${p.company} · ${p.title}`);
+      try { if (Notification.permission === 'granted') new Notification(stageName(p), { body: `${p.company} · ${p.title}\n사유: ${p.reason}` }); } catch (e) {}
     }
   }
   seenPending = new Set(ids);
 }
 function beep() { try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain(); o.connect(g); g.connect(a.destination); o.frequency.value = 880; g.gain.setValueAtTime(.2, a.currentTime); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + .6); o.start(); o.stop(a.currentTime + .6); } catch (e) {} }
 
+/* ── 날씨(업체 입력 없음, 원청 화면 참고용) ── */
+async function loadWx() {
+  const d = date; if (wx[d] !== undefined) return;
+  wx[d] = null;
+  try {
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${SITE_LL.lat}&longitude=${SITE_LL.lon}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max&wind_speed_unit=ms&timezone=Asia%2FSeoul&start_date=${d}&end_date=${d}`);
+    if (!r.ok) throw 0; const j = await r.json(), x = j.daily;
+    wx[d] = { tmax: x.temperature_2m_max[0], tmin: x.temperature_2m_min[0], rain: x.precipitation_sum[0], pop: (x.precipitation_probability_max || [])[0], wind: x.wind_speed_10m_max[0] };
+  } catch (e) { wx[d] = false; }
+  if (tab === 'day') render();
+}
+function wxHtml() {
+  const w = wx[date]; if (w === null || w === undefined) return '<div class="wx mut">날씨 불러오는 중…</div>'; if (!w) return '';
+  const warn = []; if (w.wind >= 10) warn.push('강풍 — 양중·고소작업 중지 기준 확인'); if (w.tmin <= -10) warn.push('한파 — 한랭질환 예방'); if (w.tmax >= 33) warn.push('폭염 — 휴식시간 관리'); if (w.rain >= 10) warn.push('강우 — 굴착부·비탈면 점검');
+  return `<div class="wx"><b>날씨(예보)</b><span>최고 ${Math.round(w.tmax)}° / 최저 ${Math.round(w.tmin)}°</span><span>강수 ${w.rain}mm${w.pop != null ? ` (${w.pop}%)` : ''}</span><span>최대풍속 ${w.wind}m/s</span>${warn.map(t => `<span class="warn">⚠ ${t}</span>`).join('')}</div>`;
+}
+
 /* ── 그리기 ── */
 function render() {
   if (!map) return;
   const n = Object.keys(pending).length;
-  $('tabs').innerHTML = [['day', '일일 현황'], ['chg', '변경 승인' + (n ? `<span class="cnt">${n}</span>` : '')], ['eq', '장비 작업계획서'], ['acct', '계정 관리']].map(([k, l]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('');
-  $('daybar').innerHTML = tab === 'day' || tab === 'eq' ? `<button class="sm" data-d="-1" aria-label="전날">‹</button><input type="date" id="dDate" value="${date}"><button class="sm" data-d="1" aria-label="다음날">›</button><span class="mut">(${U.dow(date)})</span><button class="sm" data-d="0">내일</button>` : '';
+  $('tabs').innerHTML = [['day', '일일 현황'], ['chg', '승인함' + (n ? `<span class="cnt">${n}</span>` : '')], ['eq', '장비 작업계획서'], ['hi', '상등급 데이터'], ['acct', '계정 관리']].map(([k, l]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('');
+  $('daybar').innerHTML = tab === 'day' || tab === 'eq' || tab === 'hi' ? `<button class="sm" data-d="-1" aria-label="전날">‹</button><input type="date" id="dDate" value="${date}"><button class="sm" data-d="1" aria-label="다음날">›</button><span class="mut">(${U.dow(date)})</span><button class="sm" data-d="0">내일</button>` : '';
   const dd = $('dDate'); if (dd) dd.onchange = e => { if (e.target.value) { date = e.target.value; sel = null; watchDay(); render(); } };
-  ({ day: renderDay, chg: renderChg, eq: renderEq, acct: renderAcct })[tab]();
+  $('filter').innerHTML = '';
+  ({ day: renderDay, chg: renderChg, eq: renderEq, hi: renderHi, acct: renderAcct })[tab]();
 }
-const coName = k => (companies[k] && companies[k].name) || (plans[k] && plans[k].form && '') || k;
 const eqActive = () => Object.entries(equip).filter(([, e]) => e.form && e.form.from <= date && date <= e.form.to);
+const coName = k => (companies[k] || {}).name || k;
+/* 상등급 위치(원청이 지정한 구역) */
+function hiZoneShapes(d) {
+  const out = [];
+  Risk.active(null, d).forEach(h => (h.zones || []).forEach(zn => { const z = C.zones.find(z => z.n === zn); if (z) out.push({ t: 'rect', x: z.x, y: z.y, w: z.w, h: z.h, c: '#d93025', cls: 'hizone', lb: '상등급 ' + (h.dt || h.wk || '').trim().slice(0, 10), tip: `${h.co}\n${h.hz}`, dim: hiSel && hiSel !== h.id }); }));
+  return out;
+}
 
 function renderDay() {
   const keys = [...new Set([...Object.keys(companies), ...Object.keys(plans)])];
-  const rows = keys.map(k => { const p = plans[k] || {}, f = p.form ? normDaily(p.form) : null; return { k, name: (companies[k] || {}).name || k, p, f, st: p.form ? (p.state || {}).status || 'draft' : 'none', workers: f ? f.items.reduce((s, i) => s + (+i.workers || 0), 0) : 0 }; })
-    .sort((a, b) => ['change', 'draft', 'confirmed', 'cancelled', 'none'].indexOf(a.st) - ['change', 'draft', 'confirmed', 'cancelled', 'none'].indexOf(b.st));
+  const order = ['unlockReq', 'change', 'editing', 'draft', 'confirmed', 'cancelled', 'none'];
+  const rows = keys.map(k => { const p = plans[k] || {}, f = p.form ? normDaily(p.form) : null, name = coName(k); const risks = f ? f.items.map(it => Risk.item(it, name, date)) : []; return { k, name, p, f, risks, st: p.form ? (p.state || {}).status || 'draft' : 'none', workers: f ? f.items.reduce((s, i) => s + (+i.workers || 0), 0) : 0 }; })
+    .sort((a, b) => order.indexOf(a.st) - order.indexOf(b.st));
   const cnt = s => rows.filter(r => r.st === s).length;
-  const live = rows.filter(r => r.st === 'confirmed' || r.st === 'change');
+  const live = rows.filter(r => r.st !== 'none' && r.st !== 'cancelled');
+  const hiN = live.reduce((s, r) => s + r.risks.filter(x => x.hi.length).length, 0), hrN = live.reduce((s, r) => s + r.risks.filter(x => x.hr.length).length, 0);
+  const common = Risk.active(null, date).filter(Risk.isCommon);
   $('main').innerHTML = `<div class="kpis">
     <div class="kpi"><b>${rows.length - cnt('none')}/${rows.length}</b>제출 업체</div><div class="kpi"><b style="color:var(--ok)">${cnt('confirmed')}</b>확정</div>
-    <div class="kpi"><b style="color:var(--amber)">${cnt('draft')}</b>작성중</div><div class="kpi"><b style="color:var(--purple)">${cnt('change')}</b>변경대기</div>
-    <div class="kpi"><b style="color:var(--red)">${cnt('cancelled')}</b>작업취소</div><div class="kpi"><b>${live.reduce((s, r) => s + r.workers, 0)}</b>투입 인원(확정)</div>
-    <div class="kpi"><b>${eqActive().length}</b>장비 작업계획서</div></div>
-  <div class="card"><h2>${date} (${U.dow(date)}) 업체별 명일 안전작업계획서</h2><table class="t"><thead><tr><th>업체</th><th>상태</th><th>작업</th><th>인원</th><th>최종</th></tr></thead><tbody>
-    ${rows.map(r => `<tr class="click ${sel === r.k ? 'sel' : ''}" data-sel="${r.k}"><td><b>${U.esc(r.name)}</b></td><td>${r.st === 'none' ? '<span class="tag">미제출</span>' : badge(r.st)}</td><td>${r.f ? r.f.items.filter(i => i.content || i.sub).length + '건' : '-'}</td><td>${r.f ? r.workers + '명' : '-'}</td><td class="sm mut">${U.fmtTime((r.p.state || {}).confirmedAt || (r.p.state || {}).updatedAt)}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">등록된 업체가 없습니다. ‘계정 관리’에서 업체를 등록하세요.</td></tr>'}
+    <div class="kpi"><b style="color:var(--amber)">${cnt('draft')}</b>작성중</div><div class="kpi"><b style="color:var(--purple)">${cnt('unlockReq') + cnt('change')}</b>승인대기</div>
+    <div class="kpi"><b style="color:var(--blue)">${cnt('editing')}</b>수정 중</div><div class="kpi"><b style="color:var(--red)">${cnt('cancelled')}</b>작업취소</div>
+    <div class="kpi"><b>${live.reduce((s, r) => s + r.workers, 0)}</b>투입 인원</div><div class="kpi"><b style="color:var(--red)">${hiN}</b>상등급 작업</div>
+    <div class="kpi"><b style="color:var(--orange)">${hrN}</b>고위험 작업</div><div class="kpi"><b>${eqActive().length}</b>장비 작업계획서</div></div>
+  ${wxHtml()}
+  ${common.length ? `<div class="notice rej"><b>공통 상등급(보건 등)</b> — ${common.map(h => `${U.esc(h.co)}: ${U.esc(h.hz)}`).join(' / ')}</div>` : ''}
+  <div class="card"><h2>${date} (${U.dow(date)}) 업체별 명일 안전작업계획서</h2><table class="t"><thead><tr><th>업체</th><th>상태</th><th>작업</th><th>인원</th><th>위험</th><th>최종</th></tr></thead><tbody>
+    ${rows.map(r => `<tr class="click ${sel === r.k ? 'sel' : ''}" data-sel="${r.k}"><td><b>${U.esc(r.name)}</b></td><td>${r.st === 'none' ? '<span class="tag">미제출</span>' : badge(r.st)}</td><td>${r.f ? r.f.items.filter(i => i.content || i.sub).length + '건' : '-'}</td><td>${r.f ? r.workers + '명' : '-'}</td><td>${r.risks.some(x => x.hi.length) ? '<span class="rk hi">상등급</span>' : ''}${r.risks.some(x => x.hr.length) ? '<span class="rk hr">고위험</span>' : ''}</td><td class="sm mut">${U.fmtTime((r.p.state || {}).confirmedAt || (r.p.state || {}).updatedAt)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">등록된 업체가 없습니다. ‘계정 관리’에서 업체를 등록하세요.</td></tr>'}
   </tbody></table></div><div id="detail"></div>`;
-  if (sel && plans[sel] && plans[sel].form) $('detail').innerHTML = dailyDetail(sel, plans[sel]);
-  // 배치도: 확정·변경대기 작업 구간 + 장비 작업계획도
-  const shapes = [], legend = [];
+  if (sel) { const p = plans[sel] || {}; $('detail').innerHTML = dailyDetail(sel, p); loadAtt(`attach/d/${date}/${sel}`); }
+  // 배치도: 확정·승인대기·수정 중·작성중 작업 구간 + 장비 작업계획도 + 상등급 위치(빨강)
+  const shapes = hiZoneShapes(date), legend = [], filt = [];
   rows.filter(r => r.f && r.st !== 'cancelled').forEach((r, ci) => {
-    const c = COLORS[ci % 10]; legend.push(`<span><i style="background:${c}"></i>${U.esc(r.name)}${r.st === 'draft' ? '(작성중)' : ''}</span>`);
-    r.f.items.forEach((it, i) => (it.regions || []).forEach(g => shapes.push({ t: 'rect', ...g, c, lb: `${r.name.slice(0, 6)} ${i + 1}`, dash: r.st === 'draft', dim: sel && sel !== r.k })));
+    const c = COLORS[ci % 10], off = hidden.has(r.k);
+    filt.push(`<button data-hide="${r.k}" class="${off ? 'off' : ''}"><i style="background:${c}"></i>${U.esc(r.name)}${r.st === 'draft' ? '(작성중)' : ''}</button>`);
+    if (off) return;
+    r.f.items.forEach((it, i) => { const rk = r.risks[i]; (it.regions || []).forEach(g => shapes.push({ t: 'rect', ...g, c, cls: rk.hi.length ? 'hi' : rk.hr.length ? 'hr' : '', lb: `${r.name.slice(0, 6)} ${i + 1}${rk.hi.length ? ' 상등급' : rk.hr.length ? ' 고위험' : ''}`, tip: `${r.name} ${i + 1}번: ${it.sub} ${it.content}`, dash: r.st === 'draft', dim: sel && sel !== r.k })); });
   });
-  eqActive().forEach(([, e]) => { if ((e.state || {}).status === 'cancelled') return; equipShapes(normEquip(e.form), false).forEach(s => shapes.push(s.t === 'rect' ? { ...s, lb: '장비 ' + (e.form.machine || ''), dash: true } : s)); });
-  if (eqActive().length) legend.push('<span><i style="background:#d93025"></i>장비 작업위치</span><span><i style="background:#7a3fd1"></i>이동경로</span>');
-  map.render(shapes); $('mapTitle').textContent = '작업 구간(점선: 작성중·장비)'; $('legend').innerHTML = legend.join('');
+  const eqs = eqActive().filter(([, e]) => (e.state || {}).status !== 'cancelled' && !hidden.has(e.coKey));
+  eqs.forEach(([, e]) => { const f = normEquip(e.form), rk = Risk.equip(f, e.company, date); equipShapes(f, false).forEach(s => shapes.push(s.t === 'rect' ? { ...s, cls: rk.hi.length ? 'hi' : '', lb: '장비 ' + (f.machine || '') + (rk.hi.length ? ' 상등급' : ''), dash: true, dim: sel && sel !== e.coKey } : s)); });
+  legend.push('<span><i style="background:#d93025"></i>빨강: 위험성평가 상등급</span><span><i style="background:#fff1e6;border:1px solid #c2410c"></i>굵은 테두리: 고위험</span><span><i style="border:2px dashed #667085"></i>점선: 작성중·장비</span>');
+  if (eqs.length) legend.push('<span><i style="background:#b36b00"></i>신호수</span><span><i style="background:#11845b"></i>작업지휘자</span><span><i style="background:#7a3fd1"></i>이동경로</span>');
+  map.render(shapes); $('mapTitle').textContent = `${date} 작업 구간 · 업체 이름을 눌러 숨기기/보이기`; $('legend').innerHTML = legend.join(''); $('filter').innerHTML = filt.join('');
 }
 function dailyDetail(k, p) {
-  const f = normDaily(p.form), s = p.state || {}, logs = Object.values(p.log || {}).sort((a, b) => a.at - b.at);
-  return `<div class="card"><h2>${U.esc((companies[k] || {}).name || k)} ${badge(s.status)} <small>공종 ${U.esc(f.workType)} · 작성자 ${U.esc(f.writer)} · 책임자 ${U.esc(f.chief)}</small></h2>
+  if (!p.form) return `<div class="card"><h2>${U.esc(coName(k))} <span class="tag">미제출</span></h2><p class="mut">아직 작성하지 않았습니다.</p><div class="btns"><button data-hdcedit="d:${k}">원청이 직접 작성</button></div></div>`;
+  const f = normDaily(p.form), s = p.state || {}, logs = Object.values(p.log || {}).sort((a, b) => a.at - b.at), name = coName(k);
+  return `<div class="card"><h2>${U.esc(name)} ${badge(s.status)} <small>공종 ${U.esc(f.workType)} · 작성자 ${U.esc(f.writer)} · 책임자 ${U.esc(f.chief)}</small></h2>
     ${s.status === 'cancelled' ? `<div class="notice cxl">작업취소 ${U.fmtTime(s.cancelledAt)} — 사유: ${U.esc(s.cancelReason)}</div>` : ''}
-    ${s.status === 'change' ? `<div class="notice chg">변경 승인 대기 — 사유: ${U.esc(p.change && p.change.reason)} <button class="sm" data-tab2="chg">검토하기</button></div>` : ''}
+    ${['unlockReq', 'change'].includes(s.status) ? `<div class="notice chg">${s.status === 'unlockReq' ? '수정 요청(잠금 해제) 대기' : '최종 승인 대기'} — 사유: ${U.esc(p.change && p.change.reason)} <button class="sm" data-tab2="chg">검토하기</button></div>` : ''}
+    ${s.status === 'editing' ? `<div class="notice edit">업체가 수정 중입니다(잠금 해제 ${U.fmtTime(s.unlockedAt)} ${U.esc(s.unlockedBy || '')}).</div>` : ''}
     <table class="t"><thead><tr><th>#</th><th>위치</th><th>세부공종 · 작업 내용</th><th>안전관리대책</th><th>인원</th><th>팀장</th></tr></thead><tbody>
-    ${f.items.map((i, n) => `<tr><td>${n + 1}${i.isNew ? '<br><span class="tag">신규</span>' : ''}</td><td>${U.esc(i.loc)}</td><td><b>${U.esc(i.sub)}</b><div class="pre">${U.esc(i.content)}</div></td><td class="pre">${U.esc(i.measure)}</td><td>${U.esc(i.workers)}</td><td>${U.esc(i.leader)}</td></tr>`).join('')}</tbody></table>
+    ${f.items.map((i, n) => { const rk = Risk.item(i, name, date); return `<tr${rk.hi.length ? ' style="background:#fff5f4"' : ''}><td>${n + 1}${i.isNew ? '<br><span class="tag">신규</span>' : ''}</td><td>${U.esc(i.loc)}</td><td><b>${U.esc(i.sub)}</b>${Risk.badges(rk)}<div class="pre">${U.esc(i.content)}</div>${rk.hi.map(h => `<div class="sm" style="color:#8f1d15">상등급: ${U.esc(h.hz)}</div>`).join('')}</td><td class="pre">${U.esc(i.measure)}</td><td>${U.esc(i.workers)}</td><td>${U.esc(i.leader)}</td></tr>`; }).join('')}</tbody></table>
     <h2 style="margin-top:14px">상주 책임자</h2><table class="t"><tbody>${f.staff.map(x => `<tr><td>${U.esc(x.role)}</td><td>${U.esc(x.name)}</td><td>${U.esc(x.phone)}</td><td>${U.esc(x.duty)}</td></tr>`).join('') || '<tr><td class="mut">없음</td></tr>'}</tbody></table>
     <h2 style="margin-top:14px">투입 장비</h2><table class="t"><thead><tr><th>장비</th><th>대수</th><th>신규</th><th>작업계획서</th><th>서류</th><th>비파괴</th></tr></thead><tbody>${f.equip.map(e => `<tr><td>${U.esc(e.name)}</td><td>${U.esc(e.count)}</td><td>${U.esc(e.newCount)}</td><td>${U.esc(e.plan)}</td><td>${U.esc(e.docs)}</td><td>${U.esc(e.ndt)}</td></tr>`).join('') || '<tr><td colspan="6" class="mut">없음</td></tr>'}</tbody></table>
-    <h2 style="margin-top:14px">기록</h2><div class="list">${logs.map(l => `<div class="it"><span>${U.esc(l.type)} · ${U.esc(l.by)}${l.reason ? ' — ' + U.esc(l.reason) : ''}</span><span class="mut sm">${U.fmtTime(l.at)}</span></div>`).join('') || '<p class="mut">없음</p>'}</div>
-    <p style="text-align:right"><button class="pri" data-xd="${k}">원본 양식(엑셀)으로 내려받기</button></p></div>`;
+    <div id="attBox"></div>
+    <h2 style="margin-top:14px">기록</h2><div class="list">${logs.map(l => `<div class="it"><span>${U.esc(l.type)} · ${U.esc(l.by)}${l.reason ? ' — ' + U.esc(l.reason) : ''}${l.changes ? `<div class="sm mut pre">${U.esc(l.changes)}</div>` : ''}</span><span class="mut sm">${U.fmtTime(l.at)}</span></div>`).join('') || '<p class="mut">없음</p>'}</div>
+    <div class="btns"><button data-hdcedit="d:${k}">직접 수정</button><button data-pd="${k}">인쇄</button><button class="pri" data-xd="${k}">원본 양식(엑셀) 내려받기</button></div></div>`;
+}
+let attPath = null;
+async function loadAtt(path) {
+  attPath = path; const v = await DB.get(path) || {}; if (attPath !== path) return; attList = v;
+  const box = $('attBox'); if (box) box.innerHTML = Object.keys(v).length ? `<h2 style="margin-top:14px">첨부한 종이 양식 <small>${Object.keys(v).length}건</small></h2>${Attach.thumbs(v, false)}` : '';
 }
 
-/* ── 변경 승인 ── */
+/* ── 승인함: ① 수정 요청(잠금 해제) ② 최종 승인 · (이전 방식) 변경 승인 ── */
 function renderChg() {
   const ids = Object.keys(pending).sort((a, b) => pending[a].at - pending[b].at);
-  $('main').innerHTML = `<div class="card"><h2>변경 승인 요청 <small>${ids.length}건 · 승인하면 변경 내용으로 확정됩니다</small></h2>${ids.length ? '' : '<p class="empty">대기 중인 변경 요청이 없습니다.</p>'}</div><div id="chgList"></div>`;
+  $('main').innerHTML = `<div class="card"><h2>승인함 <small>${ids.length}건</small></h2><p class="mut" style="margin:0">협력업체 수정 절차: ① 업체 수정 요청 → <b>원청 승인(잠금 해제)</b> → ② 업체 수정·제출 → <b>원청 최종 승인</b> → 확정. 반려하면 사유가 업체 화면에 보입니다. 원청은 ‘일일 현황’에서 직접 수정할 수도 있습니다.</p>${ids.length ? '' : '<p class="empty">대기 중인 요청이 없습니다.</p>'}</div><div id="chgList"></div>`;
   map.render([]); $('legend').innerHTML = ''; $('mapTitle').textContent = '';
   Promise.all(ids.map(id => DB.get(pending[id].path).then(doc => [id, doc]))).then(list => {
     $('chgList').innerHTML = list.map(([id, doc]) => {
-      const p = pending[id]; if (!doc || !doc.change) return `<div class="card"><p class="mut">${U.esc(p.company)} — 요청 내용을 찾지 못했습니다 <button class="sm" data-clean="${id}">목록에서 지우기</button></p></div>`;
-      const d = diff(doc.form, doc.change.form);
-      return `<div class="card"><h2>${U.esc(p.company)} <span class="tag">${U.esc(p.title)}</span> <small>${U.esc(p.date)} · 요청 ${U.fmtTime(p.at)}</small></h2>
-        <div class="notice chg"><b>변경 사유</b> — ${U.esc(doc.change.reason)}</div>
-        <table class="t diff"><thead><tr><th>항목</th><th>변경 전</th><th>변경 후</th></tr></thead><tbody>${d.map(x => `<tr><td>${U.esc(x.label)}</td><td class="b">${U.esc(x.before)}</td><td class="a">${U.esc(x.after)}</td></tr>`).join('') || '<tr><td colspan="3" class="mut">달라진 항목이 없습니다</td></tr>'}</tbody></table>
-        <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button data-showmap="${id}">배치도로 보기</button><button class="warn" data-reject="${id}">반려</button><button class="ok" data-approve="${id}">승인</button></div></div>`;
+      const p = pending[id]; if (!doc || !doc.state) return `<div class="card"><p class="mut">${U.esc(p.company)} — 요청 내용을 찾지 못했습니다 <button class="sm" data-clean="${id}">목록에서 지우기</button></p></div>`;
+      const legacy = !p.stage, d = legacy ? (doc.change ? diff(doc.form, doc.change.form) : []) : p.stage === 'final' ? diff(doc.orig || {}, doc.form) : [];
+      const okText = p.stage === 'unlock' ? '승인(잠금 해제)' : p.stage === 'final' ? '최종 승인(확정)' : '승인';
+      return `<div class="card"><h2>${U.esc(p.company)} <span class="tag">${U.esc(p.title)}</span> <span class="stage">${stageName(p)}</span> <small>${U.esc(p.date)} · 요청 ${U.fmtTime(p.at)}</small></h2>
+        <div class="notice chg"><b>${p.stage === 'final' ? '수정 내용 요약' : '사유'}</b> — ${U.esc((doc.change || {}).reason || p.reason)}</div>
+        ${p.stage === 'unlock' ? '<p class="mut">승인하면 업체가 확정된 내용을 고칠 수 있게 잠금이 풀립니다. 고친 내용은 다시 여기로 최종 승인 요청이 옵니다.</p>' : `<table class="t diff"><thead><tr><th>항목</th><th>변경 전</th><th>변경 후</th></tr></thead><tbody>${d.map(x => `<tr><td>${U.esc(x.label)}</td><td class="b">${U.esc(x.before)}</td><td class="a">${U.esc(x.after)}</td></tr>`).join('') || '<tr><td colspan="3" class="mut">달라진 항목이 없습니다</td></tr>'}</tbody></table>`}
+        <div class="btns">${p.stage === 'unlock' ? '' : `<button data-showmap="${id}">배치도로 보기</button>`}<button class="warn" data-reject="${id}">반려</button><button class="ok" data-approve="${id}">${okText}</button></div></div>`;
     }).join('');
     window.__chgDocs = Object.fromEntries(list);
   });
@@ -161,16 +213,27 @@ function renderChg() {
 async function decide(id, ok) {
   const p = pending[id], doc = (window.__chgDocs || {})[id] || await DB.get(p.path);
   let reason = '';
-  if (!ok) { reason = await askReason('반려 사유', '예: 장비 변경 시 신규 작업계획서를 먼저 작성하세요'); if (!reason) return; }
-  const now = Date.now(), upd = { ['pending/' + id]: null, [p.path + '/change']: null, [`${p.path}/log/${DB.key()}`]: { type: ok ? '변경승인' : '변경반려', reason, by: me.name, at: now } };
-  if (ok) { upd[p.path + '/form'] = doc.change.form; upd[p.path + '/state'] = { ...doc.state, status: 'confirmed', approvedAt: now, approvedBy: me.name, pendingId: null, rejectReason: null }; }
-  else upd[p.path + '/state'] = { ...doc.state, status: 'confirmed', rejectReason: reason, rejectedAt: now, rejectedBy: me.name, pendingId: null };
-  await DB.update(upd); U.toast(ok ? '승인했습니다 — 변경 내용으로 확정' : '반려했습니다');
+  if (!ok) { reason = await askReason('반려 사유', p.stage === 'final' ? '예: 신호수 위치를 배치도에 다시 표시하세요' : '예: 장비 변경 시 신규 작업계획서를 먼저 작성하세요'); if (!reason) return; }
+  const now = Date.now(), P = p.path, st = doc.state || {}, logType = { unlock: ok ? '수정 승인(잠금 해제)' : '수정 요청 반려', final: ok ? '최종 승인' : '최종 반려' }[p.stage] || (ok ? '변경승인' : '변경반려');
+  const upd = { ['pending/' + id]: null, [`${P}/log/${DB.key()}`]: { type: logType, reason, by: me.name, at: now } };
+  if (p.stage === 'unlock') {
+    upd[P + '/change'] = null;
+    if (ok) { upd[P + '/orig'] = doc.form; upd[P + '/state'] = { ...st, status: 'editing', unlockedAt: now, unlockedBy: me.name, pendingId: null, rejectReason: null, rejectedAt: null }; }
+    else upd[P + '/state'] = { ...st, status: 'confirmed', rejectReason: reason, rejectedAt: now, rejectedBy: me.name, pendingId: null };
+  } else if (p.stage === 'final') {
+    if (ok) { upd[P + '/orig'] = null; upd[P + '/change'] = null; upd[P + '/state'] = { ...st, status: 'confirmed', approvedAt: now, approvedBy: me.name, pendingId: null, rejectReason: null, rejectedAt: null }; }
+    else upd[P + '/state'] = { ...st, status: 'editing', rejectReason: reason, rejectedAt: now, rejectedBy: me.name, pendingId: null };
+  } else {   // 이전 방식(변경 요청에 바뀐 양식이 같이 들어 있음)
+    upd[P + '/change'] = null;
+    if (ok && doc.change) { upd[P + '/form'] = doc.change.form; upd[P + '/state'] = { ...st, status: 'confirmed', approvedAt: now, approvedBy: me.name, pendingId: null, rejectReason: null }; }
+    else upd[P + '/state'] = { ...st, status: 'confirmed', rejectReason: reason, rejectedAt: now, rejectedBy: me.name, pendingId: null };
+  }
+  await DB.update(upd); U.toast(ok ? logType + ' 했습니다' : '반려했습니다');
 }
 function askReason(title, ph) {
   return new Promise(res => {
     const w = document.createElement('div'); w.className = 'modal';
-    w.innerHTML = `<div class="card"><h2>${title}</h2><label>사유 (필수)<textarea id="rr" placeholder="${U.esc(ph)}"></textarea></label><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button id="rn">닫기</button><button class="warn" id="ry">반려</button></div></div>`;
+    w.innerHTML = `<div class="card"><h2>${title}</h2><label>사유 (필수)<textarea id="rr" placeholder="${U.esc(ph)}"></textarea></label><div class="btns"><button id="rn">닫기</button><button class="warn" id="ry">반려</button></div></div>`;
     document.body.appendChild(w); w.querySelector('#rr').focus();
     w.querySelector('#rn').onclick = () => { w.remove(); res(null); };
     w.querySelector('#ry').onclick = () => { const v = w.querySelector('#rr').value.trim(); if (!v) { U.toast('사유를 적어 주세요'); return; } w.remove(); res(v); };
@@ -180,20 +243,52 @@ function askReason(title, ph) {
 /* ── 장비 작업계획서 ── */
 function renderEq() {
   const list = eqActive().sort((a, b) => (a[1].company || '').localeCompare(b[1].company || ''));
-  $('main').innerHTML = `<div class="card"><h2>${date} 사용 중인 작업(변경)계획서 <small>${list.length}대</small></h2><table class="t"><thead><tr><th>업체</th><th>장비</th><th>사용기간</th><th>상태</th></tr></thead><tbody>
-    ${list.map(([id, e]) => `<tr class="click ${sel === id ? 'sel' : ''}" data-sel="${id}"><td>${U.esc(e.company)}</td><td><b>${U.esc(e.form.machine)}</b> ${U.esc(e.form.regNo)}</td><td class="sm">${U.esc(e.form.from)} ~ ${U.esc(e.form.to)}</td><td>${badge((e.state || {}).status)}</td></tr>`).join('') || '<tr><td colspan="4" class="empty">이 날 사용하는 장비 작업계획서가 없습니다.</td></tr>'}</tbody></table></div><div id="detail"></div>`;
+  $('main').innerHTML = `<div class="card"><h2>${date} 사용 중인 작업(변경)계획서 <small>${list.length}대 · 모두 고위험(작업계획서 대상)</small></h2><table class="t"><thead><tr><th>업체</th><th>장비</th><th>사용기간</th><th>상태</th></tr></thead><tbody>
+    ${list.map(([id, e]) => { const rk = Risk.equip(normEquip(e.form), e.company, date); return `<tr class="click ${sel === id ? 'sel' : ''}" data-sel="${id}"><td>${U.esc(e.company)}</td><td><b>${U.esc(e.form.machine)}</b> ${U.esc(e.form.regNo)}${rk.hi.length ? '<span class="rk hi">상등급</span>' : ''}</td><td class="sm">${U.esc(e.form.from)} ~ ${U.esc(e.form.to)}</td><td>${badge((e.state || {}).status)}</td></tr>`; }).join('') || '<tr><td colspan="4" class="empty">이 날 사용하는 장비 작업계획서가 없습니다.</td></tr>'}</tbody></table></div><div id="detail"></div>`;
   const e = sel && equip[sel];
   if (e) {
-    const f = normEquip(e.form), s = e.state || {};
-    $('detail').innerHTML = `<div class="card"><h2>${U.esc(f.machine)} ${badge(s.status)} <small>${U.esc(e.company)} · ${f.kinds.map(U.esc).join(', ')}</small></h2>
+    const f = normEquip(e.form), s = e.state || {}, rk = Risk.equip(f, e.company, date), logs = Object.values(e.log || {}).sort((a, b) => a.at - b.at);
+    $('detail').innerHTML = `<div class="card"><h2>${U.esc(f.machine)} ${badge(s.status)}${Risk.badges(rk)} <small>${U.esc(e.company)} · ${f.kinds.map(U.esc).join(', ')}</small></h2>
       ${s.status === 'cancelled' ? `<div class="notice cxl">작업취소 — 사유: ${U.esc(s.cancelReason)}</div>` : ''}
+      ${rk.hi.length ? `<div class="notice hi">${rk.hi.map(h => `상등급: ${U.esc(h.hz)}`).join('<br>')}</div>` : ''}
       <dl class="dl"><dt>등록번호</dt><dd>${U.esc(f.regNo)}</dd><dt>사용기간</dt><dd>${U.esc(f.from)} ~ ${U.esc(f.to)}</dd><dt>사용장소</dt><dd>${U.esc(f.place)}</dd><dt>작업지휘자</dt><dd>${U.esc(f.director)}</dd><dt>신호수</dt><dd>${U.esc(f.signal)}</dd><dt>운전원</dt><dd>${U.esc(f.operator)} · ${U.esc(f.licenseType)} ${U.esc(f.licenseNo)}</dd>
       ${SURVEY.map(([k, l]) => `<dt>${l}</dt><dd>${U.esc(f.survey[k])}</dd>`).join('')}<dt>양중물</dt><dd>${f.lifts.filter(l => l.kind).map(l => `${U.esc(l.kind)} ${U.esc(l.max)} (${U.esc(l.ok)})`).join(', ') || '-'}</dd><dt>세부작업방법</dt><dd>${U.esc(f.method)}</dd></dl>
       <table class="t" style="margin-top:10px"><tbody>${CHECKS.map((c, i) => `<tr><td>${i + 1}. ${U.esc(c)}</td><td style="color:${f.checks[i] === '불량' ? 'var(--red)' : 'inherit'}"><b>${U.esc(f.checks[i] || '-')}</b></td></tr>`).join('')}</tbody></table>
-      <p style="text-align:right"><button class="pri" data-xe="${sel}">원본 양식(PPT)으로 내려받기</button></p></div>`;
-    map.render(equipShapes(f, false)); $('mapTitle').textContent = '작업계획도 · ' + f.machine;
-    $('legend').innerHTML = '<span><i style="background:#d93025"></i>작업위치</span><span><i style="background:#b36b00"></i>신호수</span><span><i style="background:#11845b"></i>작업지휘자</span><span><i style="background:#7a3fd1"></i>이동경로</span>';
-  } else { const sh = []; list.forEach(([, e]) => equipShapes(normEquip(e.form), false).forEach(s => sh.push(s.t === 'rect' ? { ...s, lb: e.form.machine } : s))); map.render(sh); $('mapTitle').textContent = '장비 작업계획도 전체'; $('legend').innerHTML = ''; }
+      <div id="attBox"></div>
+      <h2 style="margin-top:14px">기록</h2><div class="list">${logs.map(l => `<div class="it"><span>${U.esc(l.type)} · ${U.esc(l.by)}${l.reason ? ' — ' + U.esc(l.reason) : ''}</span><span class="mut sm">${U.fmtTime(l.at)}</span></div>`).join('') || '<p class="mut">없음</p>'}</div>
+      <div class="btns"><button data-hdcedit="e:${e.coKey}:${sel}">직접 수정</button><button data-pe="${sel}">인쇄</button><button class="pri" data-xe="${sel}">원본 양식(PPT) 내려받기</button></div></div>`;
+    loadAtt(`attach/e/${e.coKey}/${sel}`);
+    map.render(hiZoneShapes(date).concat(equipShapes(f, false))); $('mapTitle').textContent = '작업계획도 · ' + f.machine;
+    $('legend').innerHTML = '<span><i style="background:#d93025"></i>작업위치·상등급</span><span><i style="background:#b36b00"></i>신호수</span><span><i style="background:#11845b"></i>작업지휘자</span><span><i style="background:#7a3fd1"></i>이동경로</span>';
+  } else { const sh = hiZoneShapes(date); list.forEach(([, e]) => equipShapes(normEquip(e.form), false).forEach(s => sh.push(s.t === 'rect' ? { ...s, lb: e.form.machine } : s))); map.render(sh); $('mapTitle').textContent = '장비 작업계획도 전체'; $('legend').innerHTML = ''; }
+}
+
+/* ── 상등급 데이터(I-Safety 위험성평가 상등급) ──
+   사내 데이터라 공개 저장소(GitHub)에 넣지 않고, 이 화면에서 JSON 파일을 골라 Firebase(hirisk/)에 올립니다. */
+const hkey = h => 'h' + [...(String(h.ev || '') + '|' + (h.dt || '') + '|' + (h.wk || '') + '|' + (h.hz || ''))].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) >>> 0, 7).toString(36);
+function renderHi() {
+  const all = Object.entries(Risk.items).map(([id, h]) => ({ id, ...h })).sort((a, b) => (b.fr || '').localeCompare(a.fr || '') || (a.co || '').localeCompare(b.co || ''));
+  const act = new Set(Risk.active(null, date).map(h => h.id)), m = Risk.meta || {};
+  $('main').innerHTML = `<div class="card"><h2>위험성평가 상등급 데이터 <small>I-Safety 2.0 · 수시위험성평가 ‘상’ 등급</small></h2>
+    <p class="mut" style="margin:0 0 8px">사내 데이터는 공개 저장소에 올리지 않습니다. 사무실 PC에서 만든 <b>hirisk.json</b> 파일을 골라 올리면 로그인한 사용자에게만 보입니다. 업체명 + 작업 키워드 + 기간으로 업체 작업과 자동으로 맞춰 빨간색으로 표시합니다(추정). I-Safety 위치가 ‘현장 내’처럼 넓으면 아래 ‘위치’에서 구역을 지정하세요.</p>
+    <div class="g"><label class="s2">JSON 파일 선택<input type="file" id="hiFile" accept=".json,application/json"></label><span class="s2" style="align-self:end">${m.uploadedAt ? `최근 올림 ${U.fmtTime(m.uploadedAt)} · ${U.esc(m.by || '')} · ${m.count || 0}건${m.collectedAt ? ' · 수집 ' + U.esc(m.collectedAt) : ''}` : '<span class="mut">아직 올린 자료가 없습니다</span>'}</span></div></div>
+  <div class="card"><h2>${date} 해당 ${act.size}건 <small>전체 ${all.length}건 · 행을 누르면 배치도에서 강조</small></h2><table class="t"><thead><tr><th>업체</th><th>공종 · 작업</th><th>위험요인</th><th>기간</th><th>위치(구역)</th></tr></thead><tbody>
+    ${all.map(h => `<tr class="click ${hiSel === h.id ? 'sel' : ''}" data-hisel="${h.id}" style="${act.has(h.id) ? '' : 'opacity:.5'}"><td>${U.esc(h.co)}</td><td><b>${U.esc((h.dt || '').trim())}</b><div class="sm mut">${U.esc(h.wk)}</div>${Risk.isCommon(h) ? '<span class="tag">공통</span>' : ''}</td><td class="sm">${U.esc(h.hz)}</td><td class="sm">${U.esc(h.fr)}~${U.esc(h.to)}</td>
+      <td>${(h.zones || []).map(z => `<span class="tag" style="background:#fdecea;color:#8f1d15">${U.esc(z)} <a data-unz="${h.id}" data-z="${U.esc(z)}" style="cursor:pointer">✕</a></span>`).join(' ')}<select data-addz="${h.id}" style="width:auto;font-size:13px;padding:2px 4px;margin-top:4px"><option value="">+ 구역</option>${C.zones.map(z => `<option>${U.esc(z.n)}</option>`).join('')}</select></td></tr>`).join('') || '<tr><td colspan="5" class="empty">자료가 없습니다</td></tr>'}</tbody></table>
+    ${all.length ? '<p style="text-align:right"><button class="sm warn" data-hiclear="1">상등급 자료 모두 지우기</button></p>' : ''}</div>`;
+  // 배치도: 지정한 위치 + 이 날 상등급과 맞는 업체 작업 구간
+  const sh = hiZoneShapes(date);
+  Object.entries(plans).forEach(([k, p]) => { if (!p.form || (p.state || {}).status === 'cancelled') return; const f = normDaily(p.form); f.items.forEach((it, i) => { const rk = Risk.item(it, coName(k), date); if (rk.hi.length && (!hiSel || rk.hi.some(h => h.id === hiSel))) it.regions.forEach(g => sh.push({ t: 'rect', ...g, c: '#d93025', cls: 'hi', lb: `${coName(k).slice(0, 6)} ${i + 1} 상등급`, tip: rk.hi.map(h => h.hz).join('\n') })); }); });
+  map.render(sh); $('mapTitle').textContent = `${date} 상등급 위치`; $('legend').innerHTML = '<span><i style="background:#d93025"></i>업체 작업 중 상등급과 맞는 구간</span><span><i style="border:2px dashed #d93025"></i>원청이 지정한 상등급 위치</span>';
+}
+function parseHi(j) {
+  const arr = Array.isArray(j) ? j : Array.isArray(j.hi) ? j.hi : Array.isArray(j.items) ? j.items : j.items && typeof j.items === 'object' ? Object.values(j.items) : null;
+  if (!arr) throw new Error('상등급 목록(hi 또는 items)을 찾지 못했습니다');
+  const pick = (h, ...ks) => { for (const k of ks) if (h[k] != null && h[k] !== '') return String(h[k]); return ''; };
+  const out = {};
+  arr.forEach(h => { const x = { ev: pick(h, 'ev', 'ID_EVALUATION'), co: pick(h, 'co', 'NM_COMPANY'), lt: pick(h, 'lt'), mt: pick(h, 'mt'), dt: pick(h, 'dt'), loc: pick(h, 'loc'), wk: pick(h, 'wk'), hz: pick(h, 'hz'), cm: pick(h, 'cm'), fr: pick(h, 'fr').replace(/-/g, ''), to: pick(h, 'to').replace(/-/g, '') }; if (!x.co || !x.hz) return; const id = hkey(x), old = Risk.items[id]; if (old && old.zones) x.zones = old.zones; out[id] = x; });
+  if (!Object.keys(out).length) throw new Error('올릴 항목이 없습니다(업체·위험요인 필수)');
+  return { items: out, meta: { uploadedAt: Date.now(), by: me.name, count: Object.keys(out).length, collectedAt: j.collectedAt || '' } };
 }
 
 /* ── 계정 관리 ── */
@@ -213,18 +308,34 @@ function renderAcct() {
 }
 
 /* ── 클릭 ── */
+async function onChange(e) {
+  const t = e.target;
+  if (t.id === 'hiFile' && t.files[0]) {
+    try { const j = JSON.parse(await t.files[0].text()); const data = parseHi(j); await DB.set('hirisk', data); U.toast(`상등급 ${data.meta.count}건을 올렸습니다`); }
+    catch (x) { U.toast('올리기 실패: ' + x.message); } t.value = ''; return;
+  }
+  if (t.dataset.addz && t.value) { const z = new Set((Risk.items[t.dataset.addz] || {}).zones || []); z.add(t.value); await DB.set(`hirisk/items/${t.dataset.addz}/zones`, [...z]); }
+}
 async function onClick(e) {
-  const b = e.target.closest('button,tr[data-sel]'); if (!b) return; const d = b.dataset;
+  const b = e.target.closest('button,tr[data-sel],tr[data-hisel],a[data-unz],.th'); if (!b) return; const d = b.dataset;
   try {
     if (d.d != null) { date = d.d === '0' ? U.addDays(U.iso(new Date()), 1) : U.addDays(date, +d.d); sel = null; watchDay(); render(); return; }
     if (d.sel) { sel = sel === d.sel ? null : d.sel; render(); return; }
+    if (d.hisel) { if (e.target.closest('select,a')) return; hiSel = hiSel === d.hisel ? null : d.hisel; render(); return; }
+    if (d.unz) { const z = ((Risk.items[d.unz] || {}).zones || []).filter(x => x !== d.z); await DB.set(`hirisk/items/${d.unz}/zones`, z.length ? z : null); return; }
+    if (d.hiclear) { if (!d.sure) { b.dataset.sure = 1; b.textContent = '한 번 더 누르면 모두 지움'; return; } await DB.set('hirisk', null); U.toast('상등급 자료를 지웠습니다'); return; }
+    if (d.hide) { hidden.has(d.hide) ? hidden.delete(d.hide) : hidden.add(d.hide); render(); return; }
     if (d.tab2) { tab = d.tab2; render(); return; }
+    if (d.attview) { const o = attPath.startsWith('attach/d/') ? { kind: 'daily', coKey: attPath.split('/')[3] } : { kind: 'equip', coKey: attPath.split('/')[2] }; Attach.view(o, d.attview, attList[d.attview]); return; }
     if (d.approve) { b.disabled = true; await decide(d.approve, true); return; }
     if (d.reject) { await decide(d.reject, false); return; }
     if (d.clean) { await DB.set('pending/' + d.clean, null); return; }
-    if (d.showmap) { const doc = window.__chgDocs[d.showmap]; const f = doc.change.form; if (pending[d.showmap].kind === 'daily') { const n = normDaily(f), sh = []; n.items.forEach((it, i) => it.regions.forEach(g => sh.push({ t: 'rect', ...g, c: COLORS[i % 10], lb: '변경 ' + (i + 1) }))); map.render(sh); } else map.render(equipShapes(normEquip(f), false)); $('mapTitle').textContent = '변경 후 · ' + pending[d.showmap].company; return; }
-    if (d.xd) { const over = await exportDaily(normDaily(plans[d.xd].form), { company: (companies[d.xd] || {}).name || '', date }); if (over) U.toast(`양식 칸보다 많은 ${over}건은 마지막 칸에 합쳐 적었습니다`); return; }
+    if (d.showmap) { const doc = window.__chgDocs[d.showmap], p = pending[d.showmap]; const f = p.stage ? doc.form : doc.change.form; if (p.kind === 'daily') { const n = normDaily(f), sh = []; n.items.forEach((it, i) => it.regions.forEach(g => sh.push({ t: 'rect', ...g, c: COLORS[i % 10], lb: '변경 ' + (i + 1) }))); map.render(sh); } else map.render(equipShapes(normEquip(f), false)); $('mapTitle').textContent = '변경 후 · ' + p.company; return; }
+    if (d.hdcedit) { const [k, co, id] = d.hdcedit.split(':'); location.href = `index.html?hdc=1&co=${encodeURIComponent(co)}${k === 'e' ? '&eq=' + encodeURIComponent(id) : '&date=' + date}`; return; }
+    if (d.xd) { const over = await exportDaily(normDaily(plans[d.xd].form), { company: coName(d.xd), date }); if (over) U.toast(`양식 칸보다 많은 ${over}건은 마지막 칸에 합쳐 적었습니다`); return; }
+    if (d.pd) { U.toast('인쇄 화면을 준비합니다…'); const p = plans[d.pd]; await SP.printDaily(normDaily(p.form), { company: coName(d.pd), date, status: (STATUS[(p.state || {}).status] || STATUS.draft).t }); return; }
     if (d.xe) { const e2 = equip[d.xe]; await exportEquip(normEquip(e2.form), { company: e2.company, chief: '' }); return; }
+    if (d.pe) { U.toast('인쇄 화면을 준비합니다…'); const e2 = equip[d.pe]; await SP.printEquip(normEquip(e2.form), { company: e2.company, chief: '', date, status: (STATUS[(e2.state || {}).status] || STATUS.draft).t }); return; }
     if (d.addstaff) { const no = $('nsNo').value.trim(); if (!no) { U.toast('사번을 입력하세요'); return; } await DB.set('staff/' + U.empKey(no), { no, name: $('nsName').value.trim(), title: $('nsTitle').value.trim(), addedAt: Date.now() }); U.toast('추가했습니다 — 초기 비밀번호 0000'); return; }
     if (d.rmstaff) { if (!d.sure) { b.dataset.sure = 1; b.textContent = '한 번 더'; return; } await DB.set('staff/' + d.rmstaff, null); return; }
     if (d.addco) { const n = $('ncName').value.trim(); if (!n) { U.toast('업체명을 입력하세요'); return; } await DB.set('companies/' + U.coKey(n), { name: n, addedAt: Date.now() }); U.toast('추가했습니다 — 초기 비밀번호 0000'); return; }

@@ -1,9 +1,10 @@
-/* 현장 작업계획 플랫폼 — 현장 설정 파일 (이 파일만 고칩니다. 설치_안내.md 참고)
+/* 시티오 Safety Work Plan — 현장 설정 파일 (이 파일만 고칩니다. 설치_안내.md 참고)
    firebase 값이 비어 있으면 '시험 모드'로 열리고, 모든 내용은 이 기기에만 저장됩니다. */
 window.PLAN_CONFIG = {
+  appName: '시티오 Safety Work Plan',
   siteName: '시티오씨엘 9단지(공동3블록)',
 
-  /* Firebase 콘솔 → 프로젝트 설정 → 내 앱(웹) → firebaseConfig 붙여넣기 (기존 SOS 프로젝트 말고 새 프로젝트) */
+  /* Firebase 콘솔 → 프로젝트 설정 → 내 앱(웹) → firebaseConfig 붙여넣기 (이 플랫폼 전용 프로젝트) */
   firebase: {
     apiKey: 'AIzaSyDpUeJ7ssI4u3XAEmLphVt15QqIs_Ukobo',
     authDomain: 'dlgksrlf0728.firebaseapp.com',
@@ -20,7 +21,7 @@ window.PLAN_CONFIG = {
   /* 처음 관리자 화면에서 한 번에 등록할 수 있는 협력업체 목록 (이후엔 관리자 화면 → 계정 관리) */
   companies: ['건영디엔씨(주)', '유진개발㈜', '삼광씨앤비(주)', '(주)설미', '㈜삼우이앤아이', '개일건설㈜', '(주)영풍건설'],
 
-  /* 원청 담당자 선택지 (SOS 초안 입력용) */
+  /* 원청 담당자 목록 (참고용) */
   supervisorsHDC: ['김원규(토목)', '석용근(건축)', '윤경수(건축)', '정주현(건축)', '조민혁(전기)'],
   safetyManagersHDC: ['김봉성(안전)', '이석현(안전)', '이영희(안전)', '이준규(안전)', '이한길(보건)', '정헌재(안전)', '조영민(안전)'],
 
