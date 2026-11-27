@@ -231,7 +231,29 @@ function stage(html) {
   box.querySelectorAll('.xc.w, table.pt td').forEach(el => { let n = 0; const cs = el.querySelectorAll('span'); while (el.scrollHeight > el.clientHeight + 1 && n++ < 14) cs.forEach(s => { const f = parseFloat(getComputedStyle(s).fontSize); if (f > 5) s.style.fontSize = (f * 0.9) + 'px'; }); });
   return box;
 }
-function go(box, dry) { if (dry) return box.innerHTML; setTimeout(() => window.print(), 60); return box.innerHTML; }
+/* 인쇄 미리보기: 양식을 만드는 데 1~2초 걸려 클릭 직후가 아니게 되면 휴대폰·앱 안 브라우저는 window.print()를 무시함
+   → 미리보기를 먼저 띄우고, 그 화면의 [인쇄] 버튼(사용자 클릭)으로 바로 인쇄 */
+function preview(box) {
+  let bar = document.getElementById('__pvbar');
+  if (!bar) {
+    bar = document.createElement('div'); bar.id = '__pvbar';
+    bar.innerHTML = `<b>인쇄 미리보기</b><span class="pv-hint">A4 세로 · 여백 없음 · ‘PDF로 저장’도 가능</span><span style="flex:1"></span><button type="button" class="pri" id="__pvgo">🖨 인쇄</button><button type="button" id="__pvx">닫기</button>`;
+    document.body.appendChild(bar);
+    bar.querySelector('#__pvgo').onclick = () => window.print();
+    bar.querySelector('#__pvx').onclick = closePreview;
+    addEventListener('keydown', e => { if (e.key === 'Escape' && box.classList.contains('show')) closePreview(); });
+  }
+  const fit = () => { const pw = 794 + 24; box.style.zoom = innerWidth < pw ? Math.max(.3, (innerWidth - 8) / pw).toFixed(3) : ''; };
+  fit(); addEventListener('resize', fit);
+  box.classList.add('show'); bar.classList.add('show'); box.scrollTop = 0;
+  document.documentElement.style.overflow = 'hidden';
+}
+function closePreview() {
+  const box = document.getElementById('__print'), bar = document.getElementById('__pvbar');
+  if (box) { box.classList.remove('show'); box.style.zoom = ''; } if (bar) bar.classList.remove('show');
+  document.documentElement.style.overflow = '';
+}
+function go(box, dry) { if (dry) return box.innerHTML; preview(box); return box.innerHTML; }
 const stamp = () => `${C.appName} · 인쇄 ${new Date().toLocaleString('ko-KR')}`;
 
 /* ── 명일 안전작업계획서 인쇄 ── */

@@ -34,10 +34,19 @@ header.top button.out{background:#fff;color:var(--navy);border-color:#fff;font-w
 .prog{height:8px;background:#eef0f3;border-radius:99px;overflow:hidden}.prog i{display:block;height:100%;background:var(--blue);width:0;transition:width .2s}
 /* 인쇄용(화면에서는 보이지 않는 곳에서 그려 둠) */
 #__print{position:absolute;left:-99999px;top:0;background:#fff}
+#__pvbar{display:none}
+@media screen{
+  #__pvbar.show{display:flex;position:fixed;left:0;right:0;top:0;height:52px;z-index:10001;align-items:center;gap:8px;padding:0 12px;background:#1f2937;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.3)}
+  #__pvbar.show button{font-size:15px;padding:8px 16px}
+  #__pvbar .pv-hint{font-size:12px;color:#cbd5e1}
+  #__print.show{position:fixed;left:0;right:0;top:52px;bottom:0;z-index:10000;overflow:auto;background:#6b7280;padding:12px 0}
+  #__print.show .pp-page{margin:0 auto 12px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.35)}
+}
+@media screen and (max-width:600px){#__pvbar .pv-hint{display:none}}
 @media print{
   body{background:#fff}
   body>*:not(#__print){display:none!important}
-  #__print{position:static}
+  #__print{position:static;zoom:1!important}
   .pp-page{page-break-after:always;break-after:page}
   .pp-page:last-child{page-break-after:auto;break-after:auto}
 }
