@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202611281632';
+window.APP_V='202611281646';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -22,7 +22,7 @@ window.APP_V='202611281632';
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시티오 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202611281632">
+<link rel="stylesheet" href="common.css?v=202611281646">
 <style>
 /* VOICE: 협력업체가 휴대폰으로 빠르게 — 종이 양식 순서 그대로, 반복은 버튼 하나로
    IDEA: 명일 안전작업계획서·작업(변경)계획서 결재판
@@ -50,10 +50,10 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;p
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202611281632"></script>
-<script src="common.js?v=202611281632"></script>
-<script src="print.js?v=202611281632"></script>
-<script src="attach.js?v=202611281632"></script>
+<script src="config.js?v=202611281646"></script>
+<script src="common.js?v=202611281646"></script>
+<script src="print.js?v=202611281646"></script>
+<script src="attach.js?v=202611281646"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -66,12 +66,12 @@ let eqId = null, eqList = {}, map = null, favs = {};
 /* ── 화면 틀 ── */
 function shell() {
   if (admin) {
-    SP.headerWho({ name: admin.name }, `<button id="backAdm">← 원청 화면</button>`);
-    $('subT').textContent = '당사(원청) 직접 수정';
+    SP.headerWho({ name: admin.name }, `<button id="backAdm">← 당사 화면</button>`);
+    $('subT').textContent = '당사 직접 수정';
     $('backAdm').onclick = () => { location.href = 'admin.html'; };
-    document.title = `${C.appName} · 원청 직접 수정 · ${me.name}`;
+    document.title = `${C.appName} · 당사 직접 수정 · ${me.name}`;
   } else { SP.headerWho(me); $('subT').textContent = '협력업체 · ' + me.name; document.title = C.appName + ' · ' + me.name; }
-  root.innerHTML = `${admin ? `<div class="adminbar">원청 직접 수정 — ${U.esc(me.name)} · 고친 뒤 아래 ‘원청 수정 저장’을 누르면 기록이 남습니다</div>` : ''}
+  root.innerHTML = `${admin ? `<div class="adminbar">당사 직접 수정 — ${U.esc(me.name)} · 고친 뒤 아래 ‘당사 수정 저장’을 누르면 기록이 남습니다</div>` : ''}
     <nav class="tabs"><button data-tab="daily">명일 안전작업계획서</button><button data-tab="equip">작업(변경)계획서</button>${admin ? '' : '<button data-tab="hist">제출 내역</button>'}</nav>
     <div class="daybar" id="daybar"></div>
     <main><section id="form"></section><aside class="side"><div class="card"><h2>배치도 <small id="mapTitle"></small></h2><div id="map"></div><div class="maptools" id="tools"></div><p class="hint" id="hint"></p><div id="attRef"></div></div></aside></main>
@@ -114,7 +114,7 @@ async function loadEquipList() { eqList = await DB.byCompany('equip', me.key); }
 
 /* ── 상태 판단 ── */
 const status = () => (doc && doc.state && doc.state.status) || 'draft';
-const editable = () => !!admin || status() === 'draft' || status() === 'editing';   // 원청은 어느 상태에서나 직접 수정
+const editable = () => !!admin || status() === 'draft' || status() === 'editing';   // 당사는 어느 상태에서나 직접 수정
 const isLegacyChange = () => status() === 'change' && doc && doc.change && doc.change.form && !doc.orig;
 const missing = () => form ? (tab === 'daily' ? validateDaily(form) : validateEquip(form)) : [];
 const itemRisk = it => Risk.item(it, me.name, date);
@@ -217,16 +217,16 @@ async function renderHist() {
 function notice() {
   const s = doc && doc.state || {}, ch = doc && doc.change || {};
   let h = '';
-  if (admin) h += `<div class="notice edit"><b>원청 직접 수정</b> — 현재 상태: ${(STATUS[s.status || 'draft'] || STATUS.draft).t}. 상태는 그대로 두고 내용만 고칩니다.${s.hdcEditedAt ? ` (최근 원청 수정 ${U.fmtTime(s.hdcEditedAt)} ${U.esc(s.hdcEditedBy || '')})` : ''}</div>`;
-  if (s.status === 'confirmed') h += `<div class="notice lock"><b>확정됨</b> ${U.fmtTime(s.confirmedAt)} — 내용을 고칠 수 없습니다. 고칠 내용이 있으면 ‘수정 요청’을 누르세요(원청 승인 → 수정 → 원청 최종 승인).${s.approvedAt ? ` (최종 승인 ${U.fmtTime(s.approvedAt)})` : ''}${s.hdcEditedAt ? ` · 원청 수정 ${U.fmtTime(s.hdcEditedAt)}` : ''}</div>`;
-  if (s.status === 'unlockReq') h += `<div class="notice chg"><b>수정 요청 — 원청 승인 대기</b> ${U.fmtTime(s.requestedAt)} · 사유: ${U.esc(ch.reason)}<br>원청 안전관리자가 승인하면 잠금이 풀려 고칠 수 있습니다.</div>`;
-  if (s.status === 'editing') h += `<div class="notice edit"><b>수정 중(잠금 해제됨)</b> ${U.fmtTime(s.unlockedAt)} ${U.esc(s.unlockedBy || '')} 승인 — 고친 뒤 아래 ‘수정 제출’을 누르면 원청이 최종 승인합니다.</div>`;
-  if (s.status === 'change') h += isLegacyChange() ? `<div class="notice chg"><b>변경 승인 대기</b> ${U.fmtTime(s.requestedAt)} — 사유: ${U.esc(ch.reason)}<br>원청 안전관리자가 검토 중입니다. 아래는 확정된 기존 내용입니다.</div>` : `<div class="notice chg"><b>최종 승인 대기</b> ${U.fmtTime(s.submittedAt)} — ${U.esc(ch.reason)}<br>원청 안전관리자가 수정 내용을 확인하고 있습니다. 아래는 제출한 수정 내용입니다.</div>`;
+  if (admin) h += `<div class="notice edit"><b>당사 직접 수정</b> — 현재 상태: ${(STATUS[s.status || 'draft'] || STATUS.draft).t}. 상태는 그대로 두고 내용만 고칩니다.${s.hdcEditedAt ? ` (최근 당사 수정 ${U.fmtTime(s.hdcEditedAt)} ${U.esc(s.hdcEditedBy || '')})` : ''}</div>`;
+  if (s.status === 'confirmed') h += `<div class="notice lock"><b>확정됨</b> ${U.fmtTime(s.confirmedAt)} — 내용을 고칠 수 없습니다. 고칠 내용이 있으면 ‘수정 요청’을 누르세요(당사 승인 → 수정 → 당사 최종 승인).${s.approvedAt ? ` (최종 승인 ${U.fmtTime(s.approvedAt)})` : ''}${s.hdcEditedAt ? ` · 당사 수정 ${U.fmtTime(s.hdcEditedAt)}` : ''}</div>`;
+  if (s.status === 'unlockReq') h += `<div class="notice chg"><b>수정 요청 — 당사 승인 대기</b> ${U.fmtTime(s.requestedAt)} · 사유: ${U.esc(ch.reason)}<br>당사 안전관리자가 승인하면 잠금이 풀려 고칠 수 있습니다.</div>`;
+  if (s.status === 'editing') h += `<div class="notice edit"><b>수정 중(잠금 해제됨)</b> ${U.fmtTime(s.unlockedAt)} ${U.esc(s.unlockedBy || '')} 승인 — 고친 뒤 아래 ‘수정 제출’을 누르면 당사가 최종 승인합니다.</div>`;
+  if (s.status === 'change') h += isLegacyChange() ? `<div class="notice chg"><b>변경 승인 대기</b> ${U.fmtTime(s.requestedAt)} — 사유: ${U.esc(ch.reason)}<br>당사 안전관리자가 검토 중입니다. 아래는 확정된 기존 내용입니다.</div>` : `<div class="notice chg"><b>최종 승인 대기</b> ${U.fmtTime(s.submittedAt)} — ${U.esc(ch.reason)}<br>당사 안전관리자가 수정 내용을 확인하고 있습니다. 아래는 제출한 수정 내용입니다.</div>`;
   if (s.status === 'cancelled') h += `<div class="notice cxl"><b>작업취소</b> ${U.fmtTime(s.cancelledAt)} — 사유: ${U.esc(s.cancelReason)}</div>`;
   const rv = doc && doc.review;
   if (rv && rv.msg && (!s.status || s.status === 'draft' || s.status === 'editing')) h += rv.doneAt
-    ? `<div class="notice edit"><b>원청 보완 요청 — 반영 완료로 알림</b> ${U.fmtTime(rv.doneAt)} · 요청: ${U.esc(rv.msg)}</div>`
-    : `<div class="notice rej"><b>원청 보완 요청</b> ${U.fmtTime(rv.at)} ${U.esc(rv.by || '')}<div class="pre" style="margin:4px 0 8px">${U.esc(rv.msg)}</div>${admin ? '' : '아래 내용을 고치면 자동 저장됩니다. 확정하지 않아도 바로 인쇄할 수 있습니다. <button class="sm ok" data-reviewdone="1">반영 완료 알리기</button>'}</div>`;
+    ? `<div class="notice edit"><b>당사 보완 요청 — 반영 완료로 알림</b> ${U.fmtTime(rv.doneAt)} · 요청: ${U.esc(rv.msg)}</div>`
+    : `<div class="notice rej"><b>당사 보완 요청</b> ${U.fmtTime(rv.at)} ${U.esc(rv.by || '')}<div class="pre" style="margin:4px 0 8px">${U.esc(rv.msg)}</div>${admin ? '' : '아래 내용을 고치면 자동 저장됩니다. 확정하지 않아도 바로 인쇄할 수 있습니다. <button class="sm ok" data-reviewdone="1">반영 완료 알리기</button>'}</div>`;
   if (s.rejectReason && (s.status === 'confirmed' || s.status === 'editing')) h += `<div class="notice rej"><b>${s.status === 'editing' ? '최종 승인 반려 — 다시 고쳐 제출하세요' : '수정 요청 반려'}</b> ${U.fmtTime(s.rejectedAt)} — ${U.esc(s.rejectReason)}</div>`;
   return h;
 }
@@ -271,7 +271,7 @@ function renderBar() {
   if ((st === 'draft' || st === 'editing') && !admin) info += ` <span>${lastSaved ? '자동 저장됨 ' + new Date(lastSaved).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) : '입력하면 자동 저장됩니다'}</span>`;
   if (editable() && m.length) info += ` <a data-gomiss="1">필수 ${m.length}개 미작성</a>`;
   b.push('<button class="sm" data-print="1">인쇄</button>', '<button class="sm" data-export="1">양식 내려받기</button>');
-  if (admin) b.push('<button class="pri" data-hdcsave="1">원청 수정 저장</button>');
+  if (admin) b.push('<button class="pri" data-hdcsave="1">당사 수정 저장</button>');
   else if (st === 'draft') { if (doc && doc.form) b.push('<button class="warn" data-cancelwork="1">작업취소</button>'); b.push(`<button class="ok" data-confirm="1">확정</button>`); }
   else if (st === 'confirmed') b.push('<button class="warn" data-cancelwork="1">작업취소</button>', '<button class="pri" data-unlockreq="1">수정 요청</button>');
   else if (st === 'unlockReq') b.push('<button class="warn" data-cancelwork="1">작업취소</button>', '<button data-withdrawunlock="1">수정 요청 철회</button>');
@@ -309,7 +309,7 @@ function autosave() {
 function flushSave() { clearTimeout(saveT); if (saveJob) saveJob(); }
 function cancelSave() { clearTimeout(saveT); saveJob = null; }   // 확정·제출처럼 직접 저장하는 동작 전에
 addEventListener('pagehide', flushSave);
-const log = (type, reason, extra) => ({ [`${basePath()}/log/${DB.key()}`]: Object.assign({ type, reason: reason || '', by: admin ? admin.name + '(원청)' : me.name, at: Date.now() }, extra || {}) });
+const log = (type, reason, extra) => ({ [`${basePath()}/log/${DB.key()}`]: Object.assign({ type, reason: reason || '', by: admin ? admin.name + '(당사)' : me.name, at: Date.now() }, extra || {}) });
 const titleOf = () => tab === 'daily' ? '명일 안전작업계획서' : '작업계획서 · ' + (form.machine || '');
 const pendingRec = (stage, r) => ({ kind: tab, stage, path: basePath(), coKey: me.key, company: me.name, date: tab === 'daily' ? date : form.from, title: titleOf(), reason: r, at: Date.now() });
 
@@ -348,7 +348,7 @@ async function act_(name) {
   if (name === 'print') { try { U.toast('인쇄 화면을 준비합니다…'); if (tab === 'daily') await SP.printDaily(form, meta()); else await SP.printEquip(form, { ...meta(), date: form.from }); } catch (e) { U.toast('인쇄 실패: ' + e.message); } return; }
   if (name === 'confirm') {
     if (missing().length) { goMissing(); return; }
-    if (!(await ask({ title: '확정할까요?', body: '확정하면 더 이상 수정할 수 없습니다. 이후 고칠 내용은 ‘수정 요청’ → 원청 승인 → 수정 → 원청 최종 승인 순서로 진행합니다.', okText: '확정', okCls: 'ok' }))) return;
+    if (!(await ask({ title: '확정할까요?', body: '확정하면 더 이상 수정할 수 없습니다. 이후 고칠 내용은 ‘수정 요청’ → 당사 승인 → 수정 → 당사 최종 승인 순서로 진행합니다.', okText: '확정', okCls: 'ok' }))) return;
     cancelSave();
     const base = tab === 'daily' ? { [`coIndex/${me.key}/${date}`]: true } : (!doc || !doc.coKey ? null : {});
     if (base === null) await DB.set(P, { coKey: me.key, company: me.name, form, state: { status: 'draft' } });
@@ -364,7 +364,7 @@ async function act_(name) {
     await DB.update(upd); U.toast('작업취소로 처리했습니다');
   }
   if (name === 'unlockreq') {
-    const r = await ask({ title: '수정 요청', body: '원청 안전관리자에게 알림이 갑니다. 승인되면 잠금이 풀려 고칠 수 있고, 고친 뒤 제출하면 원청이 최종 승인합니다.', needReason: '예: 장비 고장으로 굴착기 교체', okText: '수정 요청 보내기' });
+    const r = await ask({ title: '수정 요청', body: '당사 안전관리자에게 알림이 갑니다. 승인되면 잠금이 풀려 고칠 수 있고, 고친 뒤 제출하면 당사가 최종 승인합니다.', needReason: '예: 장비 고장으로 굴착기 교체', okText: '수정 요청 보내기' });
     if (!r) return;
     const pid = DB.key();
     await DB.update({ [P + '/change']: { reason: r, at: now, by: me.name, stage: 'unlock' }, [P + '/state']: { ...(doc.state || {}), status: 'unlockReq', requestedAt: now, pendingId: pid, rejectReason: null, rejectedAt: null }, ['pending/' + pid]: pendingRec('unlock', r), ...log('수정요청', r) });
@@ -378,11 +378,11 @@ async function act_(name) {
     if (missing().length) { goMissing(); return; }
     cancelSave();
     const same = doc.orig && JSON.stringify(normOf(doc.orig)) === JSON.stringify(form);
-    const r = await ask({ title: '수정 제출', body: (same ? '<b>바뀐 내용이 없습니다.</b> 그래도 제출하면 원청 확인 후 확정됩니다.<br>' : '') + '원청 안전관리자가 최종 승인하면 확정됩니다.', needReason: '예: 굴착기 06W → 10W 로 교체, 인원 2명 추가', okText: '수정 제출' });
+    const r = await ask({ title: '수정 제출', body: (same ? '<b>바뀐 내용이 없습니다.</b> 그래도 제출하면 당사 확인 후 확정됩니다.<br>' : '') + '당사 안전관리자가 최종 승인하면 확정됩니다.', needReason: '예: 굴착기 06W → 10W 로 교체, 인원 2명 추가', okText: '수정 제출' });
     if (!r) return;
     const pid = DB.key();
     await DB.update({ [P + '/form']: form, [P + '/change']: { reason: r, at: now, by: me.name, stage: 'final' }, [P + '/state']: { ...(doc.state || {}), status: 'change', submittedAt: now, pendingId: pid, rejectReason: null, rejectedAt: null }, ['pending/' + pid]: pendingRec('final', r), ...log('수정제출', r) });
-    U.toast('수정 내용을 제출했습니다. 원청이 최종 승인하면 확정됩니다');
+    U.toast('수정 내용을 제출했습니다. 당사가 최종 승인하면 확정됩니다');
   }
   if (name === 'withdrawsubmit') {
     if (!(await ask({ title: '제출 철회', body: '제출을 거두고 다시 고칠 수 있는 상태로 돌아갑니다.', okText: '철회' }))) return;
@@ -396,18 +396,18 @@ async function act_(name) {
     if (!doc || !doc.review) return;
     flushSave();
     await DB.update({ [P + '/review/doneAt']: now, ...log('보완 반영', doc.review.msg) });
-    U.toast('원청에 반영 완료를 알렸습니다'); return;
+    U.toast('당사에 반영 완료를 알렸습니다'); return;
   }
   if (name === 'hdcsave') {
     const before = doc && doc.form ? normOf(doc.form) : null, d = before ? diff(before, form) : [{ label: '새로 작성' }];
     if (!d.length) { U.toast('바뀐 내용이 없습니다'); return; }
-    const r = await ask({ title: '원청 수정 저장', body: `${d.length}개 항목이 바뀝니다: ${U.esc(d.slice(0, 6).map(x => x.label).join(', '))}${d.length > 6 ? ' 외' : ''}<br>업체 화면에도 바로 반영되고 기록이 남습니다.`, needReason: '예: 작업 인원 정정(현장 확인)', okText: '저장' });
+    const r = await ask({ title: '당사 수정 저장', body: `${d.length}개 항목이 바뀝니다: ${U.esc(d.slice(0, 6).map(x => x.label).join(', '))}${d.length > 6 ? ' 외' : ''}<br>업체 화면에도 바로 반영되고 기록이 남습니다.`, needReason: '예: 작업 인원 정정(현장 확인)', okText: '저장' });
     if (!r) return;
     const s = doc && doc.state ? doc.state : { status: 'draft' };
-    const upd = { [P + '/form']: form, [P + '/state']: { ...s, hdcEditedAt: now, hdcEditedBy: admin.name }, ...log('원청 직접수정', r, { changes: d.slice(0, 30).map(x => `${x.label}: ${x.before || ''} → ${x.after || ''}`).join('\n') }) };
+    const upd = { [P + '/form']: form, [P + '/state']: { ...s, hdcEditedAt: now, hdcEditedBy: admin.name }, ...log('당사 직접수정', r, { changes: d.slice(0, 30).map(x => `${x.label}: ${x.before || ''} → ${x.after || ''}`).join('\n') }) };
     if (tab === 'equip' && (!doc || !doc.coKey)) { upd[P + '/coKey'] = me.key; upd[P + '/company'] = me.name; }
     if (doc && doc.orig && (s.status === 'editing' || s.status === 'change')) upd[P + '/orig'] = doc.orig;   // 업체 수정 비교 기준 유지
-    await DB.update(upd); U.toast('원청 수정을 저장했습니다');
+    await DB.update(upd); U.toast('당사 수정을 저장했습니다');
   }
 }
 const normOf = f => tab === 'daily' ? normDaily(f) : normEquip(f);
@@ -441,7 +441,7 @@ function bindForm() {
     if (d.fav != null) { const it = U.clone(form.items[+d.fav]); if (!it.sub && !it.content) { U.toast('세부공종이나 작업 내용을 먼저 입력하세요'); return; } await DB.set(`prefs/${me.key}/fav/${DB.key()}`, it); U.toast('자주 쓰는 작업에 저장했습니다'); return; }
     if (d.q === 'fav') return pickFav();
     if (d.q === 'recent') return pickRecent();
-    if (d.q === 'attach') return Attach.dialog(attOpt(), applyGuess, admin ? admin.name + '(원청)' : me.name);
+    if (d.q === 'attach') return Attach.dialog(attOpt(), applyGuess, admin ? admin.name + '(당사)' : me.name);
     if (d.gomiss) return goMissing();
     if (d.neweq) { eqId = DB.key(); showMiss = false; mapMode = 'rect'; preset = blankEquip(date); open(); return; }
     if (d.copyeq) { const src = eqList[d.copyeq].form; eqId = DB.key(); showMiss = false; preset = { ...U.clone(src), from: date, to: date, writeDate: U.iso(new Date()), checks: CHECKS.map(() => '') }; open(); autosave(); U.toast('복사했습니다 — 사용기간과 점검 결과를 확인하세요'); return; }
@@ -506,18 +506,18 @@ function pickFav() {
   await Auth.init();
   const done = m => { me = m; shell(); };
   const r = await Auth.resume();
-  // 원청이 admin.html 에서 '직접 수정'으로 연 경우: ?hdc=1&co=업체키&date=날짜 또는 &eq=장비ID
+  // 당사가 admin.html 에서 '직접 수정'으로 연 경우: ?hdc=1&co=업체키&date=날짜 또는 &eq=장비ID
   if (r && r.kind === 'hdc' && Q.get('hdc') && Q.get('co')) {
     if (r.mustChange) { SP.pwScreen(root, () => location.reload()); return; }
     const co = await DB.get('companies/' + Q.get('co'));
-    if (!co) { root.innerHTML = '<div class="login card"><p>업체를 찾지 못했습니다.</p><a href="admin.html">원청 화면으로</a></div>'; return; }
+    if (!co) { root.innerHTML = '<div class="login card"><p>업체를 찾지 못했습니다.</p><a href="admin.html">당사 화면으로</a></div>'; return; }
     admin = { name: r.name, no: r.no };
     if (Q.get('date')) date = Q.get('date');
     if (Q.get('eq')) { tab = 'equip'; eqId = Q.get('eq'); }
     done({ kind: 'co', key: Q.get('co'), name: co.name, uid: r.uid });
     return;
   }
-  if (r && r.kind === 'hdc') { location.replace('admin.html'); return; }   // 당사 계정은 원청 관리 화면으로
+  if (r && r.kind === 'hdc') { location.replace('admin.html'); return; }   // 당사 계정은 당사 관리 화면으로
   if (r && r.kind === 'co') r.mustChange ? SP.pwScreen(root, done) : done(r);
   else SP.loginScreen(root, 'co', done);
 })();

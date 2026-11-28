@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202611281632';
+window.APP_V='202611281646';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -22,9 +22,9 @@ window.APP_V='202611281632';
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시티오 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202611281632">
+<link rel="stylesheet" href="common.css?v=202611281646">
 <style>
-/* VOICE: 원청 안전관리자의 아침 점검판 — 누가 냈고 무엇이 확정·승인대기인지, 어디가 위험한지 한눈에
+/* VOICE: 당사 안전관리자의 아침 점검판 — 누가 냈고 무엇이 확정·승인대기인지, 어디가 위험한지 한눈에
    IDEA: 현장 상황판(배치도 + 업체별 상태 표 + 승인함)
    PICTURE: 그날 작업 구간과 장비 작업계획도가 겹친 배치도, 상등급은 빨간색
    COLOUR/TYPE: 남색 머리, 흰 종이, 상태색, Pretendard/맑은 고딕
@@ -68,10 +68,10 @@ tr.click{cursor:pointer}tr.click:hover{background:#f7f8fb}tr.sel{background:#eef
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202611281632"></script>
-<script src="common.js?v=202611281632"></script>
-<script src="print.js?v=202611281632"></script>
-<script src="attach.js?v=202611281632"></script>
+<script src="config.js?v=202611281646"></script>
+<script src="common.js?v=202611281646"></script>
+<script src="print.js?v=202611281646"></script>
+<script src="attach.js?v=202611281646"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, CHECKS, SURVEY, normDaily, normEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -82,7 +82,7 @@ let mapLayer = 'all', hiddenEq = new Set();   // 배치도: 보기(전체·명�
 const SITE_LL = { lat: 37.457, lon: 126.643 };   // 시티오씨엘 9단지 부근(날씨용)
 
 function shell() {
-  $('subT').textContent = '당사(원청) 관리'; document.title = C.appName + ' · 원청 관리';
+  $('subT').textContent = '당사 관리'; document.title = C.appName + ' · 당사 관리';
   SP.headerWho(me, `<span class="hide-sm" style="opacity:.8">${U.esc(me.title || '')}</span><button id="ntf" class="hide-sm">알림 켜기</button>`);
   $('ntf').onclick = async () => { try { const p = await Notification.requestPermission(); U.toast(p === 'granted' ? '바탕화면 알림을 켰습니다' : '브라우저에서 알림이 허용되지 않았습니다'); } catch (e) { U.toast('이 브라우저는 바탕화면 알림을 지원하지 않습니다'); } };
   root.innerHTML = `<nav class="tabs" id="tabs"></nav><div class="daybar" id="daybar"></div>
@@ -107,7 +107,7 @@ function alertNew() {
   const ids = Object.keys(pending), n = ids.length;
   $('alert').classList.toggle('on', n > 0);
   $('alert').innerHTML = n ? `🔔 승인 요청 ${n}건 — 눌러서 검토하기` : '';
-  document.title = (n ? `(${n}) ` : '') + C.appName + ' · 원청 관리';
+  document.title = (n ? `(${n}) ` : '') + C.appName + ' · 당사 관리';
   if (seenPending) {
     const fresh = ids.filter(id => !seenPending.has(id));
     if (fresh.length) {
@@ -120,7 +120,7 @@ function alertNew() {
 }
 function beep() { try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain(); o.connect(g); g.connect(a.destination); o.frequency.value = 880; g.gain.setValueAtTime(.2, a.currentTime); g.gain.exponentialRampToValueAtTime(.001, a.currentTime + .6); o.start(); o.stop(a.currentTime + .6); } catch (e) {} }
 
-/* ── 날씨(업체 입력 없음, 원청 화면 참고용) ── */
+/* ── 날씨(업체 입력 없음, 당사 화면 참고용) ── */
 async function loadWx() {
   const d = date; if (wx[d] !== undefined) return;
   wx[d] = null;
@@ -150,7 +150,7 @@ function render() {
 }
 const eqActive = () => Object.entries(equip).filter(([, e]) => e.form && e.form.from <= date && date <= e.form.to);
 const coName = k => (companies[k] || {}).name || k;
-/* 상등급 위치(원청이 지정한 구역) */
+/* 상등급 위치(당사가 지정한 구역) */
 function hiZoneShapes(d) {
   const out = [];
   Risk.active(null, d).forEach(h => (h.zones || []).forEach(zn => { const z = C.zones.find(z => z.n === zn); if (z) out.push({ t: 'rect', x: z.x, y: z.y, w: z.w, h: z.h, c: '#d93025', cls: 'hizone', lb: '상등급 ' + (h.dt || h.wk || '').trim().slice(0, 10), tip: `${h.co}\n${h.hz}`, dim: hiSel && hiSel !== h.id }); }));
@@ -248,7 +248,7 @@ function renderDay() {
   drawHotspots(all);
 }
 function dailyDetail(k, p) {
-  if (!p.form) return `<div class="card"><h2>${U.esc(coName(k))} <span class="tag">미제출</span></h2><p class="mut">아직 작성하지 않았습니다.</p><div class="btns"><button data-hdcedit="d:${k}">원청이 직접 작성</button></div></div>`;
+  if (!p.form) return `<div class="card"><h2>${U.esc(coName(k))} <span class="tag">미제출</span></h2><p class="mut">아직 작성하지 않았습니다.</p><div class="btns"><button data-hdcedit="d:${k}">당사가 직접 작성</button></div></div>`;
   const f = normDaily(p.form), s = p.state || {}, logs = Object.values(p.log || {}).sort((a, b) => a.at - b.at), name = coName(k);
   return `<div class="card"><h2>${U.esc(name)} ${badge(s.status)} <small>공종 ${U.esc(f.workType)} · 작성자 ${U.esc(f.writer)} · 책임자 ${U.esc(f.chief)}</small></h2>
     ${s.status === 'cancelled' ? `<div class="notice cxl">작업취소 ${U.fmtTime(s.cancelledAt)} — 사유: ${U.esc(s.cancelReason)}</div>` : ''}
@@ -272,7 +272,7 @@ async function loadAtt(path) {
 /* ── 승인함: ① 수정 요청(잠금 해제) ② 최종 승인 · (이전 방식) 변경 승인 ── */
 function renderChg() {
   const ids = Object.keys(pending).sort((a, b) => pending[a].at - pending[b].at);
-  $('main').innerHTML = `<div class="card"><h2>승인함 <small>${ids.length}건</small></h2><p class="mut" style="margin:0">협력업체 수정 절차: ① 업체 수정 요청 → <b>원청 승인(잠금 해제)</b> → ② 업체 수정·제출 → <b>원청 최종 승인</b> → 확정. 반려하면 사유가 업체 화면에 보입니다. 원청은 ‘일일 현황’에서 직접 수정할 수도 있습니다.</p>${ids.length ? '' : '<p class="empty">대기 중인 요청이 없습니다.</p>'}</div><div id="chgList"></div>`;
+  $('main').innerHTML = `<div class="card"><h2>승인함 <small>${ids.length}건</small></h2><p class="mut" style="margin:0">협력업체 수정 절차: ① 업체 수정 요청 → <b>당사 승인(잠금 해제)</b> → ② 업체 수정·제출 → <b>당사 최종 승인</b> → 확정. 반려하면 사유가 업체 화면에 보입니다. 당사는 ‘일일 현황’에서 직접 수정할 수도 있습니다.</p>${ids.length ? '' : '<p class="empty">대기 중인 요청이 없습니다.</p>'}</div><div id="chgList"></div>`;
   map.render([]); $('legend').innerHTML = ''; $('mapTitle').textContent = '';
   Promise.all(ids.map(id => DB.get(pending[id].path).then(doc => [id, doc]))).then(list => {
     $('chgList').innerHTML = list.map(([id, doc]) => {
@@ -307,7 +307,7 @@ async function decide(id, ok) {
   }
   await DB.update(upd); U.toast(ok ? logType + ' 했습니다' : '반려했습니다');
 }
-/* ── 보완 요청(확정 전·수정 중 자료에 원청이 남기는 메모) ── */
+/* ── 보완 요청(확정 전·수정 중 자료에 당사가 남기는 메모) ── */
 const reviewTag = d => d && d.review && d.review.msg && ['draft', 'editing', undefined].includes((d.state || {}).status) ?(d.review.doneAt ? ' <span class="tag" style="background:#e4f4ec;color:#11845b">보완 반영</span>' : ' <span class="tag" style="background:#fdecea;color:#8f1d15">보완 요청</span>') : '';
 const reviewNotice = d => !(d && d.review && d.review.msg) ? '' : d.review.doneAt
   ? `<div class="notice edit"><b>보완 반영 완료</b> ${U.fmtTime(d.review.doneAt)} — 요청: ${U.esc(d.review.msg)} <span class="mut">(${U.esc(d.review.by || '')} ${U.fmtTime(d.review.at)})</span></div>`
@@ -385,7 +385,7 @@ function renderHi() {
   // 배치도: 지정한 위치 + 이 날 상등급과 맞는 업체 작업 구간
   const sh = hiZoneShapes(date);
   Object.entries(plans).forEach(([k, p]) => { if (!p.form || (p.state || {}).status === 'cancelled') return; const f = normDaily(p.form); f.items.forEach((it, i) => { const rk = Risk.item(it, coName(k), date); if (rk.hi.length && (!hiSel || rk.hi.some(h => h.id === hiSel))) SP.itemRegions(it, f.workType).forEach(g => sh.push({ t: 'rect', ...g, c: '#d93025', cls: 'hi', lb: `${coName(k).slice(0, 6)} ${i + 1} 상등급`, tip: rk.hi.map(h => h.hz).join('\n') })); }); });
-  map.render(sh); $('mapTitle').textContent = `${date} 상등급 위치`; $('legend').innerHTML = '<span><i style="background:#d93025"></i>업체 작업 중 상등급과 맞는 구간</span><span><i style="border:2px dashed #d93025"></i>원청이 지정한 상등급 위치</span>';
+  map.render(sh); $('mapTitle').textContent = `${date} 상등급 위치`; $('legend').innerHTML = '<span><i style="background:#d93025"></i>업체 작업 중 상등급과 맞는 구간</span><span><i style="border:2px dashed #d93025"></i>당사가 지정한 상등급 위치</span>';
 }
 function parseHi(j) {
   const arr = Array.isArray(j) ? j : Array.isArray(j.hi) ? j.hi : Array.isArray(j.items) ? j.items : j.items && typeof j.items === 'object' ? Object.values(j.items) : null;
@@ -403,7 +403,7 @@ function renderAcct() {
   const st = Object.entries(staff).sort((a, b) => String(a[1].no).localeCompare(String(b[1].no)));
   const co = Object.entries(companies).sort((a, b) => a[1].name.localeCompare(b[1].name));
   const missingCo = C.companies.filter(n => !companies[U.coKey(n)]);
-  $('main').innerHTML = `<div class="card"><h2>원청 관리자 <small>사번으로 로그인 · 초기 비밀번호 0000</small></h2>
+  $('main').innerHTML = `<div class="card"><h2>당사 관리자 <small>사번으로 로그인 · 초기 비밀번호 0000</small></h2>
     <table class="t"><thead><tr><th>사번</th><th>이름</th><th>직책</th><th></th></tr></thead><tbody>${st.map(([k, s]) => `<tr><td>${U.esc(s.no)}</td><td>${U.esc(s.name)}</td><td>${U.esc(s.title)}</td><td>${k === me.key ? '<span class="tag">나</span>' : `<button class="sm warn" data-rmstaff="${k}">삭제</button>`}</td></tr>`).join('')}</tbody></table>
     <div class="g" style="margin-top:10px"><label>사번<input id="nsNo" inputmode="numeric"></label><label>이름<input id="nsName"></label><label>직책<input id="nsTitle" placeholder="예: 안전관리자"></label><span style="align-self:end"><button class="pri" data-addstaff="1">추가</button></span></div></div>
   <div class="card"><h2>협력업체 <small>업체명으로 로그인 · 초기 비밀번호 0000</small></h2>
@@ -478,7 +478,7 @@ async function onClick(e) {
   await Auth.init();
   const done = m => { me = m; shell(); };
   const r = await Auth.resume();
-  if (r && r.kind === 'co') { location.replace('index.html'); return; }   // 협력업체 계정은 작성 화면으로(원청 관리 화면은 열리지 않음)
+  if (r && r.kind === 'co') { location.replace('index.html'); return; }   // 협력업체 계정은 작성 화면으로(당사 관리 화면은 열리지 않음)
   if (r && r.kind === 'hdc') r.mustChange ? SP.pwScreen(root, done) : done(r);
   else SP.loginScreen(root, 'hdc', done);
 })();

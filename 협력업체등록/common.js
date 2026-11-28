@@ -1,5 +1,5 @@
 /* 시티오 Safety Work Plan — 공통 모듈
-   로그인(원청: 사번 / 업체: 업체명, 초기 비밀번호 0000) · 저장(Firebase 또는 시험 모드) ·
+   로그인(당사: 사번 / 업체: 업체명, 초기 비밀번호 0000) · 저장(Firebase 또는 시험 모드) ·
    양식 항목 · 필수 항목 검사 · 상태 · 위험 표시(상등급·고위험) · 배치도 · 원본 양식(xlsx/pptx)으로 내보내기 */
 (function () {
 'use strict';
@@ -101,15 +101,15 @@ const Auth = {
       else { if (pw !== '0000') throw new Error('비밀번호가 맞지 않습니다'); uid = 'u' + Date.now().toString(36); lset('__auth/' + email.replace(/[.@]/g, '_'), { pw, uid }); persist(); created = true; }
       sessionSet({ uid, email });
     }
-    // 등록된 사번/업체인지 확인 (원청은 명단이 비어 있으면 첫 로그인자가 관리자가 됨)
+    // 등록된 사번/업체인지 확인 (당사는 명단이 비어 있으면 첫 로그인자가 관리자가 됨)
     const key = email.split('@')[0];
     if (kind === 'hdc') {
       const staff = await DB.get('staff');
       if (!staff || !Object.keys(staff).length) { await DB.update({ ['users/' + uid]: { mustChange: true, kind, key }, ['staff/' + key]: { no: id, name: '', title: '최초 관리자', addedAt: Date.now() } }); created = false; }
-      else if (!staff[key]) { await this._reject(created); throw new Error('등록되지 않은 사번입니다. 원청 관리자에게 등록을 요청하세요'); }
+      else if (!staff[key]) { await this._reject(created); throw new Error('등록되지 않은 사번입니다. 당사 관리자에게 등록을 요청하세요'); }
     } else {
       const co = await DB.get('companies/' + key);
-      if (!co) { await this._reject(created); throw new Error('등록되지 않은 업체입니다. 원청 안전관리자에게 등록을 요청하세요'); }
+      if (!co) { await this._reject(created); throw new Error('등록되지 않은 업체입니다. 당사 안전관리자에게 등록을 요청하세요'); }
     }
     if (created) await DB.set('users/' + uid, { mustChange: true, kind, key });
     return this._profile(uid, email);
@@ -142,8 +142,8 @@ function sessionGet() { try { return JSON.parse(sessionStorage.getItem('siteplan
 function sessionSet(v) { window.__session = v; try { v ? sessionStorage.setItem('siteplan_session', JSON.stringify(v)) : sessionStorage.removeItem('siteplan_session'); } catch (e) {} }
 
 /* ── 상태 ─────────────────────────────────── */
-/* 확정 후 협력업체 수정 절차: confirmed → unlockReq(수정 요청) → [원청 승인] editing(잠금 해제·수정 중)
-   → change(최종 승인대기) → [원청 최종 승인] confirmed.  원청은 어느 단계에서나 직접 수정 가능(기록 남김) */
+/* 확정 후 협력업체 수정 절차: confirmed → unlockReq(수정 요청) → [당사 승인] editing(잠금 해제·수정 중)
+   → change(최종 승인대기) → [당사 최종 승인] confirmed.  당사는 어느 단계에서나 직접 수정 가능(기록 남김) */
 const STATUS = {
   draft: { t: '작성중', c: '#b36b00', bg: '#fff4e0' },
   confirmed: { t: '확정', c: '#11845b', bg: '#e4f4ec' },
@@ -155,7 +155,7 @@ const STATUS = {
 const badge = st => { const s = STATUS[st || 'draft'] || STATUS.draft; return `<span class="badge" style="color:${s.c};background:${s.bg}">${s.t}</span>`; };
 
 /* ── 위험 표시 ─────────────────────────────────
-   상등급: 원청이 올린 I-Safety 위험성평가 상등급(hirisk) 과 업체명 + 작업 키워드 + 날짜로 맞춰 봄(추정).
+   상등급: 당사가 올린 I-Safety 위험성평가 상등급(hirisk) 과 업체명 + 작업 키워드 + 날짜로 맞춰 봄(추정).
    고위험: 작업 내용 키워드(고소·화기·밀폐·중량물·굴착 등)와 작업계획서 대상 장비. 업체 입력 항목은 늘리지 않음. */
 const HI_RULES = [
   { name: '항타·인양', hz: /항타|리더|인양|기립|반입 및 조립/, work: /항타|천공|리더|로드|기중기|크레인|하역|조립|인양|기립/ },
@@ -294,7 +294,7 @@ const floorLabel = n => n === -3 ? '기초층' : n === -2 ? '지하2층' : n ===
 // 동별 최고층(배치도 표기 기준)
 const DONG_TOP = { '901동': 47, '902동': 48, '903동': 49, '904동': 48, '905동': 40, '906동': 47, '907동': 48, '908동': 48, '909동': 43 };
 const floorList = dong => dong in DONG_TOP ? [-3, -2, -1, ...Array.from({ length: DONG_TOP[dong] }, (_, i) => i + 1), 999] : [-3, -2, -1, ...Array.from({ length: 49 }, (_, i) => i + 1), 999];
-// 배치도(map.jpg 1500×1122) 위 동 이름표·호 이름표의 가운데 위치(px) — 원청 배치도에서 눌러 보기용
+// 배치도(map.jpg 1500×1122) 위 동 이름표·호 이름표의 가운데 위치(px) — 당사 배치도에서 눌러 보기용
 const DONG_UNITS_PX = {
   '906동': { d: [325, 38], ho: { 5: [190, 80], 4: [240, 128], 3: [290, 172], 2: [342, 218], 1: [415, 165] } },
   '907동': { d: [667, 68], ho: { 5: [553, 75], 4: [597, 122], 3: [643, 165], 2: [690, 212], 1: [729, 168] } },
@@ -558,8 +558,8 @@ async function exportEquip(form, meta) {
 }
 
 /* ── 로그인 화면(공통) ─────────────────────────── */
-// 하나의 로그인 화면: ‘당사(원청)’와 ‘협력업체’ 중 골라 로그인. 로그인한 계정 종류에 맞는 화면으로 자동 이동
-//  (당사 → admin.html 원청 관리 / 협력업체 → index.html 작성 화면). page: 지금 열린 화면이 받는 계정 종류
+// 하나의 로그인 화면: ‘당사’와 ‘협력업체’ 중 골라 로그인. 로그인한 계정 종류에 맞는 화면으로 자동 이동
+//  (당사 → admin.html 당사 관리 / 협력업체 → index.html 작성 화면). page: 지금 열린 화면이 받는 계정 종류
 const pageOf = kind => kind === 'hdc' ? 'admin.html' : 'index.html';
 function loginScreen(root, page, onDone) {
   let kind = page;
@@ -568,11 +568,11 @@ function loginScreen(root, page, onDone) {
     root.innerHTML = `<div class="login card">
       <p class="brand">${U.esc(C.appName)}</p>
       <p class="mut" style="margin-top:-4px">${U.esc(C.siteName)}${DB.online ? '' : ' · <b style="color:#b36b00">시험 모드(이 기기에만 저장)</b>'}</p>
-      <div class="chips lgkind" style="margin:10px 0 4px"><button type="button" data-k="hdc" class="${isHdc ? 'on' : ''}">당사(원청)</button><button type="button" data-k="co" class="${isHdc ? '' : 'on'}">협력업체</button></div>
+      <div class="chips lgkind" style="margin:10px 0 4px"><button type="button" data-k="hdc" class="${isHdc ? 'on' : ''}">당사</button><button type="button" data-k="co" class="${isHdc ? '' : 'on'}">협력업체</button></div>
       <label>${isHdc ? '사번' : '업체명'}<input id="lgId" ${isHdc ? 'inputmode="numeric" placeholder="예: 2807226"' : 'list="lgCo" placeholder="업체명 그대로"'} autocomplete="username"></label>
       <label>비밀번호<input id="lgPw" type="password" autocomplete="current-password"></label>
       <button class="pri wide" id="lgGo">로그인</button>
-      <p class="mut sm">처음 로그인할 때 비밀번호는 <b>0000</b> 입니다. 로그인하면 바로 새 비밀번호를 정합니다.<br>${isHdc ? '당사 직원은 사번으로 로그인하면 원청 관리 화면이 열립니다.' : '협력업체는 업체명으로 로그인하면 작업계획서 작성 화면이 열립니다. 당사 자료는 볼 수만 있고 고칠 수 없습니다.'}</p>
+      <p class="mut sm">처음 로그인할 때 비밀번호는 <b>0000</b> 입니다. 로그인하면 바로 새 비밀번호를 정합니다.<br>${isHdc ? '당사 직원은 사번으로 로그인하면 당사 관리 화면이 열립니다.' : '협력업체는 업체명으로 로그인하면 작업계획서 작성 화면이 열립니다. 당사 자료는 볼 수만 있고 고칠 수 없습니다.'}</p>
       ${isHdc ? '' : `<datalist id="lgCo">${C.companies.map(c => `<option value="${U.esc(c)}">`).join('')}</datalist>`}
     </div>`;
     root.querySelectorAll('.lgkind [data-k]').forEach(b => { b.onclick = () => { kind = b.dataset.k; draw(); root.querySelector('#lgId').focus(); }; });
