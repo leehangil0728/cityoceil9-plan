@@ -192,10 +192,10 @@ const EQ_KINDS = ['굴착 작업', '차량계 건설기계', '하역운반기계
 const CHECKS = ['작업장소의 지반 및 지장물 상태를 파악여부 확인', '운행경로의 지정 및 작업지휘자, 신호수(유도원)의 배치 확인', '작업구간 타근로자 접근통제 조치의 확인', '전도등의 방지조치 확인(갓길의 붕괴방지, 도로 폭)', '과부하방지장치, 권과방지장치등 방호장치의 작동유무', '제동/조종/하역/유압 장치 및 바퀴의 기능 이상 유무', '전도/후미/방향지시기 및 경보장치 기능 이상 유무', '고압선 등 작업반경내 장애물과의 접촉위험 시상 유무'];
 const SURVEY = [['terrain', '작업구간 지형 및 지반상태'], ['shape', '형상·지질 및 지층의 상태'], ['crack', '균열·함수·용수 및 동결의 유무 또는 상태'], ['buried', '매설물 등의 유무 또는 상태'], ['water', '지반의 지하수위 상태']];
 const blankItem = () => ({ loc: '', sub: '', content: '', measure: '', workers: '', leader: '', isNew: false, regions: [] });
-const blankDaily = () => ({ workType: '', writer: '', chief: '', items: [blankItem()], staff: [{ role: '소장', name: '', phone: '', duty: '' }], equip: [] });
-const blankEquip = from => ({ kinds: [], writeDate: U.iso(new Date()), machine: '', regNo: '', from: from || '', to: from || '', place: '', director: '', signal: '', operator: '', licenseType: '', licenseNo: '', survey: {}, lifts: [{ kind: '', max: '', ok: '' }], method: '', checks: CHECKS.map(() => ''), map: { work: [], signal: [], guide: [], director: [], equip: [], route: [] } });
-function normDaily(f) { f = Object.assign(blankDaily(), U.clone(f) || {}); f.items = (f.items || []).map(i => Object.assign(blankItem(), i, { regions: i.regions || [] })); if (!f.items.length) f.items = [blankItem()]; f.staff = f.staff || []; f.equip = f.equip || []; return f; }
-function normEquip(f) { const b = blankEquip(); f = Object.assign(b, U.clone(f) || {}); f.map = Object.assign({ work: [], signal: [], guide: [], director: [], equip: [], route: [] }, f.map || {}); f.checks = CHECKS.map((_, i) => (f.checks || [])[i] || ''); f.lifts = f.lifts && f.lifts.length ? f.lifts : [{ kind: '', max: '', ok: '' }]; f.survey = f.survey || {}; f.kinds = f.kinds || []; return f; }
+const blankDaily = () => ({ workType: '', writer: '', chief: '', items: [blankItem()], staff: [{ role: '소장', name: '', phone: '', duty: '' }], equip: [], sign: { sigong: '', safety: '', site: '' } });
+const blankEquip = from => ({ kinds: [], writeDate: U.iso(new Date()), machine: '', regNo: '', from: from || '', to: from || '', place: '', director: '', signal: '', operator: '', licenseType: '', licenseNo: '', survey: {}, lifts: [{ kind: '', max: '', ok: '' }], method: '', checks: CHECKS.map(() => ''), map: { work: [], signal: [], guide: [], director: [], equip: [], route: [] }, sign: { chief: '', construct: '', part: '', safety: '', site: '' } });
+function normDaily(f) { f = Object.assign(blankDaily(), U.clone(f) || {}); f.items = (f.items || []).map(i => Object.assign(blankItem(), i, { regions: i.regions || [] })); if (!f.items.length) f.items = [blankItem()]; f.staff = f.staff || []; f.equip = f.equip || []; f.sign = Object.assign({ sigong: '', safety: '', site: '' }, f.sign || {}); return f; }
+function normEquip(f) { const b = blankEquip(); f = Object.assign(b, U.clone(f) || {}); f.map = Object.assign({ work: [], signal: [], guide: [], director: [], equip: [], route: [] }, f.map || {}); f.checks = CHECKS.map((_, i) => (f.checks || [])[i] || ''); f.lifts = f.lifts && f.lifts.length ? f.lifts : [{ kind: '', max: '', ok: '' }]; f.survey = f.survey || {}; f.kinds = f.kinds || []; f.sign = Object.assign({ chief: '', construct: '', part: '', safety: '', site: '' }, f.sign || {}); return f; }
 
 /* ── 필수 항목 검사 → [{path, label}] ───────────── */
 const blank = v => v == null || String(v).trim() === '';
@@ -342,6 +342,8 @@ function dailyCells(form, meta) {
   const v = {}, rows = {}, [y, mo, d] = meta.date.split('-');
   v.B3 = '현장명 : ' + C.siteName; v.H3 = `작업일 : ${y.slice(2)} 년 ${mo} 월 ${d} 일`;
   v.D4 = meta.company; v.G4 = form.workType; v.J4 = (form.writer || '') + '   (인)'; v.C50 = (form.chief || '') + '   (인)'; v.D50 = '시공 책임자';   // 결재라인: 공사팀장 → 시공 책임자(현장 요청)
+  // 결재라인 이름(작성 화면에서 입력). 비우면 양식에 적힌 이름 그대로
+  const sg = form.sign || {}; if (sg.sigong) v.E50 = sg.sigong + '   (인)'; if (sg.safety) v.G50 = sg.safety + '   (인)'; if (sg.site) v.I50 = sg.site + '   (인)';
   const fill = (rr, list) => {
     const extra = list.slice(rr.length);
     rr.forEach((r, i) => {
@@ -414,46 +416,65 @@ function pSet(doc, tc, text) {
     const t = doc.createElementNS(ANS, 'a:t'); t.textContent = line; r.appendChild(t); p.appendChild(r); body.appendChild(p);
   });
 }
-// 작업계획도 그림. aspect(가로/세로)를 주면 표시한 작업 구간 둘레를 그 비율로 잘라 크게 보여 줌(배치도 전체의 45% 이상은 남김)
-async function planPng(f, w = 1100, aspect = null) {
+// 작업계획도 그림. aspect(가로/세로)를 주면 표시한 곳 둘레를 그 비율로 잘라 크게 보여 줌.
+//  fill=false: 표시가 모두 들어가게(모자라면 흰 여백) / fill=true: 칸을 꽉 채움(작업위치·장비·이동경로 가운데 기준).
+//  fill 일 때 그림 밖으로 나간 신호수·유도원 등은 가장자리로 끌어와 화살표(↑↓←→)로 방향을 알려 줌
+async function planPng(f, w = 1100, aspect = null, fill = false) {
   const img = await mapImage(), IW = img.naturalWidth, IH = img.naturalHeight, m = f.map;
-  // 잘라 낼 영역(배치도 % 좌표)
-  let crop = { x: 0, y: 0, w: 100, h: 100 };
-  const pts = [].concat((m.work || []).flatMap(r => [{ x: r.x, y: r.y }, { x: r.x + r.w, y: r.y + r.h }]), m.route || [], ...MAP_PINS.map(([k]) => m[k] || []));
+  let crop = { x: 0, y: 0, w: 100, h: 100 };   // 잘라 낼 영역(배치도 % 좌표)
+  const pinPts = MAP_PINS.flatMap(([k]) => m[k] || []);
+  const pts = [].concat((m.work || []).flatMap(r => [{ x: r.x, y: r.y }, { x: r.x + r.w, y: r.y + r.h }]), m.route || [], pinPts);
   if (aspect && pts.length) {
     const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
     let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-    // 여백: 표시 이름표(작업위치·장비 이름 등)가 잘리지 않게 위쪽은 더 넉넉히
-    const padX = Math.max((x1 - x0) * 0.15, 9), padY = Math.max((y1 - y0) * 0.15, 9);
+    // 여백: 이름표(작업위치·장비 이름 등)가 잘리지 않게 위쪽은 더 넉넉히
+    const padX = Math.max((x1 - x0) * 0.12, 7), padY = Math.max((y1 - y0) * 0.12, 7);
     x0 -= padX; x1 += padX; y0 -= padY * 1.4; y1 += padY;
-    // 꼭 보여야 하는 크기(px) — 모든 표시가 들어가야 함
-    const pw0 = Math.min(IW, Math.max(x1 - x0, 45) / 100 * IW), ph0 = Math.min(IH, (y1 - y0) / 100 * IH);
-    // 틀 비율에 맞춰 넓히되, 배치도 밖으로는 못 나가므로 그때는 필요한 크기를 우선(남는 곳은 흰 여백)
-    let pw = Math.max(pw0, ph0 * aspect), ph = pw / aspect;
-    if (pw > IW) { pw = IW; ph = Math.min(IH, Math.max(ph0, IW / aspect)); }
-    if (ph > IH) ph = IH;
+    const pw0 = Math.min(IW, Math.max(x1 - x0, 30) / 100 * IW), ph0 = Math.min(IH, (y1 - y0) / 100 * IH);   // 꼭 보여야 하는 크기(px)
+    let pw, ph, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    if (fill) {
+      // 칸 비율 그대로(빈 곳 없이). 필요한 폭·높이 중 큰 쪽에 맞추되 배치도 크기를 넘지 않게
+      pw = Math.min(IW, Math.max(pw0, ph0 * aspect)); ph = pw / aspect; if (ph > IH) { ph = IH; pw = ph * aspect; }
+      // 다 못 담으면 작업위치 가운데·장비·이동경로를 기준으로
+      if (ph < ph0 * 0.98 || pw < pw0 * 0.98) {
+        const core = [].concat((m.work || []).map(r => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 })), m.equip || [], m.route || []);
+        if (core.length) { cx = core.reduce((s, p) => s + p.x, 0) / core.length; cy = core.reduce((s, p) => s + p.y, 0) / core.length; }
+      }
+    } else {
+      pw = Math.max(pw0, ph0 * aspect); ph = pw / aspect;
+      if (pw > IW) { pw = IW; ph = Math.min(IH, Math.max(ph0, IW / aspect)); }
+      if (ph > IH) ph = IH;
+    }
     const cw = pw / IW * 100, ch = ph / IH * 100;
-    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
     crop = { x: Math.min(Math.max(cx - cw / 2, 0), 100 - cw), y: Math.min(Math.max(cy - ch / 2, 0), 100 - ch), w: cw, h: ch };
   }
   const sx = crop.x / 100 * IW, sy = crop.y / 100 * IH, sw = crop.w / 100 * IW, sh = crop.h / 100 * IH;
   const h = Math.round(w * sh / sw), cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   const g = cv.getContext('2d'), X = v => (v - crop.x) / crop.w * w, Y = v => (v - crop.y) / crop.h * h, WX = v => v / crop.w * w, WY = v => v / crop.h * h;
-  const fs = Math.round(Math.max(26, w / 38));                               // 글자 크기(그림 폭 기준)
+  const fs = Math.round(Math.max(26, w / 36));                               // 글자 크기(그림 폭 기준)
   g.drawImage(img, sx, sy, sw, sh, 0, 0, w, h); g.lineWidth = Math.max(5, fs / 6); g.font = `bold ${fs}px sans-serif`; g.textBaseline = 'middle';
-  // 이동경로: 점선 + 방향 화살표 + 순번(①부터 차례로)
+  // 그림 밖 표시는 가장자리 안쪽으로 끌어오고 방향 화살표를 붙임
+  // 화살표는 표시가 실제로 그림 밖에 있을 때만. 안에 있어도 이름표가 잘리지 않게 위치만 안쪽으로 조금 옮김
+  const edge = (x, y, mx, my) => { const a = x < 0 ? '←' : x > w ? '→' : y < 0 ? '↑' : y > h ? '↓' : ''; return { x: Math.min(Math.max(x, mx), w - mx), y: Math.min(Math.max(y, my), h - my), a }; };
+  // 작업위치(사각형은 그림 밖으로 나가면 잘린 채로 그림)
+  g.lineWidth = Math.max(5, fs / 6);
+  (m.work || []).forEach(r => { g.strokeStyle = '#d93025'; g.fillStyle = 'rgba(217,48,37,.12)'; g.fillRect(X(r.x), Y(r.y), WX(r.w), WY(r.h)); g.strokeRect(X(r.x), Y(r.y), WX(r.w), WY(r.h));
+    const t = '작업위치', tw = g.measureText(t).width + 20, lx = Math.min(Math.max(X(r.x), 0), w - tw), ly = Math.max(Y(r.y), fs * 1.35); g.fillStyle = '#d93025'; g.fillRect(lx, ly - fs * 1.35, tw, fs * 1.35); g.fillStyle = '#fff'; g.fillText(t, lx + 10, ly - fs * 0.67); });
+  // 이동경로: 점선 + 방향 화살표 + 순번(①부터, 첫 점에 '출발')
   const rt = m.route || [];
   if (rt.length > 1) {
-    g.strokeStyle = '#7a3fd1'; g.setLineDash([fs * 0.8, fs * 0.45]); g.beginPath(); rt.forEach((p, i) => i ? g.lineTo(X(p.x), Y(p.y)) : g.moveTo(X(p.x), Y(p.y))); g.stroke(); g.setLineDash([]);
+    g.strokeStyle = '#7a3fd1'; g.lineWidth = Math.max(5, fs / 6); g.setLineDash([fs * 0.8, fs * 0.45]); g.beginPath(); rt.forEach((p, i) => i ? g.lineTo(X(p.x), Y(p.y)) : g.moveTo(X(p.x), Y(p.y))); g.stroke(); g.setLineDash([]);
     g.fillStyle = '#7a3fd1';
     for (let i = 1; i < rt.length; i++) { const ax = X(rt[i - 1].x), ay = Y(rt[i - 1].y), bx = X(rt[i].x), by = Y(rt[i].y), a = Math.atan2(by - ay, bx - ax), mx = (ax + bx) / 2, my = (ay + by) / 2, s = fs * 0.55;
       g.beginPath(); g.moveTo(mx + Math.cos(a) * s, my + Math.sin(a) * s); g.lineTo(mx + Math.cos(a + 2.5) * s, my + Math.sin(a + 2.5) * s); g.lineTo(mx + Math.cos(a - 2.5) * s, my + Math.sin(a - 2.5) * s); g.closePath(); g.fill(); }
   }
-  rt.forEach((p, i) => { const r = fs * 0.62; g.fillStyle = '#7a3fd1'; g.beginPath(); g.arc(X(p.x), Y(p.y), r, 0, Math.PI * 2); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(String(i + 1), X(p.x), Y(p.y) + 1); g.textAlign = 'left'; });
-  if (rt.length) { const p = rt[0], t = '출발'; g.fillStyle = '#7a3fd1'; const tw = g.measureText(t).width + 16; g.fillRect(X(p.x) + fs * 0.7, Y(p.y) - fs * 0.6, tw, fs * 1.2); g.fillStyle = '#fff'; g.fillText(t, X(p.x) + fs * 0.7 + 8, Y(p.y)); }
-  g.lineWidth = Math.max(5, fs / 6);
-  (m.work || []).forEach(r => { g.strokeStyle = '#d93025'; g.fillStyle = 'rgba(217,48,37,.12)'; g.fillRect(X(r.x), Y(r.y), WX(r.w), WY(r.h)); g.strokeRect(X(r.x), Y(r.y), WX(r.w), WY(r.h)); const t = '작업위치', tw = g.measureText(t).width + 20; g.fillStyle = '#d93025'; g.fillRect(X(r.x), Y(r.y) - fs * 1.35, tw, fs * 1.35); g.fillStyle = '#fff'; g.fillText(t, X(r.x) + 10, Y(r.y) - fs * 0.67); });
-  MAP_PINS.forEach(([k, l0, c]) => (m[k] || []).forEach(p => { const l = k === 'equip' && f.machine ? f.machine : l0; const tw = g.measureText(l).width + fs; g.fillStyle = c; g.beginPath(); g.roundRect ? g.roundRect(X(p.x) - tw / 2, Y(p.y) - fs * 0.75, tw, fs * 1.5, fs * 0.75) : g.rect(X(p.x) - tw / 2, Y(p.y) - fs * 0.75, tw, fs * 1.5); g.fill(); g.fillStyle = '#fff'; g.fillText(l, X(p.x) - tw / 2 + fs / 2, Y(p.y) + 1); }));
+  // 신호수·유도원·작업지휘자·장비
+  MAP_PINS.forEach(([k, l0, c]) => (m[k] || []).forEach(p => {
+    let l = k === 'equip' && f.machine ? f.machine : l0; const tw0 = g.measureText(l + ' ←').width + fs, q = edge(X(p.x), Y(p.y), tw0 / 2 + 2, fs * 0.8); if (q.a) l += ' ' + q.a;
+    const tw = g.measureText(l).width + fs; g.fillStyle = c; g.beginPath(); g.roundRect ? g.roundRect(q.x - tw / 2, q.y - fs * 0.75, tw, fs * 1.5, fs * 0.75) : g.rect(q.x - tw / 2, q.y - fs * 0.75, tw, fs * 1.5); g.fill(); g.fillStyle = '#fff'; g.fillText(l, q.x - tw / 2 + fs / 2, q.y + 1); }));
+  // 이동경로 순번은 맨 위에(이름표에 가리지 않게)
+  rt.forEach((p, i) => { const r = fs * 0.62, q = edge(X(p.x), Y(p.y), r + 2, r + 2); g.fillStyle = '#7a3fd1'; g.beginPath(); g.arc(q.x, q.y, r, 0, Math.PI * 2); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(String(i + 1), q.x, q.y + 1); g.textAlign = 'left';
+    if (i === 0) { const t = '출발' + (q.a ? ' ' + q.a : ''), tw = g.measureText(t).width + 16, tx = Math.min(Math.max(q.x - tw / 2, 0), w - tw), ty = q.y + r + fs * 0.75 > h - fs * 0.6 ? q.y - r - fs * 0.75 : q.y + r + fs * 0.75; g.fillStyle = '#7a3fd1'; g.fillRect(tx, ty - fs * 0.6, tw, fs * 1.2); g.fillStyle = '#fff'; g.fillText(t, tx + 8, ty); } });
   return new Promise((r, j) => { try { cv.toBlob(r, 'image/png'); } catch (e) { j(e); } });
 }
 /* 작업(변경)계획서 칸 위치 (표의 행,열 — 원본양식 REV.3 기준). 값이 함수면 '작업 구분' 줄처럼 문단 단위로 바꿈 */
@@ -467,7 +488,8 @@ function equipCells(form, meta) {
   [12, 13].forEach((r, i) => { const l = form.lifts[i] || {}; v[r + ',6'] = l.kind || ''; v[r + ',9'] = l.max || ''; v[r + ',11'] = `${l.ok === 'OK' ? '■' : '□'} OK,   ${l.ok === 'NO' ? '■' : '□'} NO`; });
   v['17,0'] = form.method;
   form.checks.forEach((x, i) => { v[(17 + i) + ',10'] = (x === '양호' ? '■' : '□') + ' 양호'; v[(17 + i) + ',12'] = (x === '불량' ? '■' : '□') + ' 불량'; });
-  v['25,0'] = `협력회사 소장:   ${meta.chief || ''}  (인)`;
+  const sg = form.sign || {};   // 결재라인(작성 화면에서 입력)
+  v['25,0'] = `협력회사 소장 :  ${sg.chief || meta.chief || ''}  (인)`; v['25,3'] = `공사담당 :  ${sg.construct || ''}  (인)`; v['25,5'] = `(공종)책임자 :  ${sg.part || ''}  (인)`; v['25,7'] = `안전보건책임자 :  ${sg.safety || ''}  (인)`; v['25,10'] = `현장소장 :  ${sg.site || ''}  (인)`;
   return v;
 }
 async function exportEquip(form, meta) {

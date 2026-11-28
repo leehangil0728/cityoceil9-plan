@@ -247,6 +247,13 @@ function stage(html) {
         const u = { l: Math.min(...lg.map(a => a.l)) - 3, t: Math.min(...lg.map(a => a.t)) - 3, r: Math.max(...lg.map(a => a.r)) + 3, b: Math.max(...lg.map(a => a.b)) + 3 };
         [...page.querySelectorAll('.ps:not(img)')].forEach(el => { const a = R(el); if (inside(u, (a.l + a.r) / 2, (a.t + a.b) / 2)) el.remove(); });
       }
+      // 그림 아래 안내 글([작업장소에 따른 위치도…])은 칸 폭 전체에 한 줄로, 칸 맨 아래에 붙임
+      [...page.querySelectorAll('.ps:not(img)')].filter(el => /^\s*\[작업장소/.test(el.innerText || '')).forEach(el => {
+        const a = R(el); if (!inside(home.a, (a.l + a.r) / 2, (a.t + a.b) / 2)) return;
+        Object.assign(el.style, { left: (home.a.l + 2) + 'px', width: (home.a.r - home.a.l - 4) + 'px', whiteSpace: 'nowrap', padding: '0', height: 'auto', justifyContent: 'flex-end' });
+        el.querySelectorAll('div').forEach(d => { d.style.textAlign = 'center'; d.style.whiteSpace = 'nowrap'; });
+        el.style.top = (home.a.b - 2 - el.offsetHeight) + 'px';
+      });
     }
     let box2 = { ...I };
     if (home) box2 = img.dataset.fit === 'max' ? { l: home.a.l + 3, t: home.a.t + 3, r: home.a.r - 3, b: home.a.b - 3 } : { l: Math.max(box2.l, home.a.l + 2), t: Math.max(box2.t, home.a.t + 2), r: Math.min(box2.r, home.a.r - 2), b: Math.min(box2.b, home.a.b - 2) };
@@ -356,7 +363,7 @@ async function printEquip(form, meta, opt = {}) {
   // 범례를 지운 넓어진 칸 비율에 맞춰, 작업 구간 둘레를 크게 잘라 다시 그림
   const im = box.querySelector('img[data-fit]');
   if (im && parseFloat(im.style.height) > 0) {
-    try { const a = parseFloat(im.style.width) / parseFloat(im.style.height), png = await SP.planPng(form, 1800, a); im.src = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(png); }); } catch (e) { console.warn('작업계획도 확대 실패', e); }
+    try { const a = parseFloat(im.style.width) / parseFloat(im.style.height), png = await SP.planPng(form, 1800, a, true); im.src = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(png); }); } catch (e) { console.warn('작업계획도 확대 실패', e); }
   }
   return go(box, opt.dry);
 }
