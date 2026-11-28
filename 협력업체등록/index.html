@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202611281535';
+window.APP_V='202611281632';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -21,8 +21,8 @@ window.APP_V='202611281535';
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>시티오 Safety Work Plan · 협력업체</title>
-<link rel="stylesheet" href="common.css?v=202611281535">
+<title>시티오 Safety Work Plan</title>
+<link rel="stylesheet" href="common.css?v=202611281632">
 <style>
 /* VOICE: 협력업체가 휴대폰으로 빠르게 — 종이 양식 순서 그대로, 반복은 버튼 하나로
    IDEA: 명일 안전작업계획서·작업(변경)계획서 결재판
@@ -44,16 +44,16 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;p
 </style>
 </head>
 <body>
-<header class="top"><h1>시티오 Safety Work Plan<small>협력업체</small></h1><div class="who" id="who"></div></header>
+<header class="top"><h1>시티오 Safety Work Plan<small id="subT"></small></h1><div class="who" id="who"></div></header>
 <div id="root"></div>
 <script src="vendor/jszip.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202611281535"></script>
-<script src="common.js?v=202611281535"></script>
-<script src="print.js?v=202611281535"></script>
-<script src="attach.js?v=202611281535"></script>
+<script src="config.js?v=202611281632"></script>
+<script src="common.js?v=202611281632"></script>
+<script src="print.js?v=202611281632"></script>
+<script src="attach.js?v=202611281632"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -67,9 +67,10 @@ let eqId = null, eqList = {}, map = null, favs = {};
 function shell() {
   if (admin) {
     SP.headerWho({ name: admin.name }, `<button id="backAdm">← 원청 화면</button>`);
+    $('subT').textContent = '당사(원청) 직접 수정';
     $('backAdm').onclick = () => { location.href = 'admin.html'; };
     document.title = `${C.appName} · 원청 직접 수정 · ${me.name}`;
-  } else SP.headerWho(me);
+  } else { SP.headerWho(me); $('subT').textContent = '협력업체 · ' + me.name; document.title = C.appName + ' · ' + me.name; }
   root.innerHTML = `${admin ? `<div class="adminbar">원청 직접 수정 — ${U.esc(me.name)} · 고친 뒤 아래 ‘원청 수정 저장’을 누르면 기록이 남습니다</div>` : ''}
     <nav class="tabs"><button data-tab="daily">명일 안전작업계획서</button><button data-tab="equip">작업(변경)계획서</button>${admin ? '' : '<button data-tab="hist">제출 내역</button>'}</nav>
     <div class="daybar" id="daybar"></div>
@@ -516,6 +517,7 @@ function pickFav() {
     done({ kind: 'co', key: Q.get('co'), name: co.name, uid: r.uid });
     return;
   }
+  if (r && r.kind === 'hdc') { location.replace('admin.html'); return; }   // 당사 계정은 원청 관리 화면으로
   if (r && r.kind === 'co') r.mustChange ? SP.pwScreen(root, done) : done(r);
   else SP.loginScreen(root, 'co', done);
 })();

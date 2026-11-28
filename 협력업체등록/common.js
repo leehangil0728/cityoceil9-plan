@@ -558,25 +558,36 @@ async function exportEquip(form, meta) {
 }
 
 /* ── 로그인 화면(공통) ─────────────────────────── */
-function loginScreen(root, kind, onDone) {
-  const isHdc = kind === 'hdc';
-  root.innerHTML = `<div class="login card">
-    <p class="brand">${U.esc(C.appName)}</p>
-    <h2>${isHdc ? '원청 관리자 로그인' : '협력업체 로그인'}</h2>
-    <p class="mut">${U.esc(C.siteName)}${DB.online ? '' : ' · <b style="color:#b36b00">시험 모드(이 기기에만 저장)</b>'}</p>
-    <label>${isHdc ? '사번' : '업체명'}<input id="lgId" ${isHdc ? 'inputmode="numeric"' : 'list="lgCo"'} autocomplete="username"></label>
-    <label>비밀번호<input id="lgPw" type="password" autocomplete="current-password"></label>
-    <button class="pri wide" id="lgGo">로그인</button>
-    <p class="mut sm">처음 로그인할 때 비밀번호는 <b>0000</b> 입니다. 로그인하면 바로 새 비밀번호를 정합니다.</p>
-    ${isHdc ? '' : `<datalist id="lgCo">${C.companies.map(c => `<option value="${U.esc(c)}">`).join('')}</datalist>`}
-  </div>`;
-  const go = async () => {
-    const b = root.querySelector('#lgGo'); b.disabled = true; b.textContent = '확인 중…';
-    try { const me = await Auth.login(kind, root.querySelector('#lgId').value, root.querySelector('#lgPw').value); if (me.kind !== kind) { await Auth.logout(); throw new Error('다른 화면용 계정입니다'); } me.mustChange ? pwScreen(root, onDone) : onDone(me); }
-    catch (e) { U.toast(e.message); b.disabled = false; b.textContent = '로그인'; }
+// 하나의 로그인 화면: ‘당사(원청)’와 ‘협력업체’ 중 골라 로그인. 로그인한 계정 종류에 맞는 화면으로 자동 이동
+//  (당사 → admin.html 원청 관리 / 협력업체 → index.html 작성 화면). page: 지금 열린 화면이 받는 계정 종류
+const pageOf = kind => kind === 'hdc' ? 'admin.html' : 'index.html';
+function loginScreen(root, page, onDone) {
+  let kind = page;
+  const draw = () => {
+    const isHdc = kind === 'hdc';
+    root.innerHTML = `<div class="login card">
+      <p class="brand">${U.esc(C.appName)}</p>
+      <p class="mut" style="margin-top:-4px">${U.esc(C.siteName)}${DB.online ? '' : ' · <b style="color:#b36b00">시험 모드(이 기기에만 저장)</b>'}</p>
+      <div class="chips lgkind" style="margin:10px 0 4px"><button type="button" data-k="hdc" class="${isHdc ? 'on' : ''}">당사(원청)</button><button type="button" data-k="co" class="${isHdc ? '' : 'on'}">협력업체</button></div>
+      <label>${isHdc ? '사번' : '업체명'}<input id="lgId" ${isHdc ? 'inputmode="numeric" placeholder="예: 2807226"' : 'list="lgCo" placeholder="업체명 그대로"'} autocomplete="username"></label>
+      <label>비밀번호<input id="lgPw" type="password" autocomplete="current-password"></label>
+      <button class="pri wide" id="lgGo">로그인</button>
+      <p class="mut sm">처음 로그인할 때 비밀번호는 <b>0000</b> 입니다. 로그인하면 바로 새 비밀번호를 정합니다.<br>${isHdc ? '당사 직원은 사번으로 로그인하면 원청 관리 화면이 열립니다.' : '협력업체는 업체명으로 로그인하면 작업계획서 작성 화면이 열립니다. 당사 자료는 볼 수만 있고 고칠 수 없습니다.'}</p>
+      ${isHdc ? '' : `<datalist id="lgCo">${C.companies.map(c => `<option value="${U.esc(c)}">`).join('')}</datalist>`}
+    </div>`;
+    root.querySelectorAll('.lgkind [data-k]').forEach(b => { b.onclick = () => { kind = b.dataset.k; draw(); root.querySelector('#lgId').focus(); }; });
+    const go = async () => {
+      const b = root.querySelector('#lgGo'); b.disabled = true; b.textContent = '확인 중…';
+      try {
+        const me = await Auth.login(kind, root.querySelector('#lgId').value, root.querySelector('#lgPw').value);
+        const next = m => { if (m.kind !== page) { location.replace(pageOf(m.kind)); return; } onDone(m); };   // 다른 종류 계정이면 그 화면으로
+        me.mustChange ? pwScreen(root, next) : next(me);
+      } catch (e) { U.toast(e.message); b.disabled = false; b.textContent = '로그인'; }
+    };
+    root.querySelector('#lgGo').onclick = go;
+    root.querySelector('#lgPw').onkeydown = e => { if (e.key === 'Enter') go(); };
   };
-  root.querySelector('#lgGo').onclick = go;
-  root.querySelector('#lgPw').onkeydown = e => { if (e.key === 'Enter') go(); };
+  draw();
 }
 /* 머리 띠 오른쪽(이름 · 비밀번호 변경 · 로그아웃) — 로그인 뒤 모든 화면에서 보임(휴대폰은 머리 띠가 위에 붙어 있음) */
 function headerWho(me, extra = '') {
@@ -604,5 +615,5 @@ function pwScreen(root, onDone, voluntary) {
   root.querySelector('#pwOut').onclick = async () => { await Auth.logout(); location.reload(); };
 }
 
-window.SP = { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, DONG_HO, hoList, itemRegions, itemFloor, itemHo, DONG_UNITS, loadTemplate, mapImage, dailyCells, dailySheet, equipCells, planPng, exportDaily, exportEquip, loginScreen, pwScreen, headerWho };
+window.SP = { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, DONG_HO, hoList, itemRegions, itemFloor, itemHo, DONG_UNITS, loadTemplate, mapImage, dailyCells, dailySheet, equipCells, planPng, exportDaily, exportEquip, loginScreen, pwScreen, headerWho, pageOf };
 })();

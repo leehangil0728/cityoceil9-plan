@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202611281535';
+window.APP_V='202611281632';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -21,8 +21,8 @@ window.APP_V='202611281535';
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>시티오 Safety Work Plan · 원청 관리</title>
-<link rel="stylesheet" href="common.css?v=202611281535">
+<title>시티오 Safety Work Plan</title>
+<link rel="stylesheet" href="common.css?v=202611281632">
 <style>
 /* VOICE: 원청 안전관리자의 아침 점검판 — 누가 냈고 무엇이 확정·승인대기인지, 어디가 위험한지 한눈에
    IDEA: 현장 상황판(배치도 + 업체별 상태 표 + 승인함)
@@ -61,17 +61,17 @@ tr.click{cursor:pointer}tr.click:hover{background:#f7f8fb}tr.sel{background:#eef
 </style>
 </head>
 <body>
-<header class="top"><h1>시티오 Safety Work Plan<small>원청 관리</small></h1><div class="who" id="who"></div></header>
+<header class="top"><h1>시티오 Safety Work Plan<small id="subT"></small></h1><div class="who" id="who"></div></header>
 <div class="alert" id="alert" role="status"></div>
 <div id="root"></div>
 <script src="vendor/jszip.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202611281535"></script>
-<script src="common.js?v=202611281535"></script>
-<script src="print.js?v=202611281535"></script>
-<script src="attach.js?v=202611281535"></script>
+<script src="config.js?v=202611281632"></script>
+<script src="common.js?v=202611281632"></script>
+<script src="print.js?v=202611281632"></script>
+<script src="attach.js?v=202611281632"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, CHECKS, SURVEY, normDaily, normEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -82,6 +82,7 @@ let mapLayer = 'all', hiddenEq = new Set();   // 배치도: 보기(전체·명�
 const SITE_LL = { lat: 37.457, lon: 126.643 };   // 시티오씨엘 9단지 부근(날씨용)
 
 function shell() {
+  $('subT').textContent = '당사(원청) 관리'; document.title = C.appName + ' · 원청 관리';
   SP.headerWho(me, `<span class="hide-sm" style="opacity:.8">${U.esc(me.title || '')}</span><button id="ntf" class="hide-sm">알림 켜기</button>`);
   $('ntf').onclick = async () => { try { const p = await Notification.requestPermission(); U.toast(p === 'granted' ? '바탕화면 알림을 켰습니다' : '브라우저에서 알림이 허용되지 않았습니다'); } catch (e) { U.toast('이 브라우저는 바탕화면 알림을 지원하지 않습니다'); } };
   root.innerHTML = `<nav class="tabs" id="tabs"></nav><div class="daybar" id="daybar"></div>
@@ -187,7 +188,7 @@ function renderDay() {
   const live = rows.filter(r => r.st !== 'none' && r.st !== 'cancelled');
   const hiN = live.reduce((s, r) => s + r.risks.filter(x => x.hi.length).length, 0), hrN = live.reduce((s, r) => s + r.risks.filter(x => x.hr.length).length, 0);
   const common = Risk.active(null, date).filter(Risk.isCommon);
-  // ── 동별·층별 보기(SOS처럼): 작업 1건마다 동(그린 구간·작업위치)과 층(업체가 적은 층) ──
+  // ── 동별·층별 보기: 작업 1건마다 동(그린 구간·작업위치)과 층(업체가 적은 층) ──
   const all = []; rows.filter(r => r.f && r.st !== 'cancelled').forEach(r => r.f.items.forEach((it, i) => { if (!(it.sub || it.content || (it.regions || []).length)) return; all.push({ k: r.k, name: r.name, st: r.st, it, i, rk: r.risks[i], dongs: SP.itemDongs(it), fr: SP.floorRanges(SP.itemFloor(it)), hoTxt: SP.itemHo(it) }); }));
   const inDong = x => !dong || x.dongs.includes(dong);
   const onFloor = (x, n) => x.fr.some(([a, b]) => a <= n && n <= b);
@@ -477,6 +478,7 @@ async function onClick(e) {
   await Auth.init();
   const done = m => { me = m; shell(); };
   const r = await Auth.resume();
+  if (r && r.kind === 'co') { location.replace('index.html'); return; }   // 협력업체 계정은 작성 화면으로(원청 관리 화면은 열리지 않음)
   if (r && r.kind === 'hdc') r.mustChange ? SP.pwScreen(root, done) : done(r);
   else SP.loginScreen(root, 'hdc', done);
 })();
