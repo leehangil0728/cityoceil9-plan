@@ -191,7 +191,7 @@ function zonesIn(text) {
 const EQ_KINDS = ['굴착 작업', '차량계 건설기계', '하역운반기계', '중량물 취급'];
 const CHECKS = ['작업장소의 지반 및 지장물 상태를 파악여부 확인', '운행경로의 지정 및 작업지휘자, 신호수(유도원)의 배치 확인', '작업구간 타근로자 접근통제 조치의 확인', '전도등의 방지조치 확인(갓길의 붕괴방지, 도로 폭)', '과부하방지장치, 권과방지장치등 방호장치의 작동유무', '제동/조종/하역/유압 장치 및 바퀴의 기능 이상 유무', '전도/후미/방향지시기 및 경보장치 기능 이상 유무', '고압선 등 작업반경내 장애물과의 접촉위험 시상 유무'];
 const SURVEY = [['terrain', '작업구간 지형 및 지반상태'], ['shape', '형상·지질 및 지층의 상태'], ['crack', '균열·함수·용수 및 동결의 유무 또는 상태'], ['buried', '매설물 등의 유무 또는 상태'], ['water', '지반의 지하수위 상태']];
-const blankItem = () => ({ loc: '', sub: '', content: '', measure: '', workers: '', leader: '', isNew: false, regions: [] });
+const blankItem = () => ({ loc: '', floor: '', sub: '', content: '', measure: '', workers: '', leader: '', isNew: false, regions: [] });
 const blankDaily = () => ({ workType: '', writer: '', chief: '', items: [blankItem()], staff: [{ role: '소장', name: '', phone: '', duty: '' }], equip: [], sign: { sigong: '', safety: '', site: '' } });
 const blankEquip = from => ({ kinds: [], writeDate: U.iso(new Date()), machine: '', regNo: '', from: from || '', to: from || '', place: '', director: '', signal: '', operator: '', licenseType: '', licenseNo: '', survey: {}, lifts: [{ kind: '', max: '', ok: '' }], method: '', checks: CHECKS.map(() => ''), map: { work: [], signal: [], guide: [], director: [], equip: [], route: [] }, sign: { chief: '', construct: '', part: '', safety: '', site: '' } });
 function normDaily(f) { f = Object.assign(blankDaily(), U.clone(f) || {}); f.items = (f.items || []).map(i => Object.assign(blankItem(), i, { regions: i.regions || [] })); if (!f.items.length) f.items = [blankItem()]; f.staff = f.staff || []; f.equip = f.equip || []; f.sign = Object.assign({ sigong: '', safety: '', site: '' }, f.sign || {}); return f; }
@@ -283,6 +283,18 @@ function MapView(el, opts = {}) {
 const COLORS = ['#2f6fde', '#11845b', '#b36b00', '#7a3fd1', '#0f8b9e', '#c2410c', '#4d7c0f', '#be185d', '#334155', '#0369a1'];
 // 작업계획도에 누르기로 찍는 표시 [키, 이름, 색]
 const MAP_PINS = [['signal', '신호수', '#b36b00'], ['guide', '유도원', '#0b6bcb'], ['director', '작업지휘자', '#11845b'], ['equip', '장비', '#334155']];
+/* ── 층: '기초층'·'지하2층'·'B1'·'12층'·'3~5층'·'지붕층' 등을 숫자 범위로 ── */
+const FLOOR_NAMES = { '기초층': -3, '기초': -3, '지하2층': -2, 'B2': -2, '지하1층': -1, 'B1': -1, '지붕층': 999, '지붕': 999, 'RF': 999 };
+const floorNum = s => { s = String(s || '').trim().replace(/\s+/g, ''); if (s in FLOOR_NAMES) return FLOOR_NAMES[s]; const b = s.match(/^(?:B|지하)(\d+)층?$/i); if (b) return -+b[1]; const n = s.match(/^(\d+)(?:F|층)?$/i); return n ? +n[1] : null; };
+function floorRanges(txt) {   // '3~5층, 지붕층' → [[3,5],[999,999]]
+  return String(txt || '').replace(/\s*[~\-]\s*/g, '~').split(/[,·/\s]+/).filter(Boolean).map(t => { const [a, b] = t.split('~'); const x = floorNum(a), y = b != null && b !== '' ? floorNum(b) : x; return x == null || y == null ? null : [Math.min(x, y), Math.max(x, y)]; }).filter(Boolean);
+}
+const floorLabel = n => n === -3 ? '기초층' : n === -2 ? '지하2층' : n === -1 ? '지하1층' : n === 999 ? '지붕층' : n + '층';
+// 동별 최고층(배치도 표기 기준)
+const DONG_TOP = { '901동': 47, '902동': 48, '903동': 49, '904동': 48, '905동': 40, '906동': 47, '907동': 48, '908동': 48, '909동': 43 };
+const floorList = dong => dong in DONG_TOP ? [-3, -2, -1, ...Array.from({ length: DONG_TOP[dong] }, (_, i) => i + 1), 999] : [-3, -2, -1, ...Array.from({ length: 49 }, (_, i) => i + 1), 999];
+// 작업 1건이 놓인 동들(그린 구간의 구역 + 작업위치 글)
+const itemDongs = it => [...new Set([...(it.regions || []).map(g => g.z).filter(Boolean), ...zonesIn([it.loc, it.content].join(' ')).map(z => z.n)])];
 function equipShapes(f, editable, onChange) {
   const m = f.map, del = editable ? (arr, i) => () => { arr.splice(i, 1); onChange && onChange(); } : () => null, out = [];
   out.push({ t: 'line', pts: m.route || [], c: '#7a3fd1' });
@@ -350,7 +362,7 @@ function dailyCells(form, meta) {
       const it = list[i] || {}; if (list[i]) rows[r] = list[i];
       let content = it.content || '';
       if (i === rr.length - 1 && extra.length) content += '\n' + extra.map(e => `· ${e.loc} ${e.sub}: ${e.content} (${e.workers}명)`).join('\n');
-      v['B' + r] = it.loc || ''; v['C' + r] = it.sub || ''; v['D' + r] = content; v['G' + r] = it.measure || '';
+      v['B' + r] = [it.loc, it.floor].filter(Boolean).join(' ') || ''; v['C' + r] = it.sub || ''; v['D' + r] = content; v['G' + r] = it.measure || '';
       v['J' + r] = it.workers ? +it.workers + (i === rr.length - 1 ? extra.reduce((s, e) => s + (+e.workers || 0), 0) : 0) : ''; v['K' + r] = it.leader || '';
     });
     return extra.length;
@@ -565,5 +577,5 @@ function pwScreen(root, onDone, voluntary) {
   root.querySelector('#pwOut').onclick = async () => { await Auth.logout(); location.reload(); };
 }
 
-window.SP = { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, loadTemplate, mapImage, dailyCells, dailySheet, equipCells, planPng, exportDaily, exportEquip, loginScreen, pwScreen, headerWho };
+window.SP = { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, loadTemplate, mapImage, dailyCells, dailySheet, equipCells, planPng, exportDaily, exportEquip, loginScreen, pwScreen, headerWho };
 })();
