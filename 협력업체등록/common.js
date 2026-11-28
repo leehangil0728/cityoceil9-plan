@@ -168,7 +168,7 @@ const normCo = s => String(s || '').replace(/주식회사|유한회사|\(주\)|�
 const ymd = iso => String(iso || '').replace(/-/g, '');
 const Risk = {
   items: {}, meta: null, subs: [], on: false, RULES: HI_RULES, normCo,
-  watch(cb) { this.subs.push(cb); if (this.on) { cb(); return; } this.on = true; DB.watch('hirisk', v => { this.items = (v && v.items) || {}; this.meta = (v && v.meta) || null; this.subs.forEach(f => f()); }); },
+  watch(cb) { this.subs.push(cb); if (this.on) { cb(); return; } this.on = true; DB.watch('hirisk', v => { this.items = (v && v.items) || {}; this.meta = (v && v.meta) || null; this.check = (v && v.check) || null; this.subs.forEach(f => f()); }); },
   sameCo(a, b) { a = normCo(a); b = normCo(b); return !!a && !!b && (a === b || (a.length > 1 && b.length > 1 && (a.includes(b) || b.includes(a)))); },
   inRange(h, date) { const d = ymd(date); return !d || ((!h.fr || h.fr <= d) && (!h.to || d <= h.to)); },
   active(company, date) { return Object.entries(this.items).filter(([, h]) => h && (!company || this.sameCo(h.co, company)) && this.inRange(h, date)).map(([id, h]) => Object.assign({ id }, h)); },

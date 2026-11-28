@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202611281453';
+window.APP_V='202611281507';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -22,7 +22,7 @@ window.APP_V='202611281453';
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시티오 Safety Work Plan · 원청 관리</title>
-<link rel="stylesheet" href="common.css?v=202611281453">
+<link rel="stylesheet" href="common.css?v=202611281507">
 <style>
 /* VOICE: 원청 안전관리자의 아침 점검판 — 누가 냈고 무엇이 확정·승인대기인지, 어디가 위험한지 한눈에
    IDEA: 현장 상황판(배치도 + 업체별 상태 표 + 승인함)
@@ -68,10 +68,10 @@ tr.click{cursor:pointer}tr.click:hover{background:#f7f8fb}tr.sel{background:#eef
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202611281453"></script>
-<script src="common.js?v=202611281453"></script>
-<script src="print.js?v=202611281453"></script>
-<script src="attach.js?v=202611281453"></script>
+<script src="config.js?v=202611281507"></script>
+<script src="common.js?v=202611281507"></script>
+<script src="print.js?v=202611281507"></script>
+<script src="attach.js?v=202611281507"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, CHECKS, SURVEY, normDaily, normEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -139,7 +139,7 @@ function wxHtml() {
 function render() {
   if (!map) return;
   const n = Object.keys(pending).length;
-  $('tabs').innerHTML = [['day', '일일 현황'], ['chg', '승인함' + (n ? `<span class="cnt">${n}</span>` : '')], ['eq', '장비 작업계획서'], ['hi', '상등급 데이터'], ['acct', '계정 관리']].map(([k, l]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('');
+  $('tabs').innerHTML = [['day', '일일 현황'], ['chg', '승인함' + (n ? `<span class="cnt">${n}</span>` : '')], ['eq', '장비 작업계획서'], ['hi', '상등급 점검일지'], ['acct', '계정 관리']].map(([k, l]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('');
   $('daybar').innerHTML = tab === 'day' || tab === 'eq' || tab === 'hi' ? `<button class="sm" data-d="-1" aria-label="전날">‹</button><input type="date" id="dDate" value="${date}"><button class="sm" data-d="1" aria-label="다음날">›</button><span class="mut">(${U.dow(date)})</span><button class="sm" data-d="0">내일</button>` : '';
   const dd = $('dDate'); if (dd) dd.onchange = e => { if (e.target.value) { date = e.target.value; sel = null; watchDay(); render(); } };
   $('filter').innerHTML = '';
@@ -318,13 +318,27 @@ const hkey = h => 'h' + [...(String(h.ev || '') + '|' + (h.dt || '') + '|' + (h.
 function renderHi() {
   const all = Object.entries(Risk.items).map(([id, h]) => ({ id, ...h })).sort((a, b) => (b.fr || '').localeCompare(a.fr || '') || (a.co || '').localeCompare(b.co || ''));
   const act = new Set(Risk.active(null, date).map(h => h.id)), m = Risk.meta || {};
-  $('main').innerHTML = `<div class="card"><h2>위험성평가 상등급 데이터 <small>I-Safety 2.0 · 수시위험성평가 ‘상’ 등급</small></h2>
-    <p class="mut" style="margin:0 0 8px">사내 데이터는 공개 저장소에 올리지 않습니다. 사무실 PC에서 만든 <b>hirisk.json</b> 파일을 골라 올리면 로그인한 사용자에게만 보입니다. 업체명 + 작업 키워드 + 기간으로 업체 작업과 자동으로 맞춰 빨간색으로 표시합니다(추정). I-Safety 위치가 ‘현장 내’처럼 넓으면 아래 ‘위치’에서 구역을 지정하세요.</p>
-    <div class="g"><label class="s2">JSON 파일 선택<input type="file" id="hiFile" accept=".json,application/json"></label><span class="s2" style="align-self:end">${m.uploadedAt ? `최근 올림 ${U.fmtTime(m.uploadedAt)} · ${U.esc(m.by || '')} · ${m.count || 0}건${m.collectedAt ? ' · 수집 ' + U.esc(m.collectedAt) : ''}` : '<span class="mut">아직 올린 자료가 없습니다</span>'}</span></div></div>
-  <div class="card"><h2>${date} 해당 ${act.size}건 <small>전체 ${all.length}건 · 행을 누르면 배치도에서 강조</small></h2><table class="t"><thead><tr><th>업체</th><th>공종 · 작업</th><th>위험요인</th><th>기간</th><th>위치(구역)</th></tr></thead><tbody>
+  // ── I-Safety 2.0 상등급 점검일지 ──
+  const ck = Risk.check || {}, cm = ck.meta || {}, H = ck.hazards || [];
+  const logs = Object.values(ck.logs || {}).sort((a, b) => b.date.localeCompare(a.date));
+  const log = logs.find(l => l.date === date) || null, near = log ? null : logs.find(l => l.date < date), show = log || near;
+  const RES = { '010': ['양호', '#11845b', '#e4f4ec'], '020': ['불량', '#b42318', '#fdecea'], '000': ['작업없음', '#475467', '#f2f4f7'] };
+  const resTag = c => { const r = RES[c] || (c ? [String(c), '#475467', '#f2f4f7'] : ['미점검', '#b54708', '#fef0c7']); return `<span class="tag" style="background:${r[2]};color:${r[1]};font-weight:700">${r[0]}</span>`; };
+  const WXN = { SUNNY: '맑음', CLOUDY: '흐림', RAIN: '비', SNOW: '눈', FOG: '안개' };
+  const kpi = (n, l, c) => `<div class="kpi"><b style="color:${c}">${n || 0}</b>${l}</div>`;
+  $('main').innerHTML = `<div class="card"><h2>상등급 점검일지 <small>I-Safety 2.0 · 상등급 위험요인 일일 점검</small></h2>
+    <p class="mut" style="margin:0 0 8px">I-Safety 2.0 ‘상등급 점검일지’를 가져와 날짜별로 보여 줍니다(사내 자료 — 로그인한 사용자만). 날짜는 위 날짜 칸에서 바꿉니다. 점검일지의 위험요인은 업체 작업과 맞춰 배치도에 빨간색(상등급)으로도 표시됩니다.</p>
+    <div class="g"><label class="s2">I-Safety 자료(JSON) 올리기<input type="file" id="hiFile" accept=".json,application/json"></label><span class="s2" style="align-self:end">${cm.uploadedAt ? `점검일지 ${cm.count || 0}일치 · ${U.esc(cm.from || '')}~${U.esc(cm.to || '')} · 수집 ${U.esc(cm.collectedAt || '')} · 올림 ${U.fmtTime(cm.uploadedAt)} ${U.esc(cm.by || '')}` : '<span class="mut">아직 점검일지를 올리지 않았습니다</span>'}</span></div></div>
+  <div class="card"><h2>${show ? `${show.date} (${U.dow(show.date)}) 점검일지` : `${date} 점검일지 없음`} ${near ? `<small>${date} 점검일지가 없어 가장 가까운 이전 날짜를 보여 줍니다</small>` : ''}</h2>
+    ${show ? `<div class="kpis">${kpi(show.ok, '양호', 'var(--ok)')}${kpi(show.ng, '불량', 'var(--red)')}${kpi(show.nv, '작업없음', '#475467')}${kpi(show.not, '미점검', 'var(--amber)')}<div class="kpi"><b style="font-size:15px">${U.esc(show.writer || '-')}</b>작성자 · ${U.esc(WXN[show.weather] || show.weather || '')}</div></div>
+    <table class="t" style="margin-top:8px"><thead><tr><th>협력사</th><th>공종 · 작업</th><th>위험요인 · 개선대책</th><th>점검결과</th><th>점검의견</th><th>점검자</th></tr></thead><tbody>
+    ${(show.items || []).map(it => { const h = H[it.h] || {}; return `<tr style="${it.res === '020' ? 'background:#fff5f4' : ''}"><td><b>${U.esc(h.co)}</b><div class="sm mut">${U.esc(h.loc)}</div></td><td><b>${U.esc((h.dt || '').trim())}</b><div class="sm mut">${U.esc(h.mt)} · ${U.esc((h.wk || '').trim())}</div></td><td class="sm"><b style="color:#8f1d15">${U.esc(h.hz)}</b><div class="mut pre">${U.esc(h.cm)}</div></td><td>${resTag(it.res)}${it.ncr === true || it.ncr === 'Y' ? `<div class="sm" style="color:var(--red)">부적합${it.ncrNo ? ' ' + U.esc(it.ncrNo) : ''}${it.ncrDue ? ' · 기한 ' + U.esc(it.ncrDue) : ''}</div>` : ''}</td><td class="sm">${U.esc(it.comment || '')}${it.ncrReq ? `<div style="color:var(--red)">요구: ${U.esc(it.ncrReq)}</div>` : ''}</td><td class="sm">${U.esc(it.checker || '')}${it.action ? `<div class="mut">조치 ${U.esc(it.action)}</div>` : ''}</td></tr>`; }).join('')}</tbody></table>` : `<p class="empty">${logs.length ? '이 날짜 이전의 점검일지가 없습니다' : 'I-Safety 점검일지 자료를 올려 주세요'}</p>`}</div>
+  ${logs.length ? `<div class="card"><h2>최근 점검 현황 <small>행을 누르면 그 날짜로</small></h2><table class="t"><thead><tr><th>점검일</th><th>작성자</th><th>양호</th><th>불량</th><th>작업없음</th><th>미점검</th></tr></thead><tbody>
+    ${logs.slice(0, 31).map(l => `<tr class="click ${show && show.date === l.date ? 'sel' : ''}" data-ckdate="${l.date}"><td>${l.date} (${U.dow(l.date)})</td><td>${U.esc(l.writer || '')}</td><td>${l.ok || 0}</td><td style="${l.ng ? 'color:var(--red);font-weight:700' : ''}">${l.ng || 0}</td><td>${l.nv || 0}</td><td style="${l.not ? 'color:var(--amber);font-weight:700' : ''}">${l.not || 0}</td></tr>`).join('')}</tbody></table></div>` : ''}
+  <div class="card"><h2>상등급 위험요인 위치 지정 · ${date} 해당 ${act.size}건 <small>전체 ${all.length}건 · 행을 누르면 배치도에서 강조</small></h2><table class="t"><thead><tr><th>업체</th><th>공종 · 작업</th><th>위험요인</th><th>기간</th><th>위치(구역)</th></tr></thead><tbody>
     ${all.map(h => `<tr class="click ${hiSel === h.id ? 'sel' : ''}" data-hisel="${h.id}" style="${act.has(h.id) ? '' : 'opacity:.5'}"><td>${U.esc(h.co)}</td><td><b>${U.esc((h.dt || '').trim())}</b><div class="sm mut">${U.esc(h.wk)}</div>${Risk.isCommon(h) ? '<span class="tag">공통</span>' : ''}</td><td class="sm">${U.esc(h.hz)}</td><td class="sm">${U.esc(h.fr)}~${U.esc(h.to)}</td>
       <td>${(h.zones || []).map(z => `<span class="tag" style="background:#fdecea;color:#8f1d15">${U.esc(z)} <a data-unz="${h.id}" data-z="${U.esc(z)}" style="cursor:pointer">✕</a></span>`).join(' ')}<select data-addz="${h.id}" style="width:auto;font-size:13px;padding:2px 4px;margin-top:4px"><option value="">+ 구역</option>${C.zones.map(z => `<option>${U.esc(z.n)}</option>`).join('')}</select></td></tr>`).join('') || '<tr><td colspan="5" class="empty">자료가 없습니다</td></tr>'}</tbody></table>
-    ${all.length ? '<p style="text-align:right"><button class="sm warn" data-hiclear="1">상등급 자료 모두 지우기</button></p>' : ''}</div>`;
+    ${all.length ? '<p style="text-align:right"><button class="sm warn" data-hiclear="1">위험요인 목록 지우기(점검일지는 남김)</button></p>' : ''}</div>`;
   // 배치도: 지정한 위치 + 이 날 상등급과 맞는 업체 작업 구간
   const sh = hiZoneShapes(date);
   Object.entries(plans).forEach(([k, p]) => { if (!p.form || (p.state || {}).status === 'cancelled') return; const f = normDaily(p.form); f.items.forEach((it, i) => { const rk = Risk.item(it, coName(k), date); if (rk.hi.length && (!hiSel || rk.hi.some(h => h.id === hiSel))) SP.itemRegions(it, f.workType).forEach(g => sh.push({ t: 'rect', ...g, c: '#d93025', cls: 'hi', lb: `${coName(k).slice(0, 6)} ${i + 1} 상등급`, tip: rk.hi.map(h => h.hz).join('\n') })); }); });
@@ -360,19 +374,34 @@ function renderAcct() {
 async function onChange(e) {
   const t = e.target;
   if (t.id === 'hiFile' && t.files[0]) {
-    try { const j = JSON.parse(await t.files[0].text()); const data = parseHi(j); await DB.set('hirisk', data); U.toast(`상등급 ${data.meta.count}건을 올렸습니다`); }
+    try {
+      const j = JSON.parse(await t.files[0].text());
+      if (Array.isArray(j.logs)) {   // I-Safety 상등급 점검일지
+        const logs = {}; j.logs.forEach(l => { if (l && l.date) logs[l.date] = l; });
+        const dates = Object.keys(logs).sort(), H = j.hazards || [];
+        const upd = { 'hirisk/check': { hazards: H, logs, meta: { uploadedAt: Date.now(), by: me.name, count: dates.length, from: dates[0] || '', to: dates[dates.length - 1] || '', collectedAt: j.collectedAt || '' } } };
+        // 점검일지에 나온 위험요인을 상등급 목록에도(그 위험요인이 점검된 첫날~마지막날) — 업체 작업 빨간 표시에 씀
+        H.forEach((h, hi) => { const ds = dates.filter(d => (logs[d].items || []).some(i => i.h === hi)); if (!ds.length) return;
+          const old = Object.entries(Risk.items).find(([, x]) => x.co === h.co && x.hz === h.hz);
+          const fr = ds[0].replace(/-/g, ''), to = ds[ds.length - 1].replace(/-/g, '');
+          if (old) { const [id, x] = old; if ((x.to || '') < to) upd[`hirisk/items/${id}/to`] = to; if (!x.fr || x.fr > fr) upd[`hirisk/items/${id}/fr`] = fr; }
+          else { const x = { ev: 'chk', co: h.co || '', lt: h.lt || '', mt: h.mt || '', dt: h.dt || '', loc: h.loc || '', wk: h.wk || '', hz: h.hz || '', cm: h.cm || '', fr, to }; upd[`hirisk/items/${hkey(x)}`] = x; } });
+        await DB.update(upd); U.toast(`점검일지 ${dates.length}일치를 올렸습니다`);
+      } else { const data = parseHi(j); await DB.update({ 'hirisk/items': data.items, 'hirisk/meta': data.meta }); U.toast(`상등급 ${data.meta.count}건을 올렸습니다`); }
+    }
     catch (x) { U.toast('올리기 실패: ' + x.message); } t.value = ''; return;
   }
   if (t.dataset.addz && t.value) { const z = new Set((Risk.items[t.dataset.addz] || {}).zones || []); z.add(t.value); await DB.set(`hirisk/items/${t.dataset.addz}/zones`, [...z]); }
 }
 async function onClick(e) {
-  const b = e.target.closest('button,tr[data-sel],tr[data-hisel],a[data-unz],.th'); if (!b) return; const d = b.dataset;
+  const b = e.target.closest('button,tr[data-sel],tr[data-hisel],tr[data-ckdate],a[data-unz],.th'); if (!b) return; const d = b.dataset;
   try {
     if (d.d != null) { date = d.d === '0' ? U.addDays(U.iso(new Date()), 1) : U.addDays(date, +d.d); sel = null; watchDay(); render(); return; }
     if (d.sel) { sel = sel === d.sel ? null : d.sel; render(); return; }
     if (d.hisel) { if (e.target.closest('select,a')) return; hiSel = hiSel === d.hisel ? null : d.hisel; render(); return; }
     if (d.unz) { const z = ((Risk.items[d.unz] || {}).zones || []).filter(x => x !== d.z); await DB.set(`hirisk/items/${d.unz}/zones`, z.length ? z : null); return; }
-    if (d.hiclear) { if (!d.sure) { b.dataset.sure = 1; b.textContent = '한 번 더 누르면 모두 지움'; return; } await DB.set('hirisk', null); U.toast('상등급 자료를 지웠습니다'); return; }
+    if (d.hiclear) { if (!d.sure) { b.dataset.sure = 1; b.textContent = '한 번 더 누르면 모두 지움'; return; } await DB.update({ 'hirisk/items': null, 'hirisk/meta': null }); U.toast('위험요인 목록을 지웠습니다(점검일지는 남김)'); return; }
+    if (d.ckdate) { date = d.ckdate; watchDay(); render(); return; }
     if (d.hide) { hidden.has(d.hide) ? hidden.delete(d.hide) : hidden.add(d.hide); render(); return; }
     if (d.dong != null) { dong = d.dong === dong || d.dong === '' ? null : d.dong; floorSel = null; hoSel = null; render(); return; }
     if (d.ho != null) { hoSel = d.ho === '' ? null : +d.ho; render(); return; }
