@@ -294,6 +294,19 @@ const floorLabel = n => n === -3 ? '기초층' : n === -2 ? '지하2층' : n ===
 // 동별 최고층(배치도 표기 기준)
 const DONG_TOP = { '901동': 47, '902동': 48, '903동': 49, '904동': 48, '905동': 40, '906동': 47, '907동': 48, '908동': 48, '909동': 43 };
 const floorList = dong => dong in DONG_TOP ? [-3, -2, -1, ...Array.from({ length: DONG_TOP[dong] }, (_, i) => i + 1), 999] : [-3, -2, -1, ...Array.from({ length: 49 }, (_, i) => i + 1), 999];
+// 배치도(map.jpg 1500×1122) 위 동 이름표·호 이름표의 가운데 위치(px) — 원청 배치도에서 눌러 보기용
+const DONG_UNITS_PX = {
+  '906동': { d: [325, 38], ho: { 5: [190, 80], 4: [240, 128], 3: [290, 172], 2: [342, 218], 1: [415, 165] } },
+  '907동': { d: [667, 68], ho: { 5: [553, 75], 4: [597, 122], 3: [643, 165], 2: [690, 212], 1: [729, 168] } },
+  '908동': { d: [963, 120], ho: { 5: [858, 120], 4: [894, 165], 3: [938, 208], 2: [983, 252], 1: [1023, 212] } },
+  '909동': { d: [1230, 90], ho: { 5: [1145, 178], 4: [1191, 240], 3: [1246, 200], 2: [1307, 150], 1: [1387, 145] } },
+  '905동': { d: [310, 540], ho: { 5: [165, 550], 4: [215, 600], 3: [262, 643], 2: [312, 690], 1: [378, 633] } },
+  '904동': { d: [1068, 611], ho: { 5: [1001, 706], 4: [1062, 753], 3: [1113, 706], 2: [1164, 661], 1: [1216, 613] } },
+  '902동': { d: [726, 742], ho: { 5: [582, 744], 4: [632, 794], 3: [683, 840], 2: [730, 886], 1: [792, 842] } },
+  '901동': { d: [252, 862], ho: { 5: [178, 960], 4: [240, 1014], 3: [292, 977], 2: [342, 934], 1: [392, 860] } },
+  '903동': { d: [1001, 980], ho: { 3: [1077, 917], 2: [1073, 1032], 1: [1163, 1012] } }
+};
+const DONG_UNITS = Object.fromEntries(Object.entries(DONG_UNITS_PX).map(([k, v]) => [k, { d: [v.d[0] / 15, v.d[1] / 11.22], ho: Object.fromEntries(Object.entries(v.ho).map(([n, p]) => [n, [p[0] / 15, p[1] / 11.22]])) }]));   // → % 좌표
 // 호수: '1호', '1~3호', '1,2호', '전체' → 번호 목록. 동별 호수(배치도 표기 기준)
 const DONG_HO = { '901동': 5, '902동': 5, '903동': 3, '904동': 5, '905동': 5, '906동': 5, '907동': 5, '908동': 5, '909동': 5 };
 function hoList(txt, dong) {
@@ -591,5 +604,5 @@ function pwScreen(root, onDone, voluntary) {
   root.querySelector('#pwOut').onclick = async () => { await Auth.logout(); location.reload(); };
 }
 
-window.SP = { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, DONG_HO, hoList, itemRegions, itemFloor, itemHo, loadTemplate, mapImage, dailyCells, dailySheet, equipCells, planPng, exportDaily, exportEquip, loginScreen, pwScreen, headerWho };
+window.SP = { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, DONG_HO, hoList, itemRegions, itemFloor, itemHo, DONG_UNITS, loadTemplate, mapImage, dailyCells, dailySheet, equipCells, planPng, exportDaily, exportEquip, loginScreen, pwScreen, headerWho };
 })();

@@ -119,3 +119,20 @@ table.t th{color:var(--mut);font-weight:500;font-size:12.5px}
 .list .it{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:9px 0;align-items:center;flex-wrap:wrap}
 .empty{color:var(--mut);text-align:center;padding:16px}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
+
+/* 원청 배치도: 동·호 이름표 누르기 */
+.hs-layer{position:absolute;inset:0;pointer-events:none;z-index:3}
+.hs-layer button{position:absolute;transform:translate(-50%,-50%);pointer-events:auto;min-height:0;padding:0;border-radius:6px;background:transparent;border:2px solid transparent;cursor:pointer}
+.hs-d{width:9%;height:4.6%}
+.hs-h{width:3.8%;height:4%}
+.hs-layer button:hover{border-color:var(--blue);background:rgba(47,111,222,.12)}
+.hs-layer button.on{border-color:var(--blue);background:rgba(47,111,222,.22);box-shadow:0 0 0 2px #fff}
+.hs-layer button.has{border-color:rgba(47,111,222,.55)}
+.hs-layer button.hi{border-color:var(--red)}
+.hs-layer button b{position:absolute;right:-9px;top:-9px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:var(--blue);color:#fff;font-size:11px;line-height:18px;text-align:center}
+.hs-layer button.hi b{background:var(--red)}
+.hs-pop{position:absolute;width:38%;min-width:220px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.25);padding:8px 10px;pointer-events:auto;font-size:12.5px;z-index:4}
+.hs-pt{display:flex;align-items:center;gap:6px;margin-bottom:4px}.hs-pt b{flex:1;font-size:13.5px}
+.hs-pt button{position:static!important;transform:none!important;border:0!important;width:24px;height:24px;font-size:12px}
+.hs-it{padding:3px 0;border-top:1px solid #eef0f3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hs-it .rk{font-size:10.5px;padding:0 4px;margin-right:3px}
