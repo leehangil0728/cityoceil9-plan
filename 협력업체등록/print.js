@@ -168,7 +168,7 @@ async function pptxPage(zip, slidePath, values, opt = {}) {
       }
       if (!box) continue;
       const pos = `left:${mm(box.x)};top:${mm(box.y)};width:${mm(box.w)};height:${mm(box.h)}`;
-      if (n.localName === 'pic') { const b = deep(n, 'blip')[0]; if (opt.onlyImages && b && !opt.onlyImages.includes((rels[b.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed')] || '').split('/').pop())) continue; const u = b ? await imgUrl(b.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed')) : ''; if (u) { const nm = b ? (rels[b.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed')] || '').split('/').pop() : ''; out += `<img class="ps"${opt.images && opt.images[nm] ? ' data-fit="1"' : ''} src="${u}" style="${pos}" alt="">`; } continue; }
+      if (n.localName === 'pic') { const b = deep(n, 'blip')[0]; if (opt.onlyImages && b && !opt.onlyImages.includes((rels[b.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed')] || '').split('/').pop())) continue; const u = b ? await imgUrl(b.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed')) : ''; if (u) { const nm = b ? (rels[b.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed')] || '').split('/').pop() : ''; out += `<img class="ps"${opt.images && opt.images[nm] ? ` data-fit="${opt.fitMode || 1}"` : ''} src="${u}" style="${pos}" alt="">`; } continue; }
       if (n.localName === 'graphicFrame') {
         const tbl = deep(n, 'tbl')[0]; if (!tbl) continue;
         const cols = deep(c1(tbl, 'tblGrid'), 'gridCol').map(g => +g.getAttribute('w'));
@@ -231,17 +231,25 @@ function stage(html) {
   // 칸보다 글이 길면 글자를 줄여서 칸 안에 맞춤
   box.querySelectorAll('.xc.w, table.pt td, div.xs').forEach(el => { let n = 0; const cs = el.querySelectorAll('span, div[style*="font-size"]'); while ((el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1) && n++ < 14) cs.forEach(s => { const f = parseFloat(getComputedStyle(s).fontSize); if (f > 5) s.style.fontSize = (f * 0.9) + 'px'; }); });
   // 한 줄 칸(줄바꿈 없음)도 칸보다 길면 글자를 줄임 — 옆 칸으로 넘쳐 겹치지 않게
-  box.querySelectorAll('.xc:not(.w)').forEach(el => { const s = el.querySelector('span'); if (!s) return; let n = 0; while (s.offsetWidth > el.clientWidth + 1 && n++ < 10) { const f = parseFloat(getComputedStyle(s).fontSize); if (f <= 5) break; s.style.fontSize = (f * 0.92) + 'px'; } });
+  box.querySelectorAll('.xc:not(.w)').forEach(el => { const s = el.querySelector('span'); if (!s) return; let n = 0; while (s.offsetWidth > el.clientWidth - 4 && n++ < 12) { const f = parseFloat(getComputedStyle(s).fontSize); if (f <= 5) break; s.style.fontSize = (f * 0.92) + 'px'; } });
   // 바꿔 넣은 그림(작업계획도): 그림이 놓인 칸 안으로, 제목·안내 글·범례 상자를 피해서 비율 맞춰 넣음
   box.querySelectorAll('img[data-fit]').forEach(img => {
     const page = img.closest('.pp-page'), pr = page.getBoundingClientRect(), z = pr.width / page.offsetWidth || 1;
     const R = el => { const r = el.getBoundingClientRect(); return { l: (r.left - pr.left) / z, t: (r.top - pr.top) / z, r: (r.right - pr.left) / z, b: (r.bottom - pr.top) / z }; };
     const I = R(img), cx = (I.l + I.r) / 2, cy = (I.t + I.b) / 2, inside = (a, x, y) => a.l <= x && x <= a.r && a.t <= y && y <= a.b;
-    let box2 = { ...I };
     // 그림 가운데가 들어 있는 가장 작은 표 칸 = 그림 자리
     const cells = [...page.querySelectorAll('table.pt td')].map(td => ({ td, a: R(td) })).filter(c => inside(c.a, cx, cy)).sort((p, q) => (p.a.r - p.a.l) * (p.a.b - p.a.t) - (q.a.r - q.a.l) * (q.a.b - q.a.t));
     const home = cells[0];
-    if (home) box2 = { l: Math.max(box2.l, home.a.l + 2), t: Math.max(box2.t, home.a.t + 2), r: Math.min(box2.r, home.a.r - 2), b: Math.min(box2.b, home.a.b - 2) };
+    // 범례 상자([고려사항]·작업위치·작업지휘자·신호수·장비이동경로와 그 기호)를 지워 그림 자리를 넓힘(현장 요청)
+    if (home && img.dataset.fit === 'max') {
+      const lg = [...page.querySelectorAll('.ps:not(img)')].filter(el => /^\s*(\[?고려사항\]?|작업위치|작업지휘자|신호수|장비\s*이동경로)/.test(el.innerText || '')).map(R).filter(a => inside(home.a, (a.l + a.r) / 2, (a.t + a.b) / 2));
+      if (lg.length) {
+        const u = { l: Math.min(...lg.map(a => a.l)) - 3, t: Math.min(...lg.map(a => a.t)) - 3, r: Math.max(...lg.map(a => a.r)) + 3, b: Math.max(...lg.map(a => a.b)) + 3 };
+        [...page.querySelectorAll('.ps:not(img)')].forEach(el => { const a = R(el); if (inside(u, (a.l + a.r) / 2, (a.t + a.b) / 2)) el.remove(); });
+      }
+    }
+    let box2 = { ...I };
+    if (home) box2 = img.dataset.fit === 'max' ? { l: home.a.l + 3, t: home.a.t + 3, r: home.a.r - 3, b: home.a.b - 3 } : { l: Math.max(box2.l, home.a.l + 2), t: Math.max(box2.t, home.a.t + 2), r: Math.min(box2.r, home.a.r - 2), b: Math.min(box2.b, home.a.b - 2) };
     // 겹치는 글·상자는 피함
     const obst = [...page.querySelectorAll('table.pt td, .ps:not(img)')].filter(el => (!home || el !== home.td) && ((el.innerText || '').trim() || el.tagName === 'svg' || /border/.test(el.getAttribute('style') || '')));
     obst.forEach(el => {
@@ -250,7 +258,7 @@ function stage(html) {
       // 위·아래·왼·오른쪽 중 그림이 가장 크게 남는 쪽으로 잘라 냄
       const cand = [{ ...box2, t: o.b + 2 }, { ...box2, b: o.t - 2 }, { ...box2, l: o.r + 2 }, { ...box2, r: o.l - 2 }].filter(c => c.r > c.l && c.b > c.t);
       if (!cand.length) return;
-      const area = c => { const w = c.r - c.l, h = c.b - c.t, ar = I.r - I.l ? (I.b - I.t) / (I.r - I.l) : 1; return Math.min(w, h / ar) * Math.min(h, w * ar); };   // 비율 유지했을 때 그림 크기
+      const area = img.dataset.fit === 'max' ? c => (c.r - c.l) * (c.b - c.t) : c => { const w = c.r - c.l, h = c.b - c.t, ar =I.r - I.l ? (I.b - I.t) / (I.r - I.l) : 1; return Math.min(w, h / ar) * Math.min(h, w * ar); };   // 비율 유지했을 때 그림 크기
       box2 = cand.sort((p, q) => area(q) - area(p))[0];
     });
     if (box2.r - box2.l > 40 && box2.b - box2.t > 40) Object.assign(img.style, { left: box2.l + 'px', top: box2.t + 'px', width: (box2.r - box2.l) + 'px', height: (box2.b - box2.t) + 'px' });
@@ -305,7 +313,8 @@ async function printDaily(form, meta, opt = {}) {
   });
   let html = await xlsxPage(zip, path, v, { foot: stamp() + (meta.status ? ' · ' + meta.status : '') });
   // 2쪽: 배치도 작업 구간
-  if (opt.withMap !== false && form.items.some(i => (i.regions || []).length)) {
+  // 현장 요청으로 기본은 배치도 쪽 없이 양식 1장만(opt.withMap === true 일 때만 2쪽 배치도)
+  if (opt.withMap === true && form.items.some(i => (i.regions || []).length)) {
     let mapHtml;
     try { mapHtml = `<img src="${await dailyMapPng(form, meta)}" style="width:100%;border:.6pt solid #000" alt="">`; }
     catch (e) { console.warn('배치도 그림 변환 실패 → HTML로 그림', e); mapHtml = await dailyMapHtml(form, meta); }
@@ -342,8 +351,14 @@ async function printEquip(form, meta, opt = {}) {
   const images = {};
   try { const png = await SP.planPng(form); if (png) images['image6.png'] = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(png); }); } catch (e) { console.warn(e); }
   // 양식 파일에 들어 있는 예시 서명 그림(image3~5)은 빼고 작업계획도(image6)만 씀
-  const html = await pptxPage(zip, 'ppt/slides/slide1.xml', v, { images, onlyImages: ['image6.png'], foot: stamp() + (meta.status ? ' · ' + meta.status : '') });
-  return go(stage(html), opt.dry);
+  const html = await pptxPage(zip, 'ppt/slides/slide1.xml', v, { images, onlyImages: ['image6.png'], fitMode: 'max', foot: stamp() + (meta.status ? ' · ' + meta.status : '') });
+  const box = stage(html);
+  // 범례를 지운 넓어진 칸 비율에 맞춰, 작업 구간 둘레를 크게 잘라 다시 그림
+  const im = box.querySelector('img[data-fit]');
+  if (im && parseFloat(im.style.height) > 0) {
+    try { const a = parseFloat(im.style.width) / parseFloat(im.style.height), png = await SP.planPng(form, 1800, a); im.src = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(png); }); } catch (e) { console.warn('작업계획도 확대 실패', e); }
+  }
+  return go(box, opt.dry);
 }
 
 SP.printDaily = printDaily; SP.printEquip = printEquip; SP.xlsxPage = xlsxPage; SP.pptxPage = pptxPage;

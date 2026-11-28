@@ -286,6 +286,7 @@ const MAP_PINS = [['signal', '신호수', '#b36b00'], ['guide', '유도원', '#0
 function equipShapes(f, editable, onChange) {
   const m = f.map, del = editable ? (arr, i) => () => { arr.splice(i, 1); onChange && onChange(); } : () => null, out = [];
   out.push({ t: 'line', pts: m.route || [], c: '#7a3fd1' });
+  (m.route || []).forEach((p, i) => out.push({ t: 'pin', ...p, c: '#7a3fd1', lb: i ? '경로 ' + (i + 1) : '경로 1 출발', del: editable ? del(m.route, i) : null }));
   (m.work || []).forEach((r, i) => out.push({ t: 'rect', ...r, c: '#d93025', lb: '작업위치', del: editable ? del(m.work, i) : null }));
   MAP_PINS.forEach(([k, l, c]) => (m[k] || []).forEach((p, i) => out.push({ t: 'pin', ...p, c, lb: k === 'equip' && f.machine ? f.machine : l, del: editable ? del(m[k], i) : null })));
   return out;
@@ -340,7 +341,7 @@ const yn = v => v === 'YES' ? 'YES ■, NO □' : v === 'NO' ? 'YES □, NO ■'
 function dailyCells(form, meta) {
   const v = {}, rows = {}, [y, mo, d] = meta.date.split('-');
   v.B3 = '현장명 : ' + C.siteName; v.H3 = `작업일 : ${y.slice(2)} 년 ${mo} 월 ${d} 일`;
-  v.D4 = meta.company; v.G4 = form.workType; v.J4 = (form.writer || '') + '   (인)'; v.C50 = (form.chief || '') + '   (인)';
+  v.D4 = meta.company; v.G4 = form.workType; v.J4 = (form.writer || '') + '   (인)'; v.C50 = (form.chief || '') + '   (인)'; v.D50 = '시공 책임자';   // 결재라인: 공사팀장 → 시공 책임자(현장 요청)
   const fill = (rr, list) => {
     const extra = list.slice(rr.length);
     rr.forEach((r, i) => {
@@ -413,14 +414,46 @@ function pSet(doc, tc, text) {
     const t = doc.createElementNS(ANS, 'a:t'); t.textContent = line; r.appendChild(t); p.appendChild(r); body.appendChild(p);
   });
 }
-async function planPng(f, w = 1100) {
-  const img = await mapImage();
-  const h = Math.round(w * img.naturalHeight / img.naturalWidth), cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-  const g = cv.getContext('2d'), X = v => v / 100 * w, Y = v => v / 100 * h;
-  g.drawImage(img, 0, 0, w, h); g.lineWidth = 6; g.font = 'bold 30px sans-serif';
-  if (f.map.route.length > 1) { g.strokeStyle = '#7a3fd1'; g.setLineDash([22, 12]); g.beginPath(); f.map.route.forEach((p, i) => i ? g.lineTo(X(p.x), Y(p.y)) : g.moveTo(X(p.x), Y(p.y))); g.stroke(); g.setLineDash([]); }
-  f.map.work.forEach(r => { g.strokeStyle = '#d93025'; g.fillStyle = 'rgba(217,48,37,.12)'; g.fillRect(X(r.x), Y(r.y), X(r.w), Y(r.h)); g.strokeRect(X(r.x), Y(r.y), X(r.w), Y(r.h)); g.fillStyle = '#d93025'; g.fillRect(X(r.x), Y(r.y) - 40, 150, 40); g.fillStyle = '#fff'; g.fillText('작업위치', X(r.x) + 10, Y(r.y) - 10); });
-  MAP_PINS.forEach(([k, l0, c]) => (f.map[k] || []).forEach(p => { const l = k === 'equip' && f.machine ? f.machine : l0; const tw = g.measureText(l).width + 30; g.fillStyle = c; g.beginPath(); g.roundRect ? g.roundRect(X(p.x) - tw / 2, Y(p.y) - 22, tw, 44, 22) : g.rect(X(p.x) - tw / 2, Y(p.y) - 22, tw, 44); g.fill(); g.fillStyle = '#fff'; g.fillText(l, X(p.x) - tw / 2 + 15, Y(p.y) + 11); }));
+// 작업계획도 그림. aspect(가로/세로)를 주면 표시한 작업 구간 둘레를 그 비율로 잘라 크게 보여 줌(배치도 전체의 45% 이상은 남김)
+async function planPng(f, w = 1100, aspect = null) {
+  const img = await mapImage(), IW = img.naturalWidth, IH = img.naturalHeight, m = f.map;
+  // 잘라 낼 영역(배치도 % 좌표)
+  let crop = { x: 0, y: 0, w: 100, h: 100 };
+  const pts = [].concat((m.work || []).flatMap(r => [{ x: r.x, y: r.y }, { x: r.x + r.w, y: r.y + r.h }]), m.route || [], ...MAP_PINS.map(([k]) => m[k] || []));
+  if (aspect && pts.length) {
+    const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+    let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    // 여백: 표시 이름표(작업위치·장비 이름 등)가 잘리지 않게 위쪽은 더 넉넉히
+    const padX = Math.max((x1 - x0) * 0.15, 9), padY = Math.max((y1 - y0) * 0.15, 9);
+    x0 -= padX; x1 += padX; y0 -= padY * 1.4; y1 += padY;
+    // 꼭 보여야 하는 크기(px) — 모든 표시가 들어가야 함
+    const pw0 = Math.min(IW, Math.max(x1 - x0, 45) / 100 * IW), ph0 = Math.min(IH, (y1 - y0) / 100 * IH);
+    // 틀 비율에 맞춰 넓히되, 배치도 밖으로는 못 나가므로 그때는 필요한 크기를 우선(남는 곳은 흰 여백)
+    let pw = Math.max(pw0, ph0 * aspect), ph = pw / aspect;
+    if (pw > IW) { pw = IW; ph = Math.min(IH, Math.max(ph0, IW / aspect)); }
+    if (ph > IH) ph = IH;
+    const cw = pw / IW * 100, ch = ph / IH * 100;
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    crop = { x: Math.min(Math.max(cx - cw / 2, 0), 100 - cw), y: Math.min(Math.max(cy - ch / 2, 0), 100 - ch), w: cw, h: ch };
+  }
+  const sx = crop.x / 100 * IW, sy = crop.y / 100 * IH, sw = crop.w / 100 * IW, sh = crop.h / 100 * IH;
+  const h = Math.round(w * sh / sw), cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const g = cv.getContext('2d'), X = v => (v - crop.x) / crop.w * w, Y = v => (v - crop.y) / crop.h * h, WX = v => v / crop.w * w, WY = v => v / crop.h * h;
+  const fs = Math.round(Math.max(26, w / 38));                               // 글자 크기(그림 폭 기준)
+  g.drawImage(img, sx, sy, sw, sh, 0, 0, w, h); g.lineWidth = Math.max(5, fs / 6); g.font = `bold ${fs}px sans-serif`; g.textBaseline = 'middle';
+  // 이동경로: 점선 + 방향 화살표 + 순번(①부터 차례로)
+  const rt = m.route || [];
+  if (rt.length > 1) {
+    g.strokeStyle = '#7a3fd1'; g.setLineDash([fs * 0.8, fs * 0.45]); g.beginPath(); rt.forEach((p, i) => i ? g.lineTo(X(p.x), Y(p.y)) : g.moveTo(X(p.x), Y(p.y))); g.stroke(); g.setLineDash([]);
+    g.fillStyle = '#7a3fd1';
+    for (let i = 1; i < rt.length; i++) { const ax = X(rt[i - 1].x), ay = Y(rt[i - 1].y), bx = X(rt[i].x), by = Y(rt[i].y), a = Math.atan2(by - ay, bx - ax), mx = (ax + bx) / 2, my = (ay + by) / 2, s = fs * 0.55;
+      g.beginPath(); g.moveTo(mx + Math.cos(a) * s, my + Math.sin(a) * s); g.lineTo(mx + Math.cos(a + 2.5) * s, my + Math.sin(a + 2.5) * s); g.lineTo(mx + Math.cos(a - 2.5) * s, my + Math.sin(a - 2.5) * s); g.closePath(); g.fill(); }
+  }
+  rt.forEach((p, i) => { const r = fs * 0.62; g.fillStyle = '#7a3fd1'; g.beginPath(); g.arc(X(p.x), Y(p.y), r, 0, Math.PI * 2); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(String(i + 1), X(p.x), Y(p.y) + 1); g.textAlign = 'left'; });
+  if (rt.length) { const p = rt[0], t = '출발'; g.fillStyle = '#7a3fd1'; const tw = g.measureText(t).width + 16; g.fillRect(X(p.x) + fs * 0.7, Y(p.y) - fs * 0.6, tw, fs * 1.2); g.fillStyle = '#fff'; g.fillText(t, X(p.x) + fs * 0.7 + 8, Y(p.y)); }
+  g.lineWidth = Math.max(5, fs / 6);
+  (m.work || []).forEach(r => { g.strokeStyle = '#d93025'; g.fillStyle = 'rgba(217,48,37,.12)'; g.fillRect(X(r.x), Y(r.y), WX(r.w), WY(r.h)); g.strokeRect(X(r.x), Y(r.y), WX(r.w), WY(r.h)); const t = '작업위치', tw = g.measureText(t).width + 20; g.fillStyle = '#d93025'; g.fillRect(X(r.x), Y(r.y) - fs * 1.35, tw, fs * 1.35); g.fillStyle = '#fff'; g.fillText(t, X(r.x) + 10, Y(r.y) - fs * 0.67); });
+  MAP_PINS.forEach(([k, l0, c]) => (m[k] || []).forEach(p => { const l = k === 'equip' && f.machine ? f.machine : l0; const tw = g.measureText(l).width + fs; g.fillStyle = c; g.beginPath(); g.roundRect ? g.roundRect(X(p.x) - tw / 2, Y(p.y) - fs * 0.75, tw, fs * 1.5, fs * 0.75) : g.rect(X(p.x) - tw / 2, Y(p.y) - fs * 0.75, tw, fs * 1.5); g.fill(); g.fillStyle = '#fff'; g.fillText(l, X(p.x) - tw / 2 + fs / 2, Y(p.y) + 1); }));
   return new Promise((r, j) => { try { cv.toBlob(r, 'image/png'); } catch (e) { j(e); } });
 }
 /* 작업(변경)계획서 칸 위치 (표의 행,열 — 원본양식 REV.3 기준). 값이 함수면 '작업 구분' 줄처럼 문단 단위로 바꿈 */
@@ -457,7 +490,8 @@ async function exportEquip(form, meta) {
   } catch (e) { console.warn('예시 서명 그림 제거 실패', e); }
   zip.file('ppt/slides/slide1.xml', S.serializeToString(doc));
   // 작업계획도 그림 교체 (원본 위치도 자리: image6.png)
-  try { const png = await planPng(form); if (png) zip.file('ppt/media/image6.png', png); } catch (e) { console.warn('작업계획도 그림 실패', e); }
+  // 양식의 그림 틀(97×73mm) 비율로 작업 구간 둘레를 크게
+  try { const png = await planPng(form, 1600, 97.07 / 72.87); if (png) zip.file('ppt/media/image6.png', png); } catch (e) { console.warn('작업계획도 그림 실패', e); }
   const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 }, mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
   U.download(blob, `작업(변경)계획서_${meta.company}_${form.machine}_${form.from}.pptx`);
 }
