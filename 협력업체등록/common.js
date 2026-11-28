@@ -291,9 +291,20 @@ function equipShapes(f, editable, onChange) {
 }
 
 /* ── 원본 양식으로 내보내기 ─────────────────────── */
+// 양식은 templates.js(엑셀·PPT를 글자로 바꿔 담은 스크립트)에서 먼저 읽음 — 회사 PC 보안 프로그램이
+// 웹에서 .xlsx/.pptx 받기를 막아 'Failed to fetch'가 나는 경우가 있어서. 안 되면 원본 파일을 직접 받음
+let tplLoading = null;
+function loadTemplatesJs() {
+  if (window.TEMPLATES) return Promise.resolve(true);
+  if (!tplLoading) tplLoading = new Promise(res => { const s = document.createElement('script'); s.src = 'templates.js?v=' + (window.APP_V || Date.now()); s.onload = () => res(!!window.TEMPLATES); s.onerror = () => { tplLoading = null; res(false); }; document.head.appendChild(s); });
+  return tplLoading;
+}
 async function loadTemplate(name) {
+  await loadTemplatesJs();
   if (window.TEMPLATES && window.TEMPLATES[name]) { const b = atob(window.TEMPLATES[name]); const u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
-  const r = await fetch('templates/' + name); if (!r.ok) throw new Error('양식 파일을 찾지 못했습니다(templates/' + name + ')'); return new Uint8Array(await r.arrayBuffer());
+  let r;
+  try { r = await fetch('templates/' + name); } catch (e) { throw new Error('양식 파일을 받지 못했습니다. 인터넷 연결이나 회사 보안 프로그램을 확인하세요(' + e.message + ')'); }
+  if (!r.ok) throw new Error('양식 파일을 찾지 못했습니다(templates/' + name + ')'); return new Uint8Array(await r.arrayBuffer());
 }
 const XNS = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const colNum = ref => ref.replace(/\d+/g, '').split('').reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0);
