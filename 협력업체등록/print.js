@@ -64,8 +64,8 @@ async function xlsxPage(zip, sheetPath, values, opt = {}) {
   const cw = c => (colW[c] != null ? colW[c] : defW), wpt = c => cw(c) ? (Math.trunc(cw(c) * 7 + 5)) * 0.75 : 0;  // 글자 너비 → pt
   const rh = r => rows[r] ? rows[r].ht : defH;
   // A4 한 장에 맞추기(여백은 양식의 인쇄 설정)
-  const pm = c1(W, 'pageMargins'), mg = k => +at(pm, k, 0.5) * 72;
-  const pageW = 595.3, pageH = 841.9, availW = pageW - mg('left') - mg('right'), availH = pageH - mg('top') - mg('bottom');
+  // A4(595×842pt)에서 사방 7mm(≈19.8pt)를 뺀 안전 영역에 맞춤 — 가운데 정렬은 stage()의 시트가 함
+  const availW = 595.3 - 2 * 19.85, availH = 840.5 - 2 * 19.85;
   let natW = 0; for (let c = cA; c <= cB; c++) natW += wpt(c);
   let natH = 0; for (let r = 1; r <= r2; r++) natH += rh(r);
   const k = Math.min(availW / natW, availH / natH, 1.15);
@@ -123,10 +123,7 @@ async function xlsxPage(zip, sheetPath, values, opt = {}) {
       });
     }
   }
-  // 양식의 인쇄 설정(가운데 맞춤)을 따름
-  const po = c1(W, 'printOptions'), hC = at(po, 'horizontalCentered', '0') === '1', vC = at(po, 'verticalCentered', '0') === '1';
-  const offY = vC ? Math.max(0, (availH - natH * k) / 2) : 0;
-  return `<div class="pp-page" style="width:210mm;height:296mm;padding:${mg('top')}pt ${mg('right')}pt 0 ${mg('left')}pt"><div class="pp-wrap" style="position:relative;width:${(natW * k).toFixed(1)}pt;${hC ? 'margin-left:auto;margin-right:auto;' : ''}${offY ? `margin-top:${offY.toFixed(1)}pt;` : ''}">${h}${shapes}</div>${opt.foot ? `<div class="pp-foot">${opt.foot}</div>` : ''}</div>`;
+  return `<div class="pp-page" style="width:${(natW * k + 2).toFixed(1)}pt;padding:1pt"><div class="pp-wrap" style="position:relative;width:${(natW * k).toFixed(1)}pt">${h}${shapes}</div>${opt.foot ? `<div class="pp-foot">${opt.foot}</div>` : ''}</div>`;
 }
 
 /* ═════════ 파워포인트 슬라이드 → HTML ═════════ */
@@ -224,9 +221,8 @@ const CSS = `#__print{font-family:"Malgun Gothic","맑은 고딕","Apple SD Goth
 #__print table.pt{position:absolute;border-collapse:collapse;table-layout:fixed}
 #__print table.pt td{overflow:hidden;word-break:keep-all;overflow-wrap:anywhere}
 #__print .rkp{color:#d00;font-weight:700}
-#__print .pp-foot{position:absolute;left:8mm;right:8mm;bottom:1.2mm;font-size:6pt;color:#777;text-align:right}
-#__print .pp-slide{max-height:296.6mm}
-#__print .pp-slide .pp-foot{top:1.2mm;bottom:auto;text-align:center;font-size:5.5pt}
+#__print .pp-sheet{position:relative;width:210mm;height:296.5mm;overflow:hidden;background:#fff;box-sizing:border-box}
+#__print .pp-foot{position:absolute;left:8mm;right:8mm;bottom:2.2mm;font-size:5.5pt;color:#888;text-align:right}
 @page{size:A4 portrait;margin:0}`;
 function stage(html) {
   let st = document.getElementById('__printcss'); if (!st) { st = document.createElement('style'); st.id = '__printcss'; st.textContent = CSS; document.head.appendChild(st); }
@@ -236,13 +232,37 @@ function stage(html) {
   box.querySelectorAll('.xc.w, table.pt td, div.xs').forEach(el => { let n = 0; const cs = el.querySelectorAll('span, div[style*="font-size"]'); while ((el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1) && n++ < 14) cs.forEach(s => { const f = parseFloat(getComputedStyle(s).fontSize); if (f > 5) s.style.fontSize = (f * 0.9) + 'px'; }); });
   // 한 줄 칸(줄바꿈 없음)도 칸보다 길면 글자를 줄임 — 옆 칸으로 넘쳐 겹치지 않게
   box.querySelectorAll('.xc:not(.w)').forEach(el => { const s = el.querySelector('span'); if (!s) return; let n = 0; while (s.offsetWidth > el.clientWidth + 1 && n++ < 10) { const f = parseFloat(getComputedStyle(s).fontSize); if (f <= 5) break; s.style.fontSize = (f * 0.92) + 'px'; } });
-  // 바꿔 넣은 그림(작업계획도)이 위쪽 제목 칸을 덮으면, 제목 아래로 내리고 그 틀 안에 비율 맞춰 넣음
+  // 바꿔 넣은 그림(작업계획도): 그림이 놓인 칸 안으로, 제목·안내 글·범례 상자를 피해서 비율 맞춰 넣음
   box.querySelectorAll('img[data-fit]').forEach(img => {
     const page = img.closest('.pp-page'), pr = page.getBoundingClientRect(), z = pr.width / page.offsetWidth || 1;
-    const ir = img.getBoundingClientRect(); let top = ir.top;
-    page.querySelectorAll('td, .ps:not(img)').forEach(el => { if (!el.innerText || !el.innerText.trim()) return; const r = el.getBoundingClientRect(); if (r.top < ir.top + 4 && r.bottom > ir.top && r.bottom < ir.top + ir.height / 3 && r.right > ir.left && r.left < ir.right) top = Math.max(top, r.bottom + 1); });
-    if (top > ir.top) { img.style.top = ((top - pr.top) / z) + 'px'; img.style.height = ((ir.bottom - top) / z) + 'px'; }
+    const R = el => { const r = el.getBoundingClientRect(); return { l: (r.left - pr.left) / z, t: (r.top - pr.top) / z, r: (r.right - pr.left) / z, b: (r.bottom - pr.top) / z }; };
+    const I = R(img), cx = (I.l + I.r) / 2, cy = (I.t + I.b) / 2, inside = (a, x, y) => a.l <= x && x <= a.r && a.t <= y && y <= a.b;
+    let box2 = { ...I };
+    // 그림 가운데가 들어 있는 가장 작은 표 칸 = 그림 자리
+    const cells = [...page.querySelectorAll('table.pt td')].map(td => ({ td, a: R(td) })).filter(c => inside(c.a, cx, cy)).sort((p, q) => (p.a.r - p.a.l) * (p.a.b - p.a.t) - (q.a.r - q.a.l) * (q.a.b - q.a.t));
+    const home = cells[0];
+    if (home) box2 = { l: Math.max(box2.l, home.a.l + 2), t: Math.max(box2.t, home.a.t + 2), r: Math.min(box2.r, home.a.r - 2), b: Math.min(box2.b, home.a.b - 2) };
+    // 겹치는 글·상자는 피함
+    const obst = [...page.querySelectorAll('table.pt td, .ps:not(img)')].filter(el => (!home || el !== home.td) && ((el.innerText || '').trim() || el.tagName === 'svg' || /border/.test(el.getAttribute('style') || '')));
+    obst.forEach(el => {
+      const o = R(el); if (inside(o, cx, cy)) return;   // 그림 자리를 감싸는 큰 칸은 제외
+      if (o.r <= box2.l || o.l >= box2.r || o.b <= box2.t || o.t >= box2.b) return;
+      // 위·아래·왼·오른쪽 중 그림이 가장 크게 남는 쪽으로 잘라 냄
+      const cand = [{ ...box2, t: o.b + 2 }, { ...box2, b: o.t - 2 }, { ...box2, l: o.r + 2 }, { ...box2, r: o.l - 2 }].filter(c => c.r > c.l && c.b > c.t);
+      if (!cand.length) return;
+      const area = c => { const w = c.r - c.l, h = c.b - c.t, ar = I.r - I.l ? (I.b - I.t) / (I.r - I.l) : 1; return Math.min(w, h / ar) * Math.min(h, w * ar); };   // 비율 유지했을 때 그림 크기
+      box2 = cand.sort((p, q) => area(q) - area(p))[0];
+    });
+    if (box2.r - box2.l > 40 && box2.b - box2.t > 40) Object.assign(img.style, { left: box2.l + 'px', top: box2.t + 'px', width: (box2.r - box2.l) + 'px', height: (box2.b - box2.t) + 'px' });
     img.style.objectFit = 'contain';
+  });
+  // A4 한 장 = 시트. 프린터가 못 찍는 가장자리(약 4~5mm)를 피하려고 사방 7mm 안쪽에 양식을 통째로 줄여 넣고 정가운데에 둠
+  const MM = 96 / 25.4, SW = 210 * MM, SH = 296.5 * MM, M = 7 * MM;
+  [...box.children].filter(p => p.classList.contains('pp-page')).forEach(p => {
+    const w = p.offsetWidth, h = p.offsetHeight, s = Math.min((SW - 2 * M) / w, (SH - 2 * M) / h, 1);
+    const sheet = document.createElement('div'); sheet.className = 'pp-sheet'; box.insertBefore(sheet, p); sheet.appendChild(p);
+    const foot = [...p.children].find(c => c.classList.contains('pp-foot')); if (foot) sheet.appendChild(foot);
+    Object.assign(p.style, { position: 'absolute', left: ((SW - w * s) / 2) + 'px', top: ((SH - h * s) / 2) + 'px', transform: `scale(${s})`, transformOrigin: '0 0', margin: '0' });
   });
   return box;
 }
@@ -252,7 +272,7 @@ function preview(box) {
   let bar = document.getElementById('__pvbar');
   if (!bar) {
     bar = document.createElement('div'); bar.id = '__pvbar';
-    bar.innerHTML = `<b>인쇄 미리보기</b><span class="pv-hint">A4 세로 · 여백 없음 · ‘PDF로 저장’도 가능</span><span style="flex:1"></span><button type="button" class="pri" id="__pvgo">🖨 인쇄</button><button type="button" id="__pvx">닫기</button>`;
+    bar.innerHTML = `<b>인쇄 미리보기</b><span class="pv-hint">A4 세로 · 가장자리 7mm 안쪽에 맞춤 · 인쇄 창에서 배율은 ‘기본(100%)’으로</span><span style="flex:1"></span><button type="button" class="pri" id="__pvgo">🖨 인쇄</button><button type="button" id="__pvx">닫기</button>`;
     document.body.appendChild(bar);
     bar.querySelector('#__pvgo').onclick = () => window.print();
     bar.querySelector('#__pvx').onclick = closePreview;
