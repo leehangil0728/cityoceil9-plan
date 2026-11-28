@@ -513,7 +513,7 @@ async function exportEquip(form, meta) {
   zip.file('ppt/slides/slide1.xml', S.serializeToString(doc));
   // 작업계획도 그림 교체 (원본 위치도 자리: image6.png)
   // 양식의 그림 틀(97×73mm) 비율로 작업 구간 둘레를 크게
-  try { const png = await planPng(form, 1600, 97.07 / 72.87); if (png) zip.file('ppt/media/image6.png', png); } catch (e) { console.warn('작업계획도 그림 실패', e); }
+  try { const png = await planPng(form, 1600); if (png) zip.file('ppt/media/image6.png', png); } catch (e) { console.warn('작업계획도 그림 실패', e); }
   const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 }, mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' });
   U.download(blob, `작업(변경)계획서_${meta.company}_${form.machine}_${form.from}.pptx`);
 }

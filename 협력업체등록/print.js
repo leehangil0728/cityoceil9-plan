@@ -61,7 +61,8 @@ async function xlsxPage(zip, sheetPath, values, opt = {}) {
   Object.entries(cells).forEach(([ref, c]) => { if (c.txt !== '') touch(rown(ref), num(ref)); });
   merges.forEach(m => { touch(m.r2, m.c1); touch(m.r2, m.c2); });
   Object.keys(values).forEach(ref => touch(rown(ref), num(ref)));
-  const cw = c => (colW[c] != null ? colW[c] : defW), wpt = c => cw(c) ? (Math.trunc(cw(c) * 7 + 5)) * 0.75 : 0;  // 글자 너비 → pt
+  const widen = opt.widen || {};   // 열 너비 배율(예: { B: 1.18 }) — 글자가 칸에 붙는 열을 조금 넓힘
+  const cw = c => (colW[c] != null ? colW[c] : defW), wpt = c => (cw(c) ? (Math.trunc(cw(c) * 7 + 5)) * 0.75 : 0) * (widen[L(c)] || 1);  // 글자 너비 → pt
   const rh = r => rows[r] ? rows[r].ht : defH;
   // A4 한 장에 맞추기(여백은 양식의 인쇄 설정)
   // A4(595×842pt)에서 사방 7mm(≈19.8pt)를 뺀 안전 영역에 맞춤 — 가운데 정렬은 stage()의 시트가 함
@@ -84,8 +85,8 @@ async function xlsxPage(zip, sheetPath, values, opt = {}) {
       let hh = 0; for (let i = r; i <= (m ? m.r2 : r); i++) hh += rh(i);
       const val = values[ref] !== undefined ? values[ref] : (cells[ref] || {}).txt || '';
       const isNum = typeof val === 'number' || (/^-?\d+(\.\d+)?$/.test(String(val)) && !(values[ref] !== undefined && typeof values[ref] === 'string'));
-      const al = { center: 'center', centerContinuous: 'center', right: 'right', left: 'left', distributed: 'center', justify: 'justify', fill: 'left' }[x.h] || (isNum ? 'right' : 'left');
-      const va = { center: 'center', top: 'flex-start', bottom: 'flex-end', distributed: 'center', justify: 'center' }[x.v] || 'flex-end';
+      const al = opt.center ? 'center' : { center: 'center', centerContinuous: 'center', right: 'right', left: 'left', distributed: 'center', justify: 'justify', fill: 'left' }[x.h] || (isNum ? 'right' : 'left');
+      const va = opt.center ? 'center' : { center: 'center', top: 'flex-start', bottom: 'flex-end', distributed: 'center', justify: 'center' }[x.v] || 'flex-end';
       const st = [x.bd.left && 'border-left:' + x.bd.left, x.bd.top && 'border-top:' + x.bd.top, xr.bd.right && 'border-right:' + xr.bd.right, xb.bd.bottom && 'border-bottom:' + xb.bd.bottom, x.fill && 'background:' + x.fill].filter(Boolean).join(';');
       // 양식의 '입력 예시'용 연회색 글자는, 값을 채운 칸에서는 검정으로(읽기 쉽게)
       const light = c => { const n = parseInt(c.slice(1), 16); return ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) > 140; };
@@ -318,7 +319,8 @@ async function printDaily(form, meta, opt = {}) {
     if (rk.hi.length) tags.push('■상등급'); if (rk.hr.length) tags.push('▲고위험(' + rk.hr.join('·') + ')');
     if (tags.length) v['D' + r] = { html: `<b class="rkp">${tags.join(' ')}</b><br>${esc(v['D' + r])}` };
   });
-  let html = await xlsxPage(zip, path, v, { foot: stamp() + (meta.status ? ' · ' + meta.status : '') });
+  // 현장 요청: 모든 글자 가운데 정렬, 협력회사책임자(B)·안전보건책임자(F) 열을 조금 넓혀 글자가 칸에 붙지 않게
+  let html = await xlsxPage(zip, path, v, { center: true, widen: { B: 1.18, F: 1.18 }, foot: stamp() + (meta.status ? ' · ' + meta.status : '') });
   // 2쪽: 배치도 작업 구간
   // 현장 요청으로 기본은 배치도 쪽 없이 양식 1장만(opt.withMap === true 일 때만 2쪽 배치도)
   if (opt.withMap === true && form.items.some(i => (i.regions || []).length)) {
@@ -363,7 +365,8 @@ async function printEquip(form, meta, opt = {}) {
   // 범례를 지운 넓어진 칸 비율에 맞춰, 작업 구간 둘레를 크게 잘라 다시 그림
   const im = box.querySelector('img[data-fit]');
   if (im && parseFloat(im.style.height) > 0) {
-    try { const a = parseFloat(im.style.width) / parseFloat(im.style.height), png = await SP.planPng(form, 1800, a, true); im.src = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(png); }); } catch (e) { console.warn('작업계획도 확대 실패', e); }
+    try { const a = parseFloat(im.style.width) / parseFloat(im.style.height), png = await SP.planPng(form, 1800);   // 현장 요청: 자르지 않고 배치도 전체를 칸에 맞춰 넣음(a는 쓰지 않음)
+      void a; im.src = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(png); }); } catch (e) { console.warn('작업계획도 확대 실패', e); }
   }
   return go(box, opt.dry);
 }

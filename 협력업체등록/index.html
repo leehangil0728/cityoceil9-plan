@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202611281055';
+window.APP_V='202611281132';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -22,7 +22,7 @@ window.APP_V='202611281055';
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시티오 Safety Work Plan · 협력업체</title>
-<link rel="stylesheet" href="common.css?v=202611281055">
+<link rel="stylesheet" href="common.css?v=202611281132">
 <style>
 /* VOICE: 협력업체가 휴대폰으로 빠르게 — 종이 양식 순서 그대로, 반복은 버튼 하나로
    IDEA: 명일 안전작업계획서·작업(변경)계획서 결재판
@@ -50,10 +50,10 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;p
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202611281055"></script>
-<script src="common.js?v=202611281055"></script>
-<script src="print.js?v=202611281055"></script>
-<script src="attach.js?v=202611281055"></script>
+<script src="config.js?v=202611281132"></script>
+<script src="common.js?v=202611281132"></script>
+<script src="print.js?v=202611281132"></script>
+<script src="attach.js?v=202611281132"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -140,7 +140,7 @@ function renderDaily() {
   <div class="card"><h2>작업내용 <small>인원 합계 ${tot}명 · 고위험 작업은 PTW도 작성</small></h2>
     ${f.items.map((it, i) => { const rk = risks[i], sugg = ed && !it.regions.length ? zonesIn(it.loc) : []; return `<div class="row ${act === i ? 'act' : ''} ${rk.hi.length ? 'hi' : ''}" style="border-left-color:${COLORS[i % 10]}">
       <div class="rowh"><span><span class="num" style="background:${COLORS[i % 10]}">${i + 1}</span>${Risk.badges(rk)} ${it.isNew ? '<span class="tag">신규자 투입</span>' : ''} <span class="tag ${mc('items.' + i + '.regions')}" style="${it.regions.length ? 'background:#e4f4ec;color:#11845b' : ''}">${it.regions.length ? '구간 ' + it.regions.length + '곳' : '구간 미표시'}</span></span>
-        <span>${ed ? `${sugg.map(z => `<button class="sm pri" data-sugg="${i}" data-z="${U.esc(z.n)}">${U.esc(z.n)} 구간 넣기</button> `).join('')}<button class="sm" data-act="${i}">${act === i ? '구간 표시 끝' : '배치도에 구간 표시'}</button> ${admin ? '' : `<button class="sm" data-fav="${i}" title="자주 쓰는 작업으로 저장">★</button> `}<button class="sm" data-dup="${i}">복제</button> <button class="sm warn" data-delitem="${i}">삭제</button>` : ''}</span></div>
+        <span>${ed ? `${sugg.map(z => `<button class="sm pri" data-sugg="${i}" data-z="${U.esc(z.n)}">${U.esc(z.n)} 구간 넣기</button> `).join('')}<button class="sm" data-act="${i}">${act === i ? '✎ 지금 그리는 중' : '배치도에 구간 표시'}</button> ${admin ? '' : `<button class="sm" data-fav="${i}" title="자주 쓰는 작업으로 저장">★</button> `}<button class="sm" data-dup="${i}">복제</button> <button class="sm warn" data-delitem="${i}">삭제</button>` : ''}</span></div>
       <div class="g">${inp(`items.${i}.loc`, '작업위치', '', 'list="zoneList" placeholder="예: 905동"')}${inp(`items.${i}.sub`, '세부공종', '', 'placeholder="예: SCW 천공"')}${inp(`items.${i}.workers`, '인원(명)', '', 'type="number" min="0" inputmode="numeric"')}${inp(`items.${i}.leader`, '작업팀장', '', 'list="leaderList"')}
         ${area(`items.${i}.content`, '작업 내용')}${area(`items.${i}.measure`, '안전관리대책')}
         <label class="chk s4"><input type="checkbox" data-p="items.${i}.isNew" ${it.isNew ? 'checked' : ''} ${dis()}> 신규자 투입 작업</label></div></div>`; }).join('')}
@@ -238,13 +238,16 @@ function renderMap() {
   const ed = editable(), shapes = [];
   if (tab === 'daily') {
     $('mapTitle').textContent = '작업 구간 (빨간색: 상등급)';
-    form.items.forEach((it, i) => { const rk = itemRisk(it); it.regions.forEach((r, ri) => shapes.push({ t: 'rect', ...r, c: COLORS[i % 10], lb: String(i + 1) + (rk.hi.length ? ' 상등급' : rk.hr.length ? ' 고위험' : ''), cls: rk.hi.length ? 'hi' : rk.hr.length ? 'hr' : '', dim: act != null && act !== i, del: ed && act === i ? () => it.regions.splice(ri, 1) : null })); });
+    // 작성·수정 중이면 언제든 그리기·지우기 가능: 위 번호로 작업을 고르고(기본 1번) 끌어서 그림, ×로 지움
+    if (ed && (act == null || act >= form.items.length)) act = 0;
+    form.items.forEach((it, i) => { const rk = itemRisk(it); it.regions.forEach((r, ri) => shapes.push({ t: 'rect', ...r, c: COLORS[i % 10], lb: String(i + 1) + (rk.hi.length ? ' 상등급' : rk.hr.length ? ' 고위험' : ''), cls: rk.hi.length ? 'hi' : rk.hr.length ? 'hr' : '', dim: ed && act !== i, del: ed ? () => { it.regions.splice(ri, 1); autosave(); render(); } : null })); });
     map.render(shapes);
-    if (ed && act != null) {
+    if (ed) {
       map.draw('rect', r => { form.items[act].regions.push(r); if (!form.items[act].loc) form.items[act].loc = r.z; autosave(); render(); });
-      $('tools').innerHTML = '<span class="hint" style="margin:0;align-self:center">구역:</span>' + C.zones.map(z => `<button data-zone="${U.esc(z.n)}">${U.esc(z.n)}</button>`).join('');
-      $('hint').textContent = `${act + 1}번 작업 — 배치도에서 끌어서 구간을 그리거나 구역 버튼을 누르세요`; $('hint').className = 'hint on';
-    } else { map.draw(null); $('tools').innerHTML = ''; $('hint').textContent = ed ? '작업 카드의 ‘배치도에 구간 표시’를 누른 뒤 그리세요' : ''; $('hint').className = 'hint'; }
+      $('tools').innerHTML = '<span class="hint" style="margin:0;align-self:center">작업:</span>' + form.items.map((it, i) => `<button class="${act === i ? 'on' : ''}" data-pick="${i}"><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${COLORS[i % 10]};margin-right:4px"></i>${i + 1}번${it.sub ? ' ' + U.esc(it.sub.slice(0, 6)) : ''}</button>`).join('')
+        + '<br><span class="hint" style="margin:0;align-self:center">구역:</span>' + C.zones.map(z => `<button data-zone="${U.esc(z.n)}">${U.esc(z.n)}</button>`).join('');
+      $('hint').textContent = `${act + 1}번 작업 — 배치도에서 끌어서 구간을 그리거나 구역 버튼을 누르세요 · 다른 작업은 위 번호를 누르세요 · 잘못 그린 구간은 ×로 지웁니다`; $('hint').className = 'hint on';
+    } else { map.draw(null); $('tools').innerHTML = ''; $('hint').textContent = status() === 'confirmed' ? '확정된 계획서입니다. 구간을 고치려면 아래 ‘수정 요청’을 누르세요' : ''; $('hint').className = 'hint'; }
   } else {
     $('mapTitle').textContent = '작업계획도';
     map.render(equipShapes(form, ed, () => { autosave(); render(); }));
@@ -422,7 +425,8 @@ function bindForm() {
     if (d.dup != null) { form.items.splice(+d.dup + 1, 0, U.clone(form.items[+d.dup])); autosave(); render(); return; }
     if (d.delstaff != null) { form.staff.splice(+d.delstaff, 1); autosave(); render(); return; }
     if (d.delequip != null) { form.equip.splice(+d.delequip, 1); autosave(); render(); return; }
-    if (d.act != null) { act = act === +d.act ? null : +d.act; render(); return; }
+    if (d.act != null) { act = +d.act; render(); document.getElementById('map').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    if (d.pick != null) { act = +d.pick; render(); return; }
     if (d.sugg != null) { const z = C.zones.find(z => z.n === d.z); form.items[+d.sugg].regions.push({ x: z.x, y: z.y, w: z.w, h: z.h, z: z.n }); autosave(); render(); U.toast(`${z.n} 전체를 구간으로 넣었습니다. 더 좁게 그리려면 ‘배치도에 구간 표시’`); return; }
     if (d.suggeq) { const z = C.zones.find(z => z.n === d.suggeq); form.map.work.push({ x: z.x, y: z.y, w: z.w, h: z.h, z: z.n }); autosave(); render(); return; }
     if (d.zone) { const z = C.zones.find(z => z.n === d.zone); form.items[act].regions.push({ x: z.x, y: z.y, w: z.w, h: z.h, z: z.n }); if (!form.items[act].loc) form.items[act].loc = z.n; autosave(); render(); return; }
