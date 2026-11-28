@@ -302,6 +302,9 @@ function hoList(txt, dong) {
   const out = new Set(); s.split(/[,·/\s]+/).forEach(t => { const m = t.match(/^(\d+)(?:호)?(?:~(\d+)(?:호)?)?$/); if (m) { const a = +m[1], b = m[2] ? +m[2] : a; for (let n = Math.min(a, b); n <= Math.max(a, b) && n <= 20; n++) out.add(n); } });
   return [...out];
 }
+// 층·호 칸이 비어 있으면 작업위치·작업 내용 글에서 읽음(예: '906동 1호 ~ 5호 슬라브', '12~15층 거푸집')
+const itemFloor = it => String(it.floor || '').trim() || (String([it.loc, it.sub, it.content].join(' ')).match(/(?:기초층|지붕층|지하\s*\d\s*층|B\d)(?:\s*~\s*(?:\d+\s*층|지붕층))?|\d+\s*층?\s*~\s*\d+\s*층|\d+\s*층/g) || []).map(s => s.replace(/\s+/g, '')).join(',');
+const itemHo = it => String(it.ho || '').trim() || (String([it.loc, it.sub, it.content].join(' ')).match(/\d+\s*호?\s*~\s*\d+\s*호(?!기)|\d+\s*호(?!기)/g) || []).map(s => s.replace(/\s+/g, '')).join(',');
 // 배치도 구간: 직접 그린 구간이 있으면 그것, 없으면(토목 제외) 작업위치의 동 구역을 자동으로
 const itemRegions = (it, workType) => (it.regions || []).length ? it.regions : workType === '토목' ? [] : zonesIn(it.loc).map(z => ({ x: z.x, y: z.y, w: z.w, h: z.h, z: z.n, auto: true }));
 // 작업 1건이 놓인 동들(그린 구간의 구역 + 작업위치 글)
@@ -588,5 +591,5 @@ function pwScreen(root, onDone, voluntary) {
   root.querySelector('#pwOut').onclick = async () => { await Auth.logout(); location.reload(); };
 }
 
-window.SP = { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, DONG_HO, hoList, itemRegions, loadTemplate, mapImage, dailyCells, dailySheet, equipCells, planPng, exportDaily, exportEquip, loginScreen, pwScreen, headerWho };
+window.SP = { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, DONG_HO, hoList, itemRegions, itemFloor, itemHo, loadTemplate, mapImage, dailyCells, dailySheet, equipCells, planPng, exportDaily, exportEquip, loginScreen, pwScreen, headerWho };
 })();
