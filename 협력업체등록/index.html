@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202611281419';
+window.APP_V='202611281422';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -22,7 +22,7 @@ window.APP_V='202611281419';
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시티오 Safety Work Plan · 협력업체</title>
-<link rel="stylesheet" href="common.css?v=202611281419">
+<link rel="stylesheet" href="common.css?v=202611281422">
 <style>
 /* VOICE: 협력업체가 휴대폰으로 빠르게 — 종이 양식 순서 그대로, 반복은 버튼 하나로
    IDEA: 명일 안전작업계획서·작업(변경)계획서 결재판
@@ -50,10 +50,10 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;p
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202611281419"></script>
-<script src="common.js?v=202611281419"></script>
-<script src="print.js?v=202611281419"></script>
-<script src="attach.js?v=202611281419"></script>
+<script src="config.js?v=202611281422"></script>
+<script src="common.js?v=202611281422"></script>
+<script src="print.js?v=202611281422"></script>
+<script src="attach.js?v=202611281422"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -174,6 +174,7 @@ function renderEquip() {
       </div>${admin ? '' : '<button class="pri" data-neweq="1" style="margin-top:10px">+ 새 작업계획서</button>'}</div>`;
     return;
   }
+  if (!form) { $('form').innerHTML = '<div class="card"><p class="mut" style="margin:0">작업계획서를 불러오는 중…</p></div>'; return; }   // 서버 자료가 오기 전
   const f = form, rk = Risk.equip(f, me.name, f.from), sugg = editable() && !f.map.work.length ? zonesIn(f.place) : [];
   $('form').innerHTML = notice() + `<div class="quick"><button data-close="1">← 목록</button>${editable() ? '<button data-q="attach">📄 종이 양식 첨부·인식</button>' : ''}</div>
   ${rk.hi.length ? `<div class="notice hi"><b>위험성평가 상등급 작업</b> ${Risk.badges(rk)}${rk.hi.map(h => `<div style="margin-top:6px"><b>· ${U.esc(h.dt || h.wk)}</b>: ${U.esc(h.hz)}<div style="white-space:pre-wrap">${U.esc(h.cm || '')}</div></div>`).join('')}</div>` : ''}
