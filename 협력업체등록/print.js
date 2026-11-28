@@ -85,8 +85,10 @@ async function xlsxPage(zip, sheetPath, values, opt = {}) {
       let hh = 0; for (let i = r; i <= (m ? m.r2 : r); i++) hh += rh(i);
       const val = values[ref] !== undefined ? values[ref] : (cells[ref] || {}).txt || '';
       const isNum = typeof val === 'number' || (/^-?\d+(\.\d+)?$/.test(String(val)) && !(values[ref] !== undefined && typeof values[ref] === 'string'));
-      const al = opt.center ? 'center' : { center: 'center', centerContinuous: 'center', right: 'right', left: 'left', distributed: 'center', justify: 'justify', fill: 'left' }[x.h] || (isNum ? 'right' : 'left');
-      const va = opt.center ? 'center' : { center: 'center', top: 'flex-start', bottom: 'flex-end', distributed: 'center', justify: 'center' }[x.v] || 'flex-end';
+      // 테두리 없는 칸(현장명·작업일처럼 옆 빈칸으로 글이 이어지는 칸)은 원래 정렬 그대로 두고 글자도 줄이지 않음
+      const nb = !(x.bd.left || xr.bd.right);   // 좌우 테두리가 없으면 글이 옆으로 이어지는 칸
+      const al = opt.center && !nb ? 'center' : { center: 'center', centerContinuous: 'center', right: 'right', left: 'left', distributed: 'center', justify: 'justify', fill: 'left' }[x.h] || (isNum ? 'right' : 'left');
+      const va = opt.center && !nb ? 'center' : { center: 'center', top: 'flex-start', bottom: 'flex-end', distributed: 'center', justify: 'center' }[x.v] || 'flex-end';
       const st = [x.bd.left && 'border-left:' + x.bd.left, x.bd.top && 'border-top:' + x.bd.top, xr.bd.right && 'border-right:' + xr.bd.right, xb.bd.bottom && 'border-bottom:' + xb.bd.bottom, x.fill && 'background:' + x.fill].filter(Boolean).join(';');
       // 양식의 '입력 예시'용 연회색 글자는, 값을 채운 칸에서는 검정으로(읽기 쉽게)
       const light = c => { const n = parseInt(c.slice(1), 16); return ((n >> 16) * 0.3 + ((n >> 8) & 255) * 0.59 + (n & 255) * 0.11) > 140; };
@@ -94,7 +96,7 @@ async function xlsxPage(zip, sheetPath, values, opt = {}) {
       const fs = `font-size:${(x.f.sz * k).toFixed(2)}pt;${x.f.b ? 'font-weight:700;' : ''}${x.f.i ? 'font-style:italic;' : ''}${x.f.u ? 'text-decoration:underline;' : ''}${fcol ? 'color:' + fcol + ';' : ''}`;
       const body = val && typeof val === 'object' ? val.html : esc(val);
       const wrap = x.wrap || /\n/.test(String(val && val.html || val)) || (values[ref] !== undefined && m);
-      h += `<td${m ? ` rowspan="${m.r2 - m.r1 + 1}" colspan="${m.c2 - m.c1 + 1}"` : ''} style="${st}"><div class="xc${wrap ? ' w' : ''}" style="height:${(hh * k - 1).toFixed(2)}pt;justify-content:${va};text-align:${al};${fs}">${body ? `<span>${body}</span>` : ''}</div></td>`;
+      h += `<td${m ? ` rowspan="${m.r2 - m.r1 + 1}" colspan="${m.c2 - m.c1 + 1}"` : ''} style="${st}"><div class="xc${wrap ? ' w' : ''}${nb ? ' nb' : ''}" style="height:${(hh * k - 1).toFixed(2)}pt;justify-content:${va};text-align:${al};${fs}">${body ? `<span>${body}</span>` : ''}</div></td>`;
     }
     h += '</tr>';
   }
@@ -231,8 +233,10 @@ function stage(html) {
   box.innerHTML = html;
   // 칸보다 글이 길면 글자를 줄여서 칸 안에 맞춤
   box.querySelectorAll('.xc.w, table.pt td, div.xs').forEach(el => { let n = 0; const cs = el.querySelectorAll('span, div[style*="font-size"]'); while ((el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1) && n++ < 14) cs.forEach(s => { const f = parseFloat(getComputedStyle(s).fontSize); if (f > 5) s.style.fontSize = (f * 0.9) + 'px'; }); });
-  // 한 줄 칸(줄바꿈 없음)도 칸보다 길면 글자를 줄임 — 옆 칸으로 넘쳐 겹치지 않게
-  box.querySelectorAll('.xc:not(.w)').forEach(el => { const s = el.querySelector('span'); if (!s) return; let n = 0; while (s.offsetWidth > el.clientWidth - 4 && n++ < 12) { const f = parseFloat(getComputedStyle(s).fontSize); if (f <= 5) break; s.style.fontSize = (f * 0.92) + 'px'; } });
+  // 한 줄 칸(줄바꿈 없음)도 칸보다 길면 글자를 줄임 — 옆 칸으로 넘쳐 겹치지 않게, 칸 양옆에 폭의 약 10% 여유
+  // (글자 묶음은 칸 폭만큼 늘어나 있으므로 실제 글자 폭을 따로 잼)
+  const textW = s => { const r = document.createRange(); r.selectNodeContents(s); return r.getBoundingClientRect().width; };
+  box.querySelectorAll('.xc:not(.w):not(.nb)').forEach(el => { const s = el.querySelector('span'); if (!s) return; let n = 0; const cw = el.getBoundingClientRect().width; while (textW(s) > cw - Math.max(8, cw * 0.1) && n++ < 12) { const f = parseFloat(getComputedStyle(s).fontSize); if (f <= 5) break; s.style.fontSize = (f * 0.92) + 'px'; } });
   // 바꿔 넣은 그림(작업계획도): 그림이 놓인 칸 안으로, 제목·안내 글·범례 상자를 피해서 비율 맞춰 넣음
   box.querySelectorAll('img[data-fit]').forEach(img => {
     const page = img.closest('.pp-page'), pr = page.getBoundingClientRect(), z = pr.width / page.offsetWidth || 1;
@@ -319,8 +323,9 @@ async function printDaily(form, meta, opt = {}) {
     if (rk.hi.length) tags.push('■상등급'); if (rk.hr.length) tags.push('▲고위험(' + rk.hr.join('·') + ')');
     if (tags.length) v['D' + r] = { html: `<b class="rkp">${tags.join(' ')}</b><br>${esc(v['D' + r])}` };
   });
-  // 현장 요청: 모든 글자 가운데 정렬, 협력회사책임자(B)·안전보건책임자(F) 열을 조금 넓혀 글자가 칸에 붙지 않게
-  let html = await xlsxPage(zip, path, v, { center: true, widen: { B: 1.18, F: 1.18 }, foot: stamp() + (meta.status ? ' · ' + meta.status : '') });
+  // 현장 요청: 모든 글자 가운데 정렬, 협력회사책임자(B)·안전보건책임자(F) 열과
+  // 투입 장비의 YES/NO 체크 칸(E 작업계획서·F 장비관련 서류·G 비파괴 검사)을 넓혀 글자가 칸에 붙지 않게
+  let html = await xlsxPage(zip, path, v, { center: true, widen: { B: 1.18, E: 1.3, F: 1.3, G: 1.3 }, foot: stamp() + (meta.status ? ' · ' + meta.status : '') });
   // 2쪽: 배치도 작업 구간
   // 현장 요청으로 기본은 배치도 쪽 없이 양식 1장만(opt.withMap === true 일 때만 2쪽 배치도)
   if (opt.withMap === true && form.items.some(i => (i.regions || []).length)) {
