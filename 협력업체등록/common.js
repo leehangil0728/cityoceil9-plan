@@ -193,9 +193,9 @@ const CHECKS = ['작업장소의 지반 및 지장물 상태를 파악여부 확
 const SURVEY = [['terrain', '작업구간 지형 및 지반상태'], ['shape', '형상·지질 및 지층의 상태'], ['crack', '균열·함수·용수 및 동결의 유무 또는 상태'], ['buried', '매설물 등의 유무 또는 상태'], ['water', '지반의 지하수위 상태']];
 const blankItem = () => ({ loc: '', sub: '', content: '', measure: '', workers: '', leader: '', isNew: false, regions: [] });
 const blankDaily = () => ({ workType: '', writer: '', chief: '', items: [blankItem()], staff: [{ role: '소장', name: '', phone: '', duty: '' }], equip: [] });
-const blankEquip = from => ({ kinds: [], writeDate: U.iso(new Date()), machine: '', regNo: '', from: from || '', to: from || '', place: '', director: '', signal: '', operator: '', licenseType: '', licenseNo: '', survey: {}, lifts: [{ kind: '', max: '', ok: '' }], method: '', checks: CHECKS.map(() => ''), map: { work: [], signal: [], director: [], route: [] } });
+const blankEquip = from => ({ kinds: [], writeDate: U.iso(new Date()), machine: '', regNo: '', from: from || '', to: from || '', place: '', director: '', signal: '', operator: '', licenseType: '', licenseNo: '', survey: {}, lifts: [{ kind: '', max: '', ok: '' }], method: '', checks: CHECKS.map(() => ''), map: { work: [], signal: [], guide: [], director: [], equip: [], route: [] } });
 function normDaily(f) { f = Object.assign(blankDaily(), U.clone(f) || {}); f.items = (f.items || []).map(i => Object.assign(blankItem(), i, { regions: i.regions || [] })); if (!f.items.length) f.items = [blankItem()]; f.staff = f.staff || []; f.equip = f.equip || []; return f; }
-function normEquip(f) { const b = blankEquip(); f = Object.assign(b, U.clone(f) || {}); f.map = Object.assign({ work: [], signal: [], director: [], route: [] }, f.map || {}); f.checks = CHECKS.map((_, i) => (f.checks || [])[i] || ''); f.lifts = f.lifts && f.lifts.length ? f.lifts : [{ kind: '', max: '', ok: '' }]; f.survey = f.survey || {}; f.kinds = f.kinds || []; return f; }
+function normEquip(f) { const b = blankEquip(); f = Object.assign(b, U.clone(f) || {}); f.map = Object.assign({ work: [], signal: [], guide: [], director: [], equip: [], route: [] }, f.map || {}); f.checks = CHECKS.map((_, i) => (f.checks || [])[i] || ''); f.lifts = f.lifts && f.lifts.length ? f.lifts : [{ kind: '', max: '', ok: '' }]; f.survey = f.survey || {}; f.kinds = f.kinds || []; return f; }
 
 /* ── 필수 항목 검사 → [{path, label}] ───────────── */
 const blank = v => v == null || String(v).trim() === '';
@@ -281,12 +281,13 @@ function MapView(el, opts = {}) {
   return api;
 }
 const COLORS = ['#2f6fde', '#11845b', '#b36b00', '#7a3fd1', '#0f8b9e', '#c2410c', '#4d7c0f', '#be185d', '#334155', '#0369a1'];
+// 작업계획도에 누르기로 찍는 표시 [키, 이름, 색]
+const MAP_PINS = [['signal', '신호수', '#b36b00'], ['guide', '유도원', '#0b6bcb'], ['director', '작업지휘자', '#11845b'], ['equip', '장비', '#334155']];
 function equipShapes(f, editable, onChange) {
   const m = f.map, del = editable ? (arr, i) => () => { arr.splice(i, 1); onChange && onChange(); } : () => null, out = [];
-  out.push({ t: 'line', pts: m.route, c: '#7a3fd1' });
-  m.work.forEach((r, i) => out.push({ t: 'rect', ...r, c: '#d93025', lb: '작업위치', del: editable ? del(m.work, i) : null }));
-  m.signal.forEach((p, i) => out.push({ t: 'pin', ...p, c: '#b36b00', lb: '신호수', del: editable ? del(m.signal, i) : null }));
-  m.director.forEach((p, i) => out.push({ t: 'pin', ...p, c: '#11845b', lb: '작업지휘자', del: editable ? del(m.director, i) : null }));
+  out.push({ t: 'line', pts: m.route || [], c: '#7a3fd1' });
+  (m.work || []).forEach((r, i) => out.push({ t: 'rect', ...r, c: '#d93025', lb: '작업위치', del: editable ? del(m.work, i) : null }));
+  MAP_PINS.forEach(([k, l, c]) => (m[k] || []).forEach((p, i) => out.push({ t: 'pin', ...p, c, lb: k === 'equip' && f.machine ? f.machine : l, del: editable ? del(m[k], i) : null })));
   return out;
 }
 
@@ -419,7 +420,7 @@ async function planPng(f, w = 1100) {
   g.drawImage(img, 0, 0, w, h); g.lineWidth = 6; g.font = 'bold 30px sans-serif';
   if (f.map.route.length > 1) { g.strokeStyle = '#7a3fd1'; g.setLineDash([22, 12]); g.beginPath(); f.map.route.forEach((p, i) => i ? g.lineTo(X(p.x), Y(p.y)) : g.moveTo(X(p.x), Y(p.y))); g.stroke(); g.setLineDash([]); }
   f.map.work.forEach(r => { g.strokeStyle = '#d93025'; g.fillStyle = 'rgba(217,48,37,.12)'; g.fillRect(X(r.x), Y(r.y), X(r.w), Y(r.h)); g.strokeRect(X(r.x), Y(r.y), X(r.w), Y(r.h)); g.fillStyle = '#d93025'; g.fillRect(X(r.x), Y(r.y) - 40, 150, 40); g.fillStyle = '#fff'; g.fillText('작업위치', X(r.x) + 10, Y(r.y) - 10); });
-  [['signal', '신호수', '#b36b00'], ['director', '작업지휘자', '#11845b']].forEach(([k, l, c]) => f.map[k].forEach(p => { const tw = g.measureText(l).width + 30; g.fillStyle = c; g.beginPath(); g.roundRect ? g.roundRect(X(p.x) - tw / 2, Y(p.y) - 22, tw, 44, 22) : g.rect(X(p.x) - tw / 2, Y(p.y) - 22, tw, 44); g.fill(); g.fillStyle = '#fff'; g.fillText(l, X(p.x) - tw / 2 + 15, Y(p.y) + 11); }));
+  MAP_PINS.forEach(([k, l0, c]) => (f.map[k] || []).forEach(p => { const l = k === 'equip' && f.machine ? f.machine : l0; const tw = g.measureText(l).width + 30; g.fillStyle = c; g.beginPath(); g.roundRect ? g.roundRect(X(p.x) - tw / 2, Y(p.y) - 22, tw, 44, 22) : g.rect(X(p.x) - tw / 2, Y(p.y) - 22, tw, 44); g.fill(); g.fillStyle = '#fff'; g.fillText(l, X(p.x) - tw / 2 + 15, Y(p.y) + 11); }));
   return new Promise((r, j) => { try { cv.toBlob(r, 'image/png'); } catch (e) { j(e); } });
 }
 /* 작업(변경)계획서 칸 위치 (표의 행,열 — 원본양식 REV.3 기준). 값이 함수면 '작업 구분' 줄처럼 문단 단위로 바꿈 */
@@ -508,5 +509,5 @@ function pwScreen(root, onDone, voluntary) {
   root.querySelector('#pwOut').onclick = async () => { await Auth.logout(); location.reload(); };
 }
 
-window.SP = { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, loadTemplate, mapImage, dailyCells, dailySheet, equipCells, planPng, exportDaily, exportEquip, loginScreen, pwScreen, headerWho };
+window.SP = { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, loadTemplate, mapImage, dailyCells, dailySheet, equipCells, planPng, exportDaily, exportEquip, loginScreen, pwScreen, headerWho };
 })();

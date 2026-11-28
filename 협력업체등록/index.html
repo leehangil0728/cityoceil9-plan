@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202611280906';
+window.APP_V='202611281008';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -22,7 +22,7 @@ window.APP_V='202611280906';
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시티오 Safety Work Plan · 협력업체</title>
-<link rel="stylesheet" href="common.css?v=202611280906">
+<link rel="stylesheet" href="common.css?v=202611281008">
 <style>
 /* VOICE: 협력업체가 휴대폰으로 빠르게 — 종이 양식 순서 그대로, 반복은 버튼 하나로
    IDEA: 명일 안전작업계획서·작업(변경)계획서 결재판
@@ -50,10 +50,10 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;p
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202611280906"></script>
-<script src="common.js?v=202611280906"></script>
-<script src="print.js?v=202611280906"></script>
-<script src="attach.js?v=202611280906"></script>
+<script src="config.js?v=202611281008"></script>
+<script src="common.js?v=202611281008"></script>
+<script src="print.js?v=202611281008"></script>
+<script src="attach.js?v=202611281008"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -189,7 +189,7 @@ function renderEquip() {
     ${CHECKS.map((c, i) => `<tr><td>${i + 1}. ${U.esc(c)}</td><td style="width:140px">${chips('checks.' + i, ['양호', '불량'], '불량')}</td></tr>`).join('')}</tbody></table>
     ${editable() ? '<button class="sm" data-allgood="1" style="margin-top:8px">모두 양호</button>' : ''}</div>
   <div class="card"><h2>작업계획도</h2><p class="hint" style="margin:0">배치도에 작업위치·신호수·작업지휘자·장비이동경로를 표시하세요. 속도제한 20km/h 이하.</p>
-    <p class="mut ${mc('map.work')}" style="margin:6px 0 0">작업위치 ${f.map.work.length} · 신호수 ${f.map.signal.length} · 작업지휘자 ${f.map.director.length} · 이동경로 ${f.map.route.length}점</p></div>
+    <p class="mut ${mc('map.work')}" style="margin:6px 0 0">작업위치 ${f.map.work.length} · ${SP.MAP_PINS.map(([k, l]) => `${l} ${(f.map[k] || []).length}`).join(' · ')} · 이동경로 ${f.map.route.length}점</p></div>
   ${attCard()}
   ${status() === 'draft' && !admin ? '<p style="text-align:right"><button class="sm warn" data-deleq="1">이 작업계획서 삭제</button></p>' : ''}${lists()}`;
 }
@@ -244,8 +244,8 @@ function renderMap() {
     map.render(equipShapes(form, ed, () => { autosave(); render(); }));
     if (ed) {
       map.draw(mapMode === 'rect' ? 'rect' : 'point', s => { if (s.t === 'rect') form.map.work.push(s); else form.map[mapMode].push({ x: s.x, y: s.y }); if (s.t === 'rect' && !form.place) form.place = s.z; autosave(); render(); });
-      $('tools').innerHTML = [['rect', '작업위치(끌기)'], ['signal', '신호수(누르기)'], ['director', '작업지휘자(누르기)'], ['route', '이동경로(차례로 누르기)']].map(([m, l]) => `<button class="${mapMode === m ? 'on' : ''}" data-mode="${m}">${l}</button>`).join('') + (form.map.route.length ? '<button data-clrroute="1">경로 지우기</button>' : '');
-      $('hint').textContent = { rect: '작업 구간을 끌어서 그리세요', signal: '신호수 위치를 누르세요', director: '작업지휘자 위치를 누르세요', route: '장비 이동경로를 순서대로 누르세요' }[mapMode]; $('hint').className = 'hint on';
+      $('tools').innerHTML = [['rect', '작업위치(끌기)', '#d93025'], ...SP.MAP_PINS.map(([k, l, c]) => [k, l, c]), ['route', '이동경로(차례로)', '#7a3fd1']].map(([m, l, c]) => `<button class="${mapMode === m ? 'on' : ''}" data-mode="${m}"><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${c};margin-right:4px"></i>${l}</button>`).join('') + (form.map.route.length ? '<button data-clrroute="1">경로 지우기</button>' : '');
+      $('hint').textContent = { rect: '작업 구간을 끌어서 그리세요', signal: '신호수 위치를 누르세요', guide: '유도원 위치를 누르세요', director: '작업지휘자 위치를 누르세요', equip: '장비가 서는 위치를 누르세요', route: '장비 이동경로를 순서대로 누르세요' }[mapMode] + ' · 잘못 찍은 표시는 옆의 ×로 지웁니다'; $('hint').className = 'hint on';
     } else { map.draw(null); $('tools').innerHTML = ''; $('hint').textContent = ''; }
   }
 }

@@ -119,11 +119,14 @@ async function xlsxPage(zip, sheetPath, values, opt = {}) {
         const ln = deep(sp, 'ln')[0], noLn = !ln || c1(ln, 'noFill'), geom = at(deep(sp, 'prstGeom')[0], 'prst', 'rect');
         const fill = c1(c1(sp, 'spPr'), 'solidFill') ? '#fff' : 'transparent';
         if (!paras.some(x => x.t) && noLn) return;
-        shapes += `<div class="xs" style="left:${p.x}pt;top:${p.y}pt;width:${p.w}pt;min-height:${p.h}pt;background:${fill};${noLn ? '' : 'border:.6pt solid #000;'}${geom === 'roundRect' ? 'border-radius:4pt;' : ''}">${paras.map(x => `<div style="font-size:${(x.sz * k).toFixed(2)}pt;${x.b ? 'font-weight:700;' : ''}text-align:${{ ctr: 'center', r: 'right' }[x.al] || 'left'}">${esc(x.t) || '&nbsp;'}</div>`).join('')}</div>`;
+        shapes += `<div class="xs" style="left:${p.x}pt;top:${p.y}pt;width:${p.w}pt;height:${p.h}pt;overflow:hidden;background:${fill};${noLn ? '' : 'border:.6pt solid #000;'}${geom === 'roundRect' ? 'border-radius:4pt;' : ''}">${paras.map(x => `<div style="font-size:${(x.sz * k).toFixed(2)}pt;${x.b ? 'font-weight:700;' : ''}text-align:${{ ctr: 'center', r: 'right' }[x.al] || 'left'}">${esc(x.t) || '&nbsp;'}</div>`).join('')}</div>`;
       });
     }
   }
-  return `<div class="pp-page" style="width:210mm;height:296mm;padding:${mg('top')}pt ${mg('right')}pt 0 ${mg('left')}pt"><div class="pp-wrap" style="position:relative;width:${(natW * k).toFixed(1)}pt">${h}${shapes}</div>${opt.foot ? `<div class="pp-foot">${opt.foot}</div>` : ''}</div>`;
+  // 양식의 인쇄 설정(가운데 맞춤)을 따름
+  const po = c1(W, 'printOptions'), hC = at(po, 'horizontalCentered', '0') === '1', vC = at(po, 'verticalCentered', '0') === '1';
+  const offY = vC ? Math.max(0, (availH - natH * k) / 2) : 0;
+  return `<div class="pp-page" style="width:210mm;height:296mm;padding:${mg('top')}pt ${mg('right')}pt 0 ${mg('left')}pt"><div class="pp-wrap" style="position:relative;width:${(natW * k).toFixed(1)}pt;${hC ? 'margin-left:auto;margin-right:auto;' : ''}${offY ? `margin-top:${offY.toFixed(1)}pt;` : ''}">${h}${shapes}</div>${opt.foot ? `<div class="pp-foot">${opt.foot}</div>` : ''}</div>`;
 }
 
 /* ═════════ 파워포인트 슬라이드 → HTML ═════════ */
@@ -168,7 +171,7 @@ async function pptxPage(zip, slidePath, values, opt = {}) {
       }
       if (!box) continue;
       const pos = `left:${mm(box.x)};top:${mm(box.y)};width:${mm(box.w)};height:${mm(box.h)}`;
-      if (n.localName === 'pic') { const b = deep(n, 'blip')[0]; if (opt.onlyImages && b && !opt.onlyImages.includes((rels[b.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed')] || '').split('/').pop())) continue; const u = b ? await imgUrl(b.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed')) : ''; if (u) out += `<img class="ps" src="${u}" style="${pos}" alt="">`; continue; }
+      if (n.localName === 'pic') { const b = deep(n, 'blip')[0]; if (opt.onlyImages && b && !opt.onlyImages.includes((rels[b.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed')] || '').split('/').pop())) continue; const u = b ? await imgUrl(b.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed')) : ''; if (u) { const nm = b ? (rels[b.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed')] || '').split('/').pop() : ''; out += `<img class="ps"${opt.images && opt.images[nm] ? ' data-fit="1"' : ''} src="${u}" style="${pos}" alt="">`; } continue; }
       if (n.localName === 'graphicFrame') {
         const tbl = deep(n, 'tbl')[0]; if (!tbl) continue;
         const cols = deep(c1(tbl, 'tblGrid'), 'gridCol').map(g => +g.getAttribute('w'));
@@ -222,13 +225,25 @@ const CSS = `#__print{font-family:"Malgun Gothic","맑은 고딕","Apple SD Goth
 #__print table.pt td{overflow:hidden;word-break:keep-all;overflow-wrap:anywhere}
 #__print .rkp{color:#d00;font-weight:700}
 #__print .pp-foot{position:absolute;left:8mm;right:8mm;bottom:1.2mm;font-size:6pt;color:#777;text-align:right}
+#__print .pp-slide{max-height:296.6mm}
+#__print .pp-slide .pp-foot{top:1.2mm;bottom:auto;text-align:center;font-size:5.5pt}
 @page{size:A4 portrait;margin:0}`;
 function stage(html) {
   let st = document.getElementById('__printcss'); if (!st) { st = document.createElement('style'); st.id = '__printcss'; st.textContent = CSS; document.head.appendChild(st); }
   let box = document.getElementById('__print'); if (!box) { box = document.createElement('div'); box.id = '__print'; document.body.appendChild(box); }
   box.innerHTML = html;
   // 칸보다 글이 길면 글자를 줄여서 칸 안에 맞춤
-  box.querySelectorAll('.xc.w, table.pt td').forEach(el => { let n = 0; const cs = el.querySelectorAll('span'); while (el.scrollHeight > el.clientHeight + 1 && n++ < 14) cs.forEach(s => { const f = parseFloat(getComputedStyle(s).fontSize); if (f > 5) s.style.fontSize = (f * 0.9) + 'px'; }); });
+  box.querySelectorAll('.xc.w, table.pt td, div.xs').forEach(el => { let n = 0; const cs = el.querySelectorAll('span, div[style*="font-size"]'); while ((el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1) && n++ < 14) cs.forEach(s => { const f = parseFloat(getComputedStyle(s).fontSize); if (f > 5) s.style.fontSize = (f * 0.9) + 'px'; }); });
+  // 한 줄 칸(줄바꿈 없음)도 칸보다 길면 글자를 줄임 — 옆 칸으로 넘쳐 겹치지 않게
+  box.querySelectorAll('.xc:not(.w)').forEach(el => { const s = el.querySelector('span'); if (!s) return; let n = 0; while (s.offsetWidth > el.clientWidth + 1 && n++ < 10) { const f = parseFloat(getComputedStyle(s).fontSize); if (f <= 5) break; s.style.fontSize = (f * 0.92) + 'px'; } });
+  // 바꿔 넣은 그림(작업계획도)이 위쪽 제목 칸을 덮으면, 제목 아래로 내리고 그 틀 안에 비율 맞춰 넣음
+  box.querySelectorAll('img[data-fit]').forEach(img => {
+    const page = img.closest('.pp-page'), pr = page.getBoundingClientRect(), z = pr.width / page.offsetWidth || 1;
+    const ir = img.getBoundingClientRect(); let top = ir.top;
+    page.querySelectorAll('td, .ps:not(img)').forEach(el => { if (!el.innerText || !el.innerText.trim()) return; const r = el.getBoundingClientRect(); if (r.top < ir.top + 4 && r.bottom > ir.top && r.bottom < ir.top + ir.height / 3 && r.right > ir.left && r.left < ir.right) top = Math.max(top, r.bottom + 1); });
+    if (top > ir.top) { img.style.top = ((top - pr.top) / z) + 'px'; img.style.height = ((ir.bottom - top) / z) + 'px'; }
+    img.style.objectFit = 'contain';
+  });
   return box;
 }
 /* 인쇄 미리보기: 양식을 만드는 데 1~2초 걸려 클릭 직후가 아니게 되면 휴대폰·앱 안 브라우저는 window.print()를 무시함
