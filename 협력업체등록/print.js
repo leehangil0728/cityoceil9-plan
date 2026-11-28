@@ -271,14 +271,22 @@ async function printDaily(form, meta, opt = {}) {
   let html = await xlsxPage(zip, path, v, { foot: stamp() + (meta.status ? ' · ' + meta.status : '') });
   // 2쪽: 배치도 작업 구간
   if (opt.withMap !== false && form.items.some(i => (i.regions || []).length)) {
-    const png = await dailyMapPng(form, meta);
-    html += `<div class="pp-page" style="width:210mm;height:296mm;padding:15mm 10mm"><div style="font-size:15pt;font-weight:700;text-align:center;margin-bottom:4mm">작업 구간 배치도 — ${U.esc(meta.company)} · ${U.esc(meta.date)}</div><img src="${png}" style="width:100%;border:.6pt solid #000" alt=""><div style="font-size:9pt;margin-top:3mm">${form.items.filter(i => (i.regions || []).length).map((i, n) => `<div>${form.items.indexOf(i) + 1}. ${U.esc(i.loc)} ${U.esc(i.sub)} — ${U.esc((i.content || '').split('\n')[0])}</div>`).join('')}</div><div class="pp-foot">${stamp()}</div></div>`;
+    let mapHtml;
+    try { mapHtml = `<img src="${await dailyMapPng(form, meta)}" style="width:100%;border:.6pt solid #000" alt="">`; }
+    catch (e) { console.warn('배치도 그림 변환 실패 → HTML로 그림', e); mapHtml = await dailyMapHtml(form, meta); }
+    html += `<div class="pp-page" style="width:210mm;height:296mm;padding:15mm 10mm"><div style="font-size:15pt;font-weight:700;text-align:center;margin-bottom:4mm">작업 구간 배치도 — ${U.esc(meta.company)} · ${U.esc(meta.date)}</div>${mapHtml}<div style="font-size:9pt;margin-top:3mm">${form.items.filter(i => (i.regions || []).length).map((i, n) => `<div>${form.items.indexOf(i) + 1}. ${U.esc(i.loc)} ${U.esc(i.sub)} — ${U.esc((i.content || '').split('\n')[0])}</div>`).join('')}</div><div class="pp-foot">${stamp()}</div></div>`;
   }
   return go(stage(html), opt.dry);
 }
+// 그림판(canvas)을 못 쓰는 PC용: 배치도 그림 위에 구간 상자를 겹쳐 그림(인쇄 결과는 같음)
+async function dailyMapHtml(form, meta) {
+  const img = await SP.mapImage();
+  const box = form.items.map((it, i) => { const hi = SP.Risk.item(it, meta.company, meta.date).hi.length, c = hi ? '#d93025' : SP.COLORS[i % 10];
+    return (it.regions || []).map(r => `<div style="position:absolute;left:${r.x}%;top:${r.y}%;width:${r.w}%;height:${r.h}%;box-sizing:border-box;border:${hi ? 2.4 : 1.6}pt solid ${c};background:${hi ? 'rgba(217,48,37,.25)' : 'rgba(255,255,255,.15)'}"><span style="position:absolute;left:0;top:0;background:${c};color:#fff;font:700 9pt sans-serif;padding:0 3pt">${i + 1}${hi ? ' 상등급' : ''}</span></div>`).join(''); }).join('');
+  return `<div style="position:relative;border:.6pt solid #000;line-height:0"><img src="${img.src}" style="width:100%;display:block" alt="">${box}</div>`;
+}
 async function dailyMapPng(form, meta, w = 1400) {
-  const img = new Image(); img.src = 'map.jpg';
-  await (img.decode ? img.decode().catch(() => new Promise(r => { img.onload = r; })) : new Promise(r => { img.onload = r; }));
+  const img = await SP.mapImage();
   const h = Math.round(w * img.naturalHeight / img.naturalWidth), cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   const g = cv.getContext('2d'), X = v => v / 100 * w, Y = v => v / 100 * h;
   g.drawImage(img, 0, 0, w, h); g.font = 'bold 30px sans-serif';

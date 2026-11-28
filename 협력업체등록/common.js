@@ -293,11 +293,20 @@ function equipShapes(f, editable, onChange) {
 /* ── 원본 양식으로 내보내기 ─────────────────────── */
 // 양식은 templates.js(엑셀·PPT를 글자로 바꿔 담은 스크립트)에서 먼저 읽음 — 회사 PC 보안 프로그램이
 // 웹에서 .xlsx/.pptx 받기를 막아 'Failed to fetch'가 나는 경우가 있어서. 안 되면 원본 파일을 직접 받음
-let tplLoading = null;
-function loadTemplatesJs() {
-  if (window.TEMPLATES) return Promise.resolve(true);
-  if (!tplLoading) tplLoading = new Promise(res => { const s = document.createElement('script'); s.src = 'templates.js?v=' + (window.APP_V || Date.now()); s.onload = () => res(!!window.TEMPLATES); s.onerror = () => { tplLoading = null; res(false); }; document.head.appendChild(s); });
-  return tplLoading;
+const jsLoading = {};
+function loadJsOnce(file, ready) {
+  if (ready()) return Promise.resolve(true);
+  if (!jsLoading[file]) jsLoading[file] = new Promise(res => { const s = document.createElement('script'); s.src = file + '?v=' + (window.APP_V || Date.now()); s.onload = () => res(!!ready()); s.onerror = () => { delete jsLoading[file]; res(false); }; document.head.appendChild(s); });
+  return jsLoading[file];
+}
+const loadTemplatesJs = () => loadJsOnce('templates.js', () => window.TEMPLATES);
+// 배치도 그림: mapdata.js(글자로 담은 그림)를 쓰면 회사 보안 프로그램을 거쳐도 그림판(canvas)이 '다른 곳 그림'으로
+// 막히지 않음(Tainted canvases 오류 방지). 없으면 map.jpg
+async function mapImage() {
+  await loadJsOnce('mapdata.js', () => window.MAP_DATA);
+  const img = new Image(); img.src = window.MAP_DATA || 'map.jpg';
+  await (img.decode ? img.decode().catch(() => new Promise(r => { img.onload = r; img.onerror = r; })) : new Promise(r => { img.onload = r; img.onerror = r; }));
+  return img;
 }
 async function loadTemplate(name) {
   await loadTemplatesJs();
@@ -404,15 +413,14 @@ function pSet(doc, tc, text) {
   });
 }
 async function planPng(f, w = 1100) {
-  const img = new Image(); img.src = 'map.jpg';
-  await (img.decode ? img.decode().catch(() => new Promise(r => { img.onload = r; })) : new Promise(r => { img.onload = r; }));
+  const img = await mapImage();
   const h = Math.round(w * img.naturalHeight / img.naturalWidth), cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   const g = cv.getContext('2d'), X = v => v / 100 * w, Y = v => v / 100 * h;
   g.drawImage(img, 0, 0, w, h); g.lineWidth = 6; g.font = 'bold 30px sans-serif';
   if (f.map.route.length > 1) { g.strokeStyle = '#7a3fd1'; g.setLineDash([22, 12]); g.beginPath(); f.map.route.forEach((p, i) => i ? g.lineTo(X(p.x), Y(p.y)) : g.moveTo(X(p.x), Y(p.y))); g.stroke(); g.setLineDash([]); }
   f.map.work.forEach(r => { g.strokeStyle = '#d93025'; g.fillStyle = 'rgba(217,48,37,.12)'; g.fillRect(X(r.x), Y(r.y), X(r.w), Y(r.h)); g.strokeRect(X(r.x), Y(r.y), X(r.w), Y(r.h)); g.fillStyle = '#d93025'; g.fillRect(X(r.x), Y(r.y) - 40, 150, 40); g.fillStyle = '#fff'; g.fillText('작업위치', X(r.x) + 10, Y(r.y) - 10); });
   [['signal', '신호수', '#b36b00'], ['director', '작업지휘자', '#11845b']].forEach(([k, l, c]) => f.map[k].forEach(p => { const tw = g.measureText(l).width + 30; g.fillStyle = c; g.beginPath(); g.roundRect ? g.roundRect(X(p.x) - tw / 2, Y(p.y) - 22, tw, 44, 22) : g.rect(X(p.x) - tw / 2, Y(p.y) - 22, tw, 44); g.fill(); g.fillStyle = '#fff'; g.fillText(l, X(p.x) - tw / 2 + 15, Y(p.y) + 11); }));
-  return new Promise(r => cv.toBlob(r, 'image/png'));
+  return new Promise((r, j) => { try { cv.toBlob(r, 'image/png'); } catch (e) { j(e); } });
 }
 /* 작업(변경)계획서 칸 위치 (표의 행,열 — 원본양식 REV.3 기준). 값이 함수면 '작업 구분' 줄처럼 문단 단위로 바꿈 */
 function equipCells(form, meta) {
@@ -500,5 +508,5 @@ function pwScreen(root, onDone, voluntary) {
   root.querySelector('#pwOut').onclick = async () => { await Auth.logout(); location.reload(); };
 }
 
-window.SP = { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, loadTemplate, dailyCells, dailySheet, equipCells, planPng, exportDaily, exportEquip, loginScreen, pwScreen, headerWho };
+window.SP = { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, loadTemplate, mapImage, dailyCells, dailySheet, equipCells, planPng, exportDaily, exportEquip, loginScreen, pwScreen, headerWho };
 })();
