@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202611281646';
+window.APP_V='202611300642';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -22,7 +22,7 @@ window.APP_V='202611281646';
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시티오 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202611281646">
+<link rel="stylesheet" href="common.css?v=202611300642">
 <style>
 /* VOICE: 협력업체가 휴대폰으로 빠르게 — 종이 양식 순서 그대로, 반복은 버튼 하나로
    IDEA: 명일 안전작업계획서·작업(변경)계획서 결재판
@@ -50,10 +50,10 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;p
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202611281646"></script>
-<script src="common.js?v=202611281646"></script>
-<script src="print.js?v=202611281646"></script>
-<script src="attach.js?v=202611281646"></script>
+<script src="config.js?v=202611300642"></script>
+<script src="common.js?v=202611300642"></script>
+<script src="print.js?v=202611300642"></script>
+<script src="attach.js?v=202611300642"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -68,7 +68,7 @@ function shell() {
   if (admin) {
     SP.headerWho({ name: admin.name }, `<button id="backAdm">← 당사 화면</button>`);
     $('subT').textContent = '당사 직접 수정';
-    $('backAdm').onclick = () => { location.href = 'admin.html'; };
+    $('backAdm').onclick = () => { flushSave(); location.href = `admin.html?tab=reg&kind=${tab === 'equip' ? 'equip' : 'daily'}&date=${date}${tab === 'equip' ? (eqId && doc && doc.coKey ? '&sel=' + encodeURIComponent(eqId) : '') : '&sel=' + encodeURIComponent(me.key)}`; };
     document.title = `${C.appName} · 당사 직접 수정 · ${me.name}`;
   } else { SP.headerWho(me); $('subT').textContent = '협력업체 · ' + me.name; document.title = C.appName + ' · ' + me.name; }
   root.innerHTML = `${admin ? `<div class="adminbar">당사 직접 수정 — ${U.esc(me.name)} · 고친 뒤 아래 ‘당사 수정 저장’을 누르면 기록이 남습니다</div>` : ''}
@@ -172,7 +172,7 @@ function renderEquip() {
     const ids = Object.keys(eqList).sort((a, b) => ((eqList[b].form || {}).from || '').localeCompare((eqList[a].form || {}).from || ''));
     $('form').innerHTML = `<div class="card"><h2>작업(변경)계획서 <small>장비별로 1장</small></h2><div class="list">
       ${ids.length ? ids.map(id => { const e = eqList[id], f = e.form || {}; return `<div class="it"><span><b>${U.esc(f.machine || '장비명 없음')}</b> ${U.esc(f.regNo || '')} <span class="tag">${U.esc(f.from || '')} ~ ${U.esc(f.to || '')}</span> ${badge(e.state && e.state.status)}${e.form ? Risk.badges(Risk.equip(SP.normEquip(e.form), me.name, date)) : ''}</span><span><button class="sm" data-open="${id}">열기</button>${admin ? '' : ` <button class="sm" data-copyeq="${id}">복사해서 새로</button>`}</span></div>`; }).join('') : '<p class="empty">아직 작성한 작업계획서가 없습니다.</p>'}
-      </div>${admin ? '' : '<button class="pri" data-neweq="1" style="margin-top:10px">+ 새 작업계획서</button>'}</div>`;
+      </div><button class="pri" data-neweq="1" style="margin-top:10px">+ 새 작업계획서${admin ? '(당사 작성)' : ''}</button></div>`;
     return;
   }
   if (!form) { $('form').innerHTML = '<div class="card"><p class="mut" style="margin:0">작업계획서를 불러오는 중…</p></div>'; return; }   // 서버 자료가 오기 전
@@ -406,6 +406,7 @@ async function act_(name) {
     const s = doc && doc.state ? doc.state : { status: 'draft' };
     const upd = { [P + '/form']: form, [P + '/state']: { ...s, hdcEditedAt: now, hdcEditedBy: admin.name }, ...log('당사 직접수정', r, { changes: d.slice(0, 30).map(x => `${x.label}: ${x.before || ''} → ${x.after || ''}`).join('\n') }) };
     if (tab === 'equip' && (!doc || !doc.coKey)) { upd[P + '/coKey'] = me.key; upd[P + '/company'] = me.name; }
+    if (tab === 'daily') upd[`coIndex/${me.key}/${date}`] = true;   // 업체 ‘제출 내역’에도 보이게
     if (doc && doc.orig && (s.status === 'editing' || s.status === 'change')) upd[P + '/orig'] = doc.orig;   // 업체 수정 비교 기준 유지
     await DB.update(upd); U.toast('당사 수정을 저장했습니다');
   }
@@ -514,6 +515,7 @@ function pickFav() {
     admin = { name: r.name, no: r.no };
     if (Q.get('date')) date = Q.get('date');
     if (Q.get('eq')) { tab = 'equip'; eqId = Q.get('eq'); }
+    else if (Q.get('neweq')) { tab = 'equip'; eqId = DB.key(); preset = blankEquip(date); }   // 당사가 ‘등록’에서 새 작업(변경)계획서 작성
     done({ kind: 'co', key: Q.get('co'), name: co.name, uid: r.uid });
     return;
   }
