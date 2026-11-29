@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202611300642';
+window.APP_V='202611300652';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -22,7 +22,7 @@ window.APP_V='202611300642';
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시티오 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202611300642">
+<link rel="stylesheet" href="common.css?v=202611300652">
 <style>
 /* VOICE: 당사 안전관리자의 아침 점검판 — 누가 냈고 무엇이 확정·승인대기인지, 어디가 위험한지 한눈에
    IDEA: 현장 상황판(배치도 + 업체별 상태 표 + 승인함)
@@ -75,10 +75,10 @@ main.wide{grid-template-columns:1fr}main.wide .side{display:none}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202611300642"></script>
-<script src="common.js?v=202611300642"></script>
-<script src="print.js?v=202611300642"></script>
-<script src="attach.js?v=202611300642"></script>
+<script src="config.js?v=202611300652"></script>
+<script src="common.js?v=202611300652"></script>
+<script src="print.js?v=202611300652"></script>
+<script src="attach.js?v=202611300652"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, CHECKS, SURVEY, normDaily, normEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -218,7 +218,11 @@ function renderDay() {
     ${dong ? `<div class="chips sm" style="flex-wrap:wrap;margin-top:8px;max-height:110px;overflow:auto">${[['', '전체층']].concat(SP.floorList(dong).map(n => [String(n), SP.floorLabel(n)])).map(([v, l]) => { const n = v === '' ? all.filter(inDong).length : all.filter(x => inDong(x) && onFloor(x, +v)).length; return `<button type="button" class="${String(floorSel == null ? '' : floorSel) === v ? 'on' : ''}" data-floor="${v}" style="${n ? 'font-weight:700' : 'opacity:.45'}">${l}${n ? ` <small>${n}</small>` : ''}</button>`; }).join('')}</div>` : ''}
     ${dong && SP.DONG_HO[dong] ? `<div class="chips sm" style="flex-wrap:wrap;margin-top:6px">${[['', '전체호']].concat(Array.from({ length: SP.DONG_HO[dong] }, (_, i) => [String(i + 1), (i + 1) + '호'])).map(([v, l]) => { const n = v === '' ? all.filter(inDong).length : all.filter(x => inDong(x) && onHo(x, +v)).length; return `<button type="button" class="${String(hoSel == null ? '' : hoSel) === v ? 'on' : ''}" data-ho="${v}" style="${n ? 'font-weight:700' : 'opacity:.45'}">${l}${n ? ` <small>${n}</small>` : ''}</button>`; }).join('')}</div>` : ''}
     ${`<table class="t" style="margin-top:10px"><thead><tr><th>업체</th><th>위치</th><th>층</th><th>호</th><th>세부공종 · 작업 내용</th><th>인원</th><th>위험</th></tr></thead><tbody>${shown.map(x => `<tr class="click ${sel === x.k ? 'sel' : ''}" data-sel="${x.k}"><td><b>${U.esc(x.name)}</b>${x.st === 'draft' ? ' <span class="tag">작성중</span>' : ''}</td><td>${U.esc(x.it.loc)}</td><td>${U.esc(SP.itemFloor(x.it)) || '<span class="mut">-</span>'}</td><td>${U.esc(x.hoTxt) || '<span class="mut">-</span>'}</td><td><b>${U.esc(x.it.sub)}</b> <span class="sm">${U.esc(x.it.content)}</span></td><td>${U.esc(x.it.workers)}</td><td>${x.rk.hi.length ? '<span class="rk hi">상등급</span>' : ''}${x.rk.hr.length ? '<span class="rk hr">고위험</span>' : ''}</td></tr>`).join('') || `<tr><td colspan="7" class="empty">${dong ? `${U.esc(dong)} ${floorSel == null ? '' : SP.floorLabel(floorSel) + ' '}${hoSel == null ? '' : hoSel + '호 '}에 등록된 작업이 없습니다` : `${date} 등록된 작업이 없습니다`}</td></tr>`}</tbody></table>${noFloor ? `<p class="hint" style="margin:6px 0 0">층·호를 적지 않은 작업 ${noFloor}건은 ‘전체층’·‘전체호’에서 보입니다.</p>` : ''}`}</div>`;
-  $('main').innerHTML = `${wxHtml()}${dongHtml}`;
+  const coHtml = `<div class="card"><h2>${date} (${U.dow(date)}) 업체별 작성 내용 <small>업체를 누르면 배치도에 그 업체 작업만 · 아래에 작성 내용 · 다시 누르면 전체</small></h2><table class="t"><thead><tr><th>업체</th><th>상태</th><th>작업</th><th>인원</th><th>장비</th><th>위험</th></tr></thead><tbody>
+    ${rows.map(r => { const ne = eqActive().filter(([, e]) => e.coKey === r.k && (e.state || {}).status !== 'cancelled').length; return `<tr class="click ${sel === r.k ? 'sel' : ''}" data-sel="${r.k}"><td><b>${U.esc(r.name)}</b></td><td>${r.st === 'none' ? '<span class="tag">미제출</span>' : badge(r.st)}${reviewTag(r.p)}</td><td>${r.f ? r.f.items.filter(i => i.content || i.sub).length + '건' : '-'}</td><td>${r.f ? r.workers + '명' : '-'}</td><td>${ne ? ne + '대' : '-'}</td><td>${r.risks.some(x => x.hi.length) ? '<span class="rk hi">상등급</span>' : ''}${r.risks.some(x => x.hr.length) ? '<span class="rk hr">고위험</span>' : ''}</td></tr>`; }).join('') || '<tr><td colspan="6" class="empty">등록된 업체가 없습니다. ‘계정 관리’에서 업체를 등록하세요.</td></tr>'}
+  </tbody></table></div><div id="detail"></div>`;
+  $('main').innerHTML = `${wxHtml()}${dongHtml}${coHtml}`;
+  if (sel && companies[sel] || sel && plans[sel]) { const p = plans[sel] || {}; $('detail').innerHTML = dailyDetail(sel, p); if (p.form) loadAtt(`attach/d/${date}/${sel}`); }
   // 배치도: 확정·승인대기·수정 중·작성중 작업 구간 + 장비 작업계획도 + 상등급 위치(빨강)
   const shapes = hiZoneShapes(date), legend = [];
   // ── 배치도 보기 고르기: 문서(전체·명일·작업변경) / 업체별 / 장비별 ──
@@ -342,9 +346,33 @@ function renderReg() {
   const coOpts = Object.entries(companies).sort((a, b) => (a[1].name || '').localeCompare(b[1].name || '')).map(([k, c]) => `<option value="${k}" ${regKind === 'daily' && sel === k ? 'selected' : ''}>${U.esc(c.name)}</option>`).join('');
   const head = `<div class="card"><h2>계획서 등록 <small>당사가 업체 대신 작성하거나, 업체가 낸 계획서를 열어 확인·수정·인쇄</small></h2>
     <div class="chips" style="margin-bottom:10px">${[['daily', '명일 안전작업계획서'], ['equip', '작업(변경)계획서']].map(([v, l]) => `<button type="button" data-regkind="${v}" class="${regKind === v ? 'on' : ''}">${l}</button>`).join('')}</div>
-    <div class="g"><label class="s2">업체<select id="regCo"><option value="">업체 선택</option>${coOpts}</select></label><span class="s2" style="align-self:end"><button class="pri" data-regnew="1">${regKind === 'daily' ? `${date} 명일 안전작업계획서 작성` : '새 작업(변경)계획서 작성'}</button></span></div>
-    <p class="hint" style="margin:6px 0 0">${regKind === 'daily' ? '이미 낸 업체를 고르면 그 계획서가 열립니다. 당사가 작성해 저장하면 ‘작성중’으로 남고, 업체 화면에도 바로 보여 업체가 확인·확정합니다.' : '사용 시작일은 위 날짜로 채워집니다. 저장하면 업체의 작업(변경)계획서 목록에도 바로 보입니다.'}</p></div>`;
+    <div class="g"><label class="s2">업체<select id="regCo"><option value="">업체 선택</option>${coOpts}</select></label><span class="s2" style="align-self:end;display:flex;gap:8px;flex-wrap:wrap"><button class="pri" data-regnew="1">${regKind === 'daily' ? `${date} 명일 안전작업계획서 작성` : '새 작업(변경)계획서 작성'}</button><button data-regcopy="1" title="이 업체가 전에 낸 계획서를 골라 그대로 가져와 작성">📋 이전 내용 복사</button></span></div>
+    <p class="hint" style="margin:6px 0 0">${regKind === 'daily' ? '이미 낸 업체를 고르면 그 계획서가 열립니다. ‘이전 내용 복사’는 그 업체가 전에 낸 날짜를 골라 작업·책임자·장비·배치도 구간을 그대로 가져옵니다. 당사가 작성해 저장하면 ‘작성중’으로 남고, 업체 화면에도 바로 보여 업체가 확인·확정합니다.' : '사용 시작일은 위 날짜로 채워집니다. ‘이전 내용 복사’는 그 업체의 예전 작업(변경)계획서를 골라 새 계획서로 가져옵니다(사용기간·점검 결과는 새로 확인). 저장하면 업체의 작업(변경)계획서 목록에도 바로 보입니다.'}</p></div>`;
   regKind === 'daily' ? regDaily(head) : regEquip(head);
+}
+/* 이전 내용 복사: 그 업체가 전에 낸 명일 계획서(날짜) 또는 작업(변경)계획서를 골라 새로 작성 화면으로 가져감 */
+async function pickCopy(co) {
+  const name = coName(co), daily = regKind === 'daily';
+  let rows = [];
+  if (daily) {
+    const idx = await DB.get('coIndex/' + co) || {};
+    const ds = Object.keys(idx).filter(d => d !== date).sort().reverse().slice(0, 15);
+    const docs = await Promise.all(ds.map(d => DB.get(`plans/${d}/${co}`)));
+    rows = ds.map((d, i) => [d, docs[i]]).filter(([, p]) => p && p.form).map(([d, p]) => { const f = normDaily(p.form), its = f.items.filter(i => i.sub || i.content);
+      return `<div class="it"><span><b>${d}</b> (${U.dow(d)}) ${badge((p.state || {}).status)} <span class="sm mut">${its.length}건 · ${f.items.reduce((s, i) => s + (+i.workers || 0), 0)}명 · ${U.esc(its.slice(0, 3).map(i => [i.loc, i.sub].filter(Boolean).join(' ')).join(', '))}</span></span><button class="sm pri" data-cp="${d}">가져오기</button></div>`; });
+  } else {
+    rows = Object.entries(equip).filter(([, e]) => e.coKey === co && e.form).sort((a, b) => (b[1].form.from || '').localeCompare(a[1].form.from || '')).slice(0, 20)
+      .map(([id, e]) => `<div class="it"><span><b>${U.esc(e.form.machine || '장비')}</b> ${U.esc(e.form.regNo || '')} <span class="tag">${U.esc(e.form.from || '')} ~ ${U.esc(e.form.to || '')}</span> ${badge((e.state || {}).status)} <span class="sm mut">${U.esc(e.form.place || '')}</span></span><button class="sm pri" data-cp="${id}">가져오기</button></div>`);
+  }
+  const exists = daily && plans[co] && plans[co].form;
+  const w = document.createElement('div'); w.className = 'modal';
+  w.innerHTML = `<div class="card"><h2>이전 내용 복사 <small>${U.esc(name)} · ${daily ? '명일 안전작업계획서' : '작업(변경)계획서'}</small></h2>
+    <p class="mut">${daily ? `고른 날짜의 작업·책임자·장비·배치도 구간·결재라인을 <b>${date}</b> 계획서로 가져옵니다.` : `고른 계획서를 복사해 <b>새 작업(변경)계획서</b>를 만듭니다. 사용기간은 ${date}로, 점검 결과는 비워서 가져옵니다.`} 가져온 뒤 바뀐 부분만 고치고 ‘당사 수정 저장’을 누르세요(저장 전에는 반영되지 않습니다).</p>
+    ${exists ? `<div class="notice rej">${U.esc(name)}은(는) ${date} 계획서가 이미 있습니다. 가져오면 화면의 내용이 바뀌고, 저장해야 기존 내용이 바뀝니다.</div>` : ''}
+    <div class="list" style="max-height:50vh;overflow:auto">${rows.join('') || `<p class="empty">복사할 이전 ${daily ? '명일 안전작업계획서' : '작업(변경)계획서'}가 없습니다.</p>`}</div><button class="wide" data-x="1" style="margin-top:10px">닫기</button></div>`;
+  document.body.appendChild(w);
+  w.onclick = e => { const b = e.target.closest('button'); if (!b) return; const cp = b.dataset.cp; w.remove(); if (!cp) return;
+    location.href = `index.html?hdc=1&co=${encodeURIComponent(co)}&date=${date}&${daily ? 'copyfrom' : 'copyeq'}=${encodeURIComponent(cp)}`; };
 }
 function regDaily(head) {
   const rows = dayRows();
@@ -521,6 +549,7 @@ async function onClick(e) {
     if (d.regkind) { regKind = d.regkind; sel = null; render(); return; }
     if (d.eqmode != null) { eqAllMode = d.eqmode === '1'; sel = null; render(); return; }
     if (d.regnew) { const co = $('regCo').value; if (!co) { U.toast('업체를 먼저 고르세요'); $('regCo').focus(); return; } location.href = `index.html?hdc=1&co=${encodeURIComponent(co)}&date=${date}${regKind === 'equip' ? '&neweq=1' : ''}`; return; }
+    if (d.regcopy) { const co = $('regCo').value; if (!co) { U.toast('복사할 업체를 먼저 고르세요'); $('regCo').focus(); return; } await pickCopy(co); return; }
     if (d.goreg) { const [k, dd] = d.goreg.split('|'); tab = 'reg'; regKind = 'daily'; sel = k; if (dd !== date) { date = dd; watchDay(); } render(); window.scrollTo(0, 0); return; }
     if (d.goeq) { tab = 'reg'; regKind = 'equip'; sel = d.goeq; eqAllMode = !eqActive().some(([i]) => i === d.goeq); render(); window.scrollTo(0, 0); return; }
     if (d.copymiss) { const names = dayRows().filter(r => r.st === 'none').map(r => r.name); const txt = `[${date}(${U.dow(date)}) 명일 안전작업계획서 미제출] ${names.join(', ')}`; try { await navigator.clipboard.writeText(txt); U.toast('복사했습니다 — 단톡방 등에 붙여 넣으세요'); } catch (x) { prompt('아래 글을 복사하세요', txt); } return; }

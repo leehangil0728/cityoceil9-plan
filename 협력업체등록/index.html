@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202611300642';
+window.APP_V='202611300652';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -22,7 +22,7 @@ window.APP_V='202611300642';
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시티오 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202611300642">
+<link rel="stylesheet" href="common.css?v=202611300652">
 <style>
 /* VOICE: 협력업체가 휴대폰으로 빠르게 — 종이 양식 순서 그대로, 반복은 버튼 하나로
    IDEA: 명일 안전작업계획서·작업(변경)계획서 결재판
@@ -50,10 +50,10 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;p
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202611300642"></script>
-<script src="common.js?v=202611300642"></script>
-<script src="print.js?v=202611300642"></script>
-<script src="attach.js?v=202611300642"></script>
+<script src="config.js?v=202611300652"></script>
+<script src="common.js?v=202611300652"></script>
+<script src="print.js?v=202611300652"></script>
+<script src="attach.js?v=202611300652"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -104,9 +104,9 @@ function open() {
 }
 const attOpt = () => ({ kind: tab, date, coKey: me.key, eqId, company: me.name });
 // 서버 내용 반영: 처음 열 때, 또는 잠긴 상태(확정·승인대기·취소)일 때만 덮어씀 — 작성 중 입력은 지키기
-let preset = null;
+let preset = null, copyIn = null;   // copyIn: 당사 ‘이전 내용 복사’로 가져온 지난 날짜 내용(기존 내용보다 먼저)
 function sync(norm) {
-  if (!form) { form = norm(doc.form || preset); preset = null; }
+  if (!form) { form = norm(copyIn || doc.form || preset); if (copyIn) U.toast('이전 내용을 가져왔습니다 — 확인·수정 후 ‘당사 수정 저장’을 누르세요'); copyIn = null; preset = null; }
   else if (!editable()) form = norm(doc.form);
   render();
 }
@@ -516,6 +516,14 @@ function pickFav() {
     if (Q.get('date')) date = Q.get('date');
     if (Q.get('eq')) { tab = 'equip'; eqId = Q.get('eq'); }
     else if (Q.get('neweq')) { tab = 'equip'; eqId = DB.key(); preset = blankEquip(date); }   // 당사가 ‘등록’에서 새 작업(변경)계획서 작성
+    else if (Q.get('copyeq')) {   // 당사 ‘이전 내용 복사’: 예전 작업(변경)계획서를 새 계획서로
+      const src = await DB.get('equip/' + Q.get('copyeq'));
+      tab = 'equip'; eqId = DB.key();
+      preset = src && src.form ? { ...U.clone(src.form), from: date, to: date, writeDate: U.iso(new Date()), checks: CHECKS.map(() => '') } : blankEquip(date);
+      if (src && src.form) setTimeout(() => U.toast('예전 작업(변경)계획서를 복사했습니다 — 사용기간·점검 결과를 확인하고 ‘당사 수정 저장’을 누르세요'), 600);
+    } else if (Q.get('copyfrom')) { copyIn = await DB.get(`plans/${Q.get('copyfrom')}/${Q.get('co')}/form`); }   // 지난 날짜 명일 계획서를 이 날짜로
+    // 새로고침해도 또 새로 만들거나 덮어쓰지 않게 주소에서 1회용 값 지우기
+    if (Q.get('neweq') || Q.get('copyeq') || Q.get('copyfrom')) { ['neweq', 'copyeq', 'copyfrom'].forEach(k => Q.delete(k)); history.replaceState(null, '', location.pathname + '?' + Q.toString()); }
     done({ kind: 'co', key: Q.get('co'), name: co.name, uid: r.uid });
     return;
   }
