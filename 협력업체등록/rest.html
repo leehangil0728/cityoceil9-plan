@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인 */
-window.APP_V='202611301741';
+window.APP_V='202611301803';
 (function(){
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -15,11 +15,15 @@ window.APP_V='202611301741';
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>휴게실 QR 체크 · 시티오 Safety Work Plan</title>
 <style>
-/* 근로자가 휴게실 QR을 찍으면 열리는 화면: 처음 한 번 등록 → 이후 QR만 찍으면 입실·퇴실 기록 */
+/* 근로자가 휴게실 QR을 찍으면 열리는 화면: 처음 한 번 등록 → 이후 QR만 찍으면 입실·퇴실 기록
+   한국어·中文·Tiếng Việt·English·Русский (휴대폰 언어로 자동, 위 단추로 바꿈 — 이 휴대폰에 기억) */
 *{box-sizing:border-box}
-body{margin:0;font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif;background:#f2f4f7;color:#1d2433}
-.wrap{max-width:440px;margin:0 auto;padding:18px 16px 40px}
+body{margin:0;font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo","Microsoft YaHei","PingFang SC",sans-serif;background:#f2f4f7;color:#1d2433}
+.wrap{max-width:440px;margin:0 auto;padding:14px 16px 40px}
 .brand{text-align:center;font-size:13px;color:#667085;font-weight:700}
+.langs{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:10px 0 4px}
+.langs button{border:1.5px solid #cfd5df;background:#fff;color:#1d2433;border-radius:999px;padding:7px 12px;font-size:15px;font-weight:700;min-height:40px}
+.langs button.on{background:#1d2433;color:#fff;border-color:#1d2433}
 .badge{display:inline-block;padding:6px 14px;border-radius:999px;font-weight:700;font-size:15px;color:#fff}
 .badge.in{background:#16a34a}.badge.out{background:#2563eb}
 .card{background:#fff;border-radius:16px;padding:22px 20px;margin-top:14px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
@@ -31,7 +35,7 @@ input[type=text],input[type=tel]{width:100%;font-size:18px;padding:13px 12px;bor
 input:focus{outline:none;border-color:#2563eb}
 .consent{margin-top:18px;background:#f6f8fb;border-radius:10px;padding:12px;font-size:13px;color:#4a5264;line-height:1.55}
 .consent label{display:flex;gap:8px;align-items:center;margin:10px 0 0;font-size:15px;color:#1d2433}
-.consent input{width:22px;height:22px}
+.consent input{width:22px;height:22px;flex:none}
 button.main{width:100%;margin-top:20px;font-size:19px;font-weight:700;padding:16px;border:0;border-radius:12px;background:#2563eb;color:#fff}
 button.main:disabled{opacity:.5}
 .err{color:#dc2626;font-weight:600;margin-top:12px;font-size:15px}
@@ -46,7 +50,7 @@ button.main:disabled{opacity:.5}
 .res-msg{margin-top:16px;font-size:16px;line-height:1.55;background:#f6f8fb;border-radius:10px;padding:12px}
 .stats{display:flex;gap:10px;margin-top:16px}
 .stat{flex:1;background:#f6f8fb;border-radius:10px;padding:12px 6px}
-.stat b{display:block;font-size:24px;margin-top:4px}
+.stat b{display:block;font-size:22px;margin-top:4px}
 .stat span{font-size:13px;color:#5b6475}
 .who{margin-top:18px;font-size:14px;color:#5b6475;text-align:center}
 .who a{color:#2563eb}
@@ -55,61 +59,163 @@ button.main:disabled{opacity:.5}
 </head>
 <body>
 <div class="wrap" id="app">
-  <div class="brand">시티오 Safety Work Plan · 휴게시간 기록</div>
-  <div class="center" style="margin-top:8px"><span id="typeBadge" class="badge hidden"></span></div>
+  <div class="brand" data-i="brand"></div>
+  <div class="langs" id="langs"></div>
+  <div class="center" style="margin-top:6px"><span id="typeBadge" class="badge hidden"></span></div>
 
-  <div id="loading" class="card center"><div class="spinner"></div><p class="sub" style="margin:0">처리 중입니다...</p></div>
+  <div id="loading" class="card center"><div class="spinner"></div><p class="sub" style="margin:0" data-i="loading"></p></div>
 
   <form id="reg" class="card hidden" autocomplete="on">
-    <h1>근로자 등록</h1>
-    <p class="sub">처음 한 번만 입력하면 됩니다.<br>다음부터는 QR만 찍으면 자동으로 기록됩니다.</p>
-    <label for="company">협력업체명</label>
+    <h1 data-i="regTitle"></h1>
+    <p class="sub" data-i="regSub"></p>
+    <label for="company" data-i="company"></label>
     <input type="text" id="company" maxlength="40" list="coList" required>
     <datalist id="coList"></datalist>
-    <label for="trade">공종</label>
-    <input type="text" id="trade" maxlength="30" placeholder="예: 철근, 형틀, 전기" required>
-    <label for="name">이름</label>
+    <label for="trade" data-i="trade"></label>
+    <input type="text" id="trade" maxlength="30" data-ph="tradePh" required>
+    <label for="name" data-i="name"></label>
     <input type="text" id="name" maxlength="20" required>
-    <label for="birthYear">출생연도 (4자리)</label>
-    <input type="tel" id="birthYear" inputmode="numeric" maxlength="4" placeholder="예: 1975" required>
-    <label for="phone4">휴대폰 번호 뒷자리 4자리</label>
-    <input type="tel" id="phone4" inputmode="numeric" maxlength="4" placeholder="동명이인 구분용" required>
+    <label for="birthYear" data-i="birth"></label>
+    <input type="tel" id="birthYear" inputmode="numeric" maxlength="4" data-ph="birthPh" required>
+    <label for="phone4" data-i="phone4"></label>
+    <input type="tel" id="phone4" inputmode="numeric" maxlength="4" data-ph="phone4Ph" required>
     <div class="consent">
-      <b>개인정보 수집·이용 동의</b><br>
-      · 수집 항목: 협력업체명, 공종, 이름, 출생연도, 휴대폰 뒷자리 4자리, 휴게실 입·퇴실 시각<br>
-      · 목적: 현장 근로자 휴게시간 기록 및 관리<br>
-      · 보유 기간: 공사 종료 시까지 (이후 파기)
-      <label><input type="checkbox" id="consent"> 위 내용에 동의합니다</label>
+      <b data-i="cTitle"></b><br>
+      · <span data-i="cItems"></span><br>
+      · <span data-i="cPurpose"></span><br>
+      · <span data-i="cKeep"></span>
+      <label><input type="checkbox" id="consent"> <span data-i="cAgree"></span></label>
     </div>
     <div id="regErr" class="err hidden"></div>
-    <button type="submit" class="main" id="regBtn">등록하기</button>
+    <button type="submit" class="main" id="regBtn"></button>
   </form>
 
   <div id="result" class="card center hidden"></div>
-  <p class="note">휴게시간에 대한 불이익은 없습니다.<br>보건관리자만 휴게시간 이행 여부 확인용으로 활용합니다.</p>
+  <p class="note" data-i="note"></p>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202611301741"></script>
-<script src="common.js?v=202611301741"></script>
+<script src="config.js?v=202611301803"></script>
+<script src="common.js?v=202611301803"></script>
 <script>
 /* 저장 위치(Firebase): rest/rooms/{코드} 휴게실 · rest/workers/{uid} 근로자 · rest/last/{uid} 마지막 기록 위치
    rest/log/{입실 날짜}/{uid}/{id} = { room, rn, in, out, st: open|done|missing|fixed, n, co, tr, age, p4 }
-   근로자는 로그인 없이 쓰므로 이 휴대폰을 ‘익명 계정’으로 구분(규칙: 자기 기록만 쓰고 읽음, 시각은 서버 시각) */
+   근로자는 로그인 없이 쓰므로 이 휴대폰을 ‘익명 계정’으로 구분(규칙: 자기 기록만 쓰고 읽음, 시각은 서버 시각)
+   저장 내용(업체·이름 등)은 근로자가 쓴 그대로, 화면 글만 언어별로 바뀜 */
+
+/* ── 화면 글: 언어별 ── */
+const T = {
+  ko: { label: '한국어', brand: '시티오 Safety Work Plan · 휴게시간 기록', in: '입실', out: '퇴실', qr: x => `${x} QR`, loading: '처리 중입니다...',
+    regTitle: '근로자 등록', regSub: '처음 한 번만 입력하면 됩니다.<br>다음부터는 QR만 찍으면 자동으로 기록됩니다.',
+    company: '협력업체명', trade: '공종', tradePh: '예: 철근, 형틀, 전기', name: '이름', birth: '출생연도 (4자리)', birthPh: '예: 1975', phone4: '휴대폰 번호 뒷자리 4자리', phone4Ph: '동명이인 구분용',
+    cTitle: '개인정보 수집·이용 동의', cItems: '수집 항목: 협력업체명, 공종, 이름, 출생연도, 휴대폰 뒷자리 4자리, 휴게실 입·퇴실 시각', cPurpose: '목적: 현장 근로자 휴게시간 기록 및 관리', cKeep: '보유 기간: 공사 종료 시까지 (이후 파기)', cAgree: '위 내용에 동의합니다',
+    regBtn: t => `등록하고 ${t} 기록`,
+    eCompany: '협력업체명을 입력해 주세요.', eTrade: '공종을 입력해 주세요.', eName: '이름을 입력해 주세요.', eBirth: '출생연도 4자리를 정확히 입력해 주세요. (예: 1975)', ePhone: '휴대폰 번호 뒷자리 4자리를 숫자로 입력해 주세요.', eConsent: '개인정보 수집·이용에 동의해야 등록할 수 있습니다.', eSave: '등록하지 못했습니다: ',
+    inDone: '입실 완료', alreadyIn: '이미 입실 처리되었습니다.', inMsg: '휴게가 끝나면 나가실 때 <b>퇴실 QR</b>을 꼭 찍어 주세요.', prevMissing: '※ 이전 휴게는 퇴실 QR이 없어 "미퇴실"로 남았습니다.',
+    outDone: '퇴실 완료', alreadyOut: '이미 퇴실 처리됨', thisRest: '이번 휴게', todayTotal: '오늘 총 휴게', inOut: (a, b) => `입실 ${a} → 퇴실 ${b}`,
+    noInT: '입실 기록이 없습니다', noInM: '퇴실은 <b>입실 QR을 먼저 찍은 경우</b>에만 기록됩니다.<br>입실 QR을 찍지 않으셨다면 현장 관리자에게 알려 주세요.',
+    staleM: (t, h) => `마지막 입실(${t})에서 ${h}시간이 지나 미퇴실로 처리했습니다.<br>지금 휴게를 시작하신다면 <b>입실 QR</b>을 찍어 주세요.`,
+    roomT: '등록되지 않은 휴게실 QR', roomM: '등록되지 않았거나 사용이 중지된 휴게실 QR입니다. 관리자에게 알려 주세요.',
+    qrT: 'QR을 다시 찍어 주세요', qrM: '휴게실에 붙어 있는 <b>입실</b> 또는 <b>퇴실</b> QR 코드로 접속해야 기록됩니다.',
+    failT: '기록되지 않았습니다', failM: '잠시 후 QR을 다시 찍어 주세요.', who: n => `${n} 님`, reReg: '본인이 아니거나 정보가 바뀌었나요? 다시 등록',
+    note: '휴게시간에 대한 불이익은 없습니다.<br>보건관리자만 휴게시간 이행 여부 확인용으로 활용합니다.',
+    dur: (h, m) => h ? `${h}시간 ${m}분` : `${m}분`, room: n => `제${n}휴게실` },
+  zh: { label: '中文', brand: '시티오 Safety Work Plan · 休息时间记录', in: '入室', out: '退室', qr: x => `${x}二维码`, loading: '正在处理…',
+    regTitle: '工人登记', regSub: '只需首次填写一次。<br>以后扫描二维码即可自动记录。',
+    company: '协力公司名称', trade: '工种', tradePh: '例：钢筋、模板、电气', name: '姓名', birth: '出生年份（4位数）', birthPh: '例：1975', phone4: '手机号码后4位', phone4Ph: '用于区分同名者',
+    cTitle: '个人信息收集及使用同意', cItems: '收集项目：协力公司名称、工种、姓名、出生年份、手机号码后4位、休息室入室/退室时间', cPurpose: '目的：记录和管理现场工人的休息时间', cKeep: '保存期限：至工程结束为止（之后销毁）', cAgree: '我同意以上内容',
+    regBtn: t => `登记并记录${t}`,
+    eCompany: '请输入协力公司名称。', eTrade: '请输入工种。', eName: '请输入姓名。', eBirth: '请正确输入4位数出生年份。（例：1975）', ePhone: '请输入手机号码后4位数字。', eConsent: '需同意个人信息收集及使用后才能登记。', eSave: '登记失败：',
+    inDone: '入室完成', alreadyIn: '已经记录入室。', inMsg: '休息结束离开时，请务必扫描<b>退室二维码</b>。', prevMissing: '※ 上次休息没有扫描退室二维码，已记为"未退室"。',
+    outDone: '退室完成', alreadyOut: '已经记录退室', thisRest: '本次休息', todayTotal: '今日休息合计', inOut: (a, b) => `入室 ${a} → 退室 ${b}`,
+    noInT: '没有入室记录', noInM: '只有<b>先扫描入室二维码</b>，才能记录退室。<br>如果没有扫描入室二维码，请告知现场管理人员。',
+    staleM: (t, h) => `距上次入室（${t}）已超过${h}小时，已记为"未退室"。<br>如果现在开始休息，请扫描<b>入室二维码</b>。`,
+    roomT: '未登记的休息室二维码', roomM: '该休息室二维码未登记或已停用。请告知管理人员。',
+    qrT: '请重新扫描二维码', qrM: '请扫描休息室张贴的<b>入室</b>或<b>退室</b>二维码进行记录。',
+    failT: '记录失败', failM: '请稍后重新扫描二维码。', who: n => n, reReg: '不是本人或信息有变？重新登记',
+    note: '休息时间不会给您带来任何不利影响。<br>仅供保健管理者确认休息时间落实情况使用。',
+    dur: (h, m) => h ? `${h}小时${m}分钟` : `${m}分钟`, room: n => `第${n}休息室` },
+  vi: { label: 'Tiếng Việt', brand: '시티오 Safety Work Plan · Ghi nhận thời gian nghỉ', in: 'Vào', out: 'Ra', qr: x => `Mã QR ${x.toLowerCase()}`, loading: 'Đang xử lý...',
+    regTitle: 'Đăng ký người lao động', regSub: 'Chỉ cần nhập một lần đầu tiên.<br>Từ lần sau, chỉ cần quét mã QR là được ghi nhận tự động.',
+    company: 'Tên công ty (nhà thầu phụ)', trade: 'Loại công việc', tradePh: 'VD: cốt thép, cốp pha, điện', name: 'Họ tên', birth: 'Năm sinh (4 chữ số)', birthPh: 'VD: 1975', phone4: '4 số cuối điện thoại', phone4Ph: 'Để phân biệt người trùng tên',
+    cTitle: 'Đồng ý thu thập và sử dụng thông tin cá nhân', cItems: 'Thông tin thu thập: tên công ty, loại công việc, họ tên, năm sinh, 4 số cuối điện thoại, giờ vào/ra phòng nghỉ', cPurpose: 'Mục đích: ghi nhận và quản lý thời gian nghỉ của người lao động tại công trường', cKeep: 'Thời gian lưu giữ: đến khi kết thúc công trình (sau đó hủy bỏ)', cAgree: 'Tôi đồng ý với nội dung trên',
+    regBtn: t => `Đăng ký và ghi nhận giờ ${t.toLowerCase()}`,
+    eCompany: 'Vui lòng nhập tên công ty.', eTrade: 'Vui lòng nhập loại công việc.', eName: 'Vui lòng nhập họ tên.', eBirth: 'Vui lòng nhập đúng năm sinh 4 chữ số. (VD: 1975)', ePhone: 'Vui lòng nhập 4 số cuối điện thoại (chỉ số).', eConsent: 'Bạn cần đồng ý thu thập và sử dụng thông tin cá nhân để đăng ký.', eSave: 'Đăng ký không thành công: ',
+    inDone: 'Đã ghi nhận giờ vào', alreadyIn: 'Giờ vào đã được ghi nhận trước đó.', inMsg: 'Khi nghỉ xong và ra ngoài, nhớ quét <b>mã QR ra</b>.', prevMissing: '※ Lần nghỉ trước không quét mã QR ra nên được ghi là "chưa ra".',
+    outDone: 'Đã ghi nhận giờ ra', alreadyOut: 'Giờ ra đã được ghi nhận', thisRest: 'Lần nghỉ này', todayTotal: 'Tổng nghỉ hôm nay', inOut: (a, b) => `Vào ${a} → Ra ${b}`,
+    noInT: 'Không có giờ vào', noInM: 'Giờ ra chỉ được ghi nhận khi <b>đã quét mã QR vào trước</b>.<br>Nếu bạn chưa quét mã QR vào, hãy báo cho quản lý công trường.',
+    staleM: (t, h) => `Đã quá ${h} giờ kể từ lần vào cuối (${t}) nên được ghi là "chưa ra".<br>Nếu bạn bắt đầu nghỉ bây giờ, hãy quét <b>mã QR vào</b>.`,
+    roomT: 'Mã QR phòng nghỉ chưa đăng ký', roomM: 'Mã QR phòng nghỉ này chưa được đăng ký hoặc đã ngừng sử dụng. Hãy báo cho quản lý.',
+    qrT: 'Vui lòng quét lại mã QR', qrM: 'Hãy quét mã QR <b>vào</b> hoặc <b>ra</b> dán tại phòng nghỉ để được ghi nhận.',
+    failT: 'Chưa được ghi nhận', failM: 'Vui lòng quét lại mã QR sau ít phút.', who: n => n, reReg: 'Không phải bạn hoặc thông tin đã thay đổi? Đăng ký lại',
+    note: 'Nghỉ giải lao sẽ không gây bất kỳ bất lợi nào cho bạn.<br>Chỉ cán bộ quản lý sức khỏe sử dụng để kiểm tra việc thực hiện thời gian nghỉ.',
+    dur: (h, m) => h ? `${h} giờ ${m} phút` : `${m} phút`, room: n => `Phòng nghỉ số ${n}` },
+  en: { label: 'English', brand: '시티오 Safety Work Plan · Rest time record', in: 'Entry', out: 'Exit', qr: x => `${x} QR`, loading: 'Processing...',
+    regTitle: 'Worker registration', regSub: 'You only need to fill this in once.<br>After that, just scan the QR code and it is recorded automatically.',
+    company: 'Company (subcontractor) name', trade: 'Trade', tradePh: 'e.g. rebar, formwork, electrical', name: 'Name', birth: 'Year of birth (4 digits)', birthPh: 'e.g. 1975', phone4: 'Last 4 digits of your phone number', phone4Ph: 'To tell apart people with the same name',
+    cTitle: 'Consent to collection and use of personal information', cItems: 'Items collected: company name, trade, name, year of birth, last 4 digits of phone number, rest room entry/exit times', cPurpose: 'Purpose: recording and managing rest time of site workers', cKeep: 'Kept until: the end of construction (then destroyed)', cAgree: 'I agree to the above',
+    regBtn: t => `Register and record ${t.toLowerCase()}`,
+    eCompany: 'Please enter your company name.', eTrade: 'Please enter your trade.', eName: 'Please enter your name.', eBirth: 'Please enter your 4-digit year of birth. (e.g. 1975)', ePhone: 'Please enter the last 4 digits of your phone number.', eConsent: 'You must agree to the collection and use of personal information to register.', eSave: 'Registration failed: ',
+    inDone: 'Entry recorded', alreadyIn: 'Your entry was already recorded.', inMsg: 'When your break is over, be sure to scan the <b>Exit QR</b> on your way out.', prevMissing: '※ Your previous break had no exit scan, so it was marked "no exit".',
+    outDone: 'Exit recorded', alreadyOut: 'Exit already recorded', thisRest: 'This break', todayTotal: 'Total today', inOut: (a, b) => `In ${a} → Out ${b}`,
+    noInT: 'No entry record', noInM: 'An exit is recorded only <b>after you scan the Entry QR</b>.<br>If you did not scan the Entry QR, please tell the site manager.',
+    staleM: (t, h) => `More than ${h} hours have passed since your last entry (${t}), so it was marked "no exit".<br>If you are starting a break now, scan the <b>Entry QR</b>.`,
+    roomT: 'Unregistered rest room QR', roomM: 'This rest room QR is not registered or is no longer in use. Please tell the manager.',
+    qrT: 'Please scan the QR again', qrM: 'To record, scan the <b>Entry</b> or <b>Exit</b> QR code posted at the rest room.',
+    failT: 'Not recorded', failM: 'Please scan the QR again in a moment.', who: n => n, reReg: 'Not you, or your details changed? Register again',
+    note: 'Taking breaks will never be held against you.<br>Only the health manager uses this to check that breaks are taken.',
+    dur: (h, m) => h ? `${h} h ${m} min` : `${m} min`, room: n => `Rest room ${n}` },
+  ru: { label: 'Русский', brand: '시티오 Safety Work Plan · Учёт времени отдыха', in: 'Вход', out: 'Выход', qr: x => `QR-код «${x}»`, loading: 'Обработка...',
+    regTitle: 'Регистрация работника', regSub: 'Заполните только один раз.<br>Дальше достаточно отсканировать QR-код — отметка сохранится автоматически.',
+    company: 'Название компании (субподрядчик)', trade: 'Вид работ', tradePh: 'напр.: арматура, опалубка, электрика', name: 'Имя и фамилия', birth: 'Год рождения (4 цифры)', birthPh: 'напр.: 1975', phone4: 'Последние 4 цифры телефона', phone4Ph: 'Чтобы различать людей с одинаковым именем',
+    cTitle: 'Согласие на сбор и использование персональных данных', cItems: 'Собираемые данные: компания, вид работ, имя, год рождения, последние 4 цифры телефона, время входа и выхода из комнаты отдыха', cPurpose: 'Цель: учёт и контроль времени отдыха работников на объекте', cKeep: 'Срок хранения: до окончания строительства (затем удаляются)', cAgree: 'Я согласен(на) с вышеизложенным',
+    regBtn: t => `Зарегистрироваться и отметить ${t === 'Вход' ? 'вход' : 'выход'}`,
+    eCompany: 'Введите название компании.', eTrade: 'Введите вид работ.', eName: 'Введите имя.', eBirth: 'Введите год рождения из 4 цифр. (напр.: 1975)', ePhone: 'Введите последние 4 цифры телефона.', eConsent: 'Для регистрации нужно согласие на сбор и использование персональных данных.', eSave: 'Не удалось зарегистрироваться: ',
+    inDone: 'Вход отмечен', alreadyIn: 'Вход уже был отмечен.', inMsg: 'Когда закончите отдых, на выходе обязательно отсканируйте <b>QR-код «Выход»</b>.', prevMissing: '※ Предыдущий отдых без отметки выхода записан как «без выхода».',
+    outDone: 'Выход отмечен', alreadyOut: 'Выход уже отмечен', thisRest: 'Этот отдых', todayTotal: 'Всего за сегодня', inOut: (a, b) => `Вход ${a} → Выход ${b}`,
+    noInT: 'Нет отметки входа', noInM: 'Выход записывается только <b>после сканирования QR-кода «Вход»</b>.<br>Если вы не сканировали код входа, сообщите руководителю на объекте.',
+    staleM: (t, h) => `С последнего входа (${t}) прошло более ${h} часов, поэтому он записан как «без выхода».<br>Если вы начинаете отдых сейчас, отсканируйте <b>QR-код «Вход»</b>.`,
+    roomT: 'QR-код комнаты отдыха не зарегистрирован', roomM: 'Этот QR-код не зарегистрирован или больше не используется. Сообщите руководителю.',
+    qrT: 'Отсканируйте QR-код ещё раз', qrM: 'Для отметки отсканируйте QR-код <b>«Вход»</b> или <b>«Выход»</b> в комнате отдыха.',
+    failT: 'Не записано', failM: 'Отсканируйте QR-код ещё раз чуть позже.', who: n => n, reReg: 'Это не вы или данные изменились? Зарегистрироваться заново',
+    note: 'Время отдыха никак не повлияет на вас негативно.<br>Данные использует только специалист по охране здоровья, чтобы проверить соблюдение отдыха.',
+    dur: (h, m) => h ? `${h} ч ${m} мин` : `${m} мин`, room: n => `Комната отдыха ${n}` },
+};
+const LANGS = ['ko', 'zh', 'vi', 'en', 'ru'], LK = 'rest_lang_v1';
+let lang = (() => { try { const s = localStorage.getItem(LK); if (T[s]) return s; } catch (e) {}
+  const n = (navigator.languages || [navigator.language || '']).map(x => String(x).slice(0, 2).toLowerCase()).find(x => T[x]); return n || 'ko'; })();
+const L = () => T[lang];
+
 (async () => {
 const { C, U, DB, Auth } = SP;
 const KEY = 'rest_worker_v1', UIDK = 'rest_uid_v1';
 const DUP_MIN = 2, STALE_H = 12;
 const Q = new URLSearchParams(location.search);
 const ROOM = (Q.get('r') || Q.get('room') || '').trim(), TYPE = Q.get('t') || Q.get('type') || '';
-const TL = TYPE === 'in' ? '입실' : '퇴실';
+const TL = () => TYPE === 'in' ? L().in : L().out;
 const $ = id => document.getElementById(id), esc = U.esc;
-const fmtMin = m => { m = Math.max(0, Math.round(Number(m) || 0)); const h = Math.floor(m / 60), r = m % 60; return h ? `${h}시간 ${r}분` : `${r}분`; };
-const show = id => { ['loading', 'reg', 'result'].forEach(k => $(k).classList.toggle('hidden', k !== id)); scrollTo(0, 0); };
+const fmtMin = m => { m = Math.max(0, Math.round(Number(m) || 0)); return L().dur(Math.floor(m / 60), m % 60); };
+const roomName = n => { const m = /^제\s*(\d+)\s*휴게실$/.exec(String(n || '').trim()); return m && lang !== 'ko' ? `${L().room(m[1])} (${n})` : n; };   // ‘제N휴게실’은 그 언어로
+const show = id => { ['loading', 'reg', 'result'].forEach(k => $(k).classList.toggle('hidden', k !== id)); };
 const loadW = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
 const saveW = w => { try { localStorage.setItem(KEY, JSON.stringify(w)); } catch (e) {} };
+
+/* 언어 바꾸기: 고정 글 + 지금 보이는 결과를 그 언어로 다시 그림 */
+let redraw = null;
+function applyLang() {
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang;
+  document.querySelectorAll('[data-i]').forEach(e => { e.innerHTML = L()[e.dataset.i]; });
+  document.querySelectorAll('[data-ph]').forEach(e => { e.placeholder = L()[e.dataset.ph]; });
+  $('langs').innerHTML = LANGS.map(k => `<button type="button" data-lang="${k}" class="${k === lang ? 'on' : ''}" lang="${k}">${T[k].label}</button>`).join('');
+  const b = $('typeBadge'); if (TYPE === 'in' || TYPE === 'out') { b.textContent = L().qr(TL()); b.className = 'badge ' + TYPE; }
+  $('regBtn').textContent = L().regBtn(TL());
+  if (!$('regErr').classList.contains('hidden') && $('regErr').dataset.k) $('regErr').textContent = L()[$('regErr').dataset.k];
+  if (redraw && !$('result').classList.contains('hidden')) redraw();
+}
+$('langs').onclick = e => { const b = e.target.closest('[data-lang]'); if (!b) return; lang = b.dataset.lang; try { localStorage.setItem(LK, lang); } catch (x) {} applyLang(); };
+applyLang();
 
 let uid = null, off = 0;
 const TS = () => DB.online ? firebase.database.ServerValue.TIMESTAMP : Date.now();   // 서버 시각으로 저장(휴대폰 시계와 무관)
@@ -118,35 +224,40 @@ const kst = t => new Date(t + 9 * 3600000).toISOString();          // 한국 시
 const dayOf = t => kst(t).slice(0, 10), hm = t => t ? kst(t).slice(11, 16) : '';
 const ago = (a, b) => (a - b) / 60000;
 
-function result(kind, icon, title, time, room, msg, w) {
-  let h = `<div class="res-icon ${kind}">${icon}</div><p class="res-title">${esc(title)}</p>` + (time ? `<div class="res-time">${esc(time)}</div>` : '') + (room ? `<div class="res-room">${esc(room)}</div>` : '') + (msg ? `<div class="res-msg">${msg}</div>` : '');
-  if (w && w.name) h += `<div class="who">${esc(w.company)} · ${esc(w.name)} 님<br><a href="#" id="reReg">본인이 아니거나 정보가 바뀌었나요? 다시 등록</a></div>`;
-  $('result').innerHTML = h; show('result');
-  const a = $('reReg'); if (a) a.onclick = e => { e.preventDefault(); showReg(w); };
+// f: 언어(L)를 받아 [종류, 아이콘, 제목, 시각, 휴게실, 안내] 를 돌려줌 → 언어를 바꾸면 다시 부름
+function result(f, w) {
+  redraw = () => {
+    const [kind, icon, title, time, room, msg] = f(L());
+    let h = `<div class="res-icon ${kind}">${icon}</div><p class="res-title">${esc(title)}</p>` + (time ? `<div class="res-time">${esc(time)}</div>` : '') + (room ? `<div class="res-room">${esc(roomName(room))}</div>` : '') + (msg ? `<div class="res-msg">${msg}</div>` : '');
+    if (w && w.name) h += `<div class="who">${esc(w.company)} · ${esc(L().who(w.name))}<br><a href="#" id="reReg">${esc(L().reReg)}</a></div>`;
+    $('result').innerHTML = h;
+    const a = $('reReg'); if (a) a.onclick = e => { e.preventDefault(); showReg(w); };
+  };
+  redraw(); show('result'); scrollTo(0, 0);
 }
-const fail = (e, w) => result('error', '×', '기록되지 않았습니다', '', '', esc(e && e.message || e) + '<br><br>잠시 후 QR을 다시 찍어 주세요.', w);
+const fail = (e, w) => result(t => ['error', '×', t.failT, '', '', esc(e && e.message || e) + '<br><br>' + t.failM], w);
 
 function showReg(prev) {
   prev = prev || {};
   ['company', 'trade', 'name', 'birthYear', 'phone4'].forEach(k => { $(k).value = prev[k] || ''; });
   $('consent').checked = false; $('regErr').classList.add('hidden');
-  $('regBtn').textContent = `등록하고 ${TL} 기록`; show('reg');
+  $('regBtn').textContent = L().regBtn(TL()); show('reg'); scrollTo(0, 0);
 }
 $('coList').innerHTML = (C.companies || []).map(c => `<option value="${esc(c)}">`).join('');
 $('reg').onsubmit = async ev => {
   ev.preventDefault();
   const y = new Date().getFullYear(), clean = (v, n) => String(v || '').trim().replace(/^[=+\-@]+/, '').replace(/\s+/g, ' ').slice(0, n);
   const w = { company: clean($('company').value, 40), trade: clean($('trade').value, 30), name: clean($('name').value, 20), birthYear: Number($('birthYear').value), phone4: String($('phone4').value).trim() };
-  const err = m => { const e = $('regErr'); e.textContent = m; e.classList.remove('hidden'); };
-  if (!w.company) return err('협력업체명을 입력해 주세요.');
-  if (!w.trade) return err('공종을 입력해 주세요.');
-  if (!w.name) return err('이름을 입력해 주세요.');
-  if (!(w.birthYear >= y - 90 && w.birthYear <= y - 14)) return err('출생연도 4자리를 정확히 입력해 주세요. (예: 1975)');
-  if (!/^\d{4}$/.test(w.phone4)) return err('휴대폰 번호 뒷자리 4자리를 숫자로 입력해 주세요.');
-  if (!$('consent').checked) return err('개인정보 수집·이용에 동의해야 등록할 수 있습니다.');
+  const err = (k, extra) => { const e = $('regErr'); e.dataset.k = extra ? '' : k; e.textContent = L()[k] + (extra || ''); e.classList.remove('hidden'); };
+  if (!w.company) return err('eCompany');
+  if (!w.trade) return err('eTrade');
+  if (!w.name) return err('eName');
+  if (!(w.birthYear >= y - 90 && w.birthYear <= y - 14)) return err('eBirth');
+  if (!/^\d{4}$/.test(w.phone4)) return err('ePhone');
+  if (!$('consent').checked) return err('eConsent');
   $('regBtn').disabled = true;
-  try { await DB.set('rest/workers/' + uid, { ...w, consentAt: TS(), at: TS() }); saveW(w); await scan(w); }
-  catch (e) { err('등록하지 못했습니다: ' + e.message); }
+  try { await DB.set('rest/workers/' + uid, { ...w, consentAt: TS(), at: TS(), lang }); saveW(w); await scan(w); }
+  catch (e) { err('eSave', e.message); }
   finally { $('regBtn').disabled = false; }
 };
 
@@ -158,38 +269,38 @@ async function dayTotal(d) {
 async function scan(w) {
   show('loading');
   const rooms = await DB.get('rest/rooms') || {}, room = rooms[ROOM];
-  if (!room || room.active === false) return result('warn', '!', '등록되지 않은 휴게실 QR', '', '', '등록되지 않았거나 사용이 중지된 휴게실 QR입니다. 관리자에게 알려 주세요.', w);
+  if (!room || room.active === false) return result(t => ['warn', '!', t.roomT, '', '', t.roomM], w);
   const t = now(), last = await DB.get('rest/last/' + uid);
   const lp = last ? `rest/log/${last.d}/${uid}/${last.id}` : null, rec = lp ? await DB.get(lp) : null;
   const base = { co: w.company, n: w.name, tr: w.trade, p4: w.phone4, age: Number(dayOf(t).slice(0, 4)) - w.birthYear };
   if (TYPE === 'in') {
     let prevMissing = false;
     if (rec && rec.st === 'open') {
-      if (rec.room === ROOM && ago(t, rec.in) < DUP_MIN) return result('in', '✓', '입실 완료', hm(rec.in), room.name, '이미 입실 처리되었습니다.', w);
+      if (rec.room === ROOM && ago(t, rec.in) < DUP_MIN) return result(x => ['in', '✓', x.inDone, hm(rec.in), room.name, x.alreadyIn], w);
       await DB.set(lp, { ...rec, st: 'missing' }); prevMissing = true;   // 퇴실 없이 다시 입실 → 앞 기록은 미퇴실
     }
     const d = dayOf(t), id = DB.key(), p = `rest/log/${d}/${uid}/${id}`;
     await DB.set(p, { ...base, room: ROOM, rn: room.name, in: TS(), st: 'open' });
     await DB.set('rest/last/' + uid, { d, id });
     const saved = await DB.get(p);
-    return result('in', '✓', '입실 완료', hm(saved && saved.in || t), room.name, '휴게가 끝나면 나가실 때 <b>퇴실 QR</b>을 꼭 찍어 주세요.' + (prevMissing ? '<br><small>※ 이전 휴게는 퇴실 QR이 없어 "미퇴실"로 남았습니다.</small>' : ''), w);
+    return result(x => ['in', '✓', x.inDone, hm(saved && saved.in || t), room.name, x.inMsg + (prevMissing ? '<br><small>' + x.prevMissing + '</small>' : '')], w);
   }
   // 퇴실
   if (rec && rec.st === 'done' && rec.out && ago(t, rec.out) < DUP_MIN) return outDone(rec, last.d, room, w, true);
-  if (!rec || rec.st !== 'open') return result('warn', '!', '입실 기록이 없습니다', '', room.name, '퇴실은 <b>입실 QR을 먼저 찍은 경우</b>에만 기록됩니다.<br>입실 QR을 찍지 않으셨다면 현장 관리자에게 알려 주세요.', w);
-  if (ago(t, rec.in) > STALE_H * 60) { await DB.set(lp, { ...rec, st: 'missing' }); return result('warn', '!', '입실 기록이 없습니다', '', room.name, `마지막 입실(${hm(rec.in)})에서 ${STALE_H}시간이 지나 미퇴실로 처리했습니다.<br>지금 휴게를 시작하신다면 <b>입실 QR</b>을 찍어 주세요.`, w); }
+  if (!rec || rec.st !== 'open') return result(x => ['warn', '!', x.noInT, '', room.name, x.noInM], w);
+  if (ago(t, rec.in) > STALE_H * 60) { await DB.set(lp, { ...rec, st: 'missing' }); return result(x => ['warn', '!', x.noInT, '', room.name, x.staleM(hm(rec.in), STALE_H)], w); }
   await DB.set(lp, { ...rec, out: TS(), st: 'done' });
   return outDone(await DB.get(lp), last.d, room, w, false);
 }
 async function outDone(r, d, room, w, already) {
   const total = await dayTotal(d);
-  const info = `입실 ${esc(hm(r.in))}${r.rn && r.rn !== room.name ? ' (' + esc(r.rn) + ')' : ''} → 퇴실 ${esc(hm(r.out))}`;
-  result('out', '✓', already ? '이미 퇴실 처리됨' : '퇴실 완료', hm(r.out), room.name, info + `<div class="stats"><div class="stat"><span>이번 휴게</span><b>${fmtMin(ago(r.out, r.in))}</b></div><div class="stat"><span>오늘 총 휴게</span><b>${fmtMin(total)}</b></div></div>`, w);
+  result(x => ['out', '✓', already ? x.alreadyOut : x.outDone, hm(r.out), room.name,
+    esc(x.inOut(hm(r.in) + (r.rn && r.rn !== room.name ? ' (' + roomName(r.rn) + ')' : ''), hm(r.out))) +
+    `<div class="stats"><div class="stat"><span>${esc(x.thisRest)}</span><b>${fmtMin(ago(r.out, r.in))}</b></div><div class="stat"><span>${esc(x.todayTotal)}</span><b>${fmtMin(total)}</b></div></div>`], w);
 }
 
 try {
-  if (!ROOM || (TYPE !== 'in' && TYPE !== 'out')) return result('warn', '!', 'QR을 다시 찍어 주세요', '', '', '휴게실에 붙어 있는 <b>입실</b> 또는 <b>퇴실</b> QR 코드로 접속해야 기록됩니다.');
-  const b = $('typeBadge'); b.textContent = TL + ' QR'; b.className = 'badge ' + TYPE;
+  if (!ROOM || (TYPE !== 'in' && TYPE !== 'out')) return result(x => ['warn', '!', x.qrT, '', '', x.qrM]);
   await Auth.init();
   if (DB.online) {
     const fa = firebase.auth();
