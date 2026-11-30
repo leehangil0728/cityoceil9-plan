@@ -79,7 +79,7 @@ const Auth = {
     return 'online';
   },
   async resume() {           // 새로고침 후 로그인 유지
-    if (ONLINE) { const u = fauth.currentUser; if (!u) return null; return this._profile(u.uid, u.email); }
+    if (ONLINE) { const u = fauth.currentUser; if (!u || u.isAnonymous || !u.email) return null; return this._profile(u.uid, u.email); }   // 익명(휴게실 QR 근로자)은 로그인 아님
     const s = sessionGet(); return s ? this._profile(s.uid, s.email) : null;
   },
   emailOf(kind, id) { return kind === 'hdc' ? U.empKey(id) + HDC_DOMAIN : U.coKey(id) + CO_DOMAIN; },

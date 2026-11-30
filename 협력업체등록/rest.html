@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<script>/* 새 버전 확인 */
+window.APP_V='202611301741';
+(function(){
+  fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
+    if(!j||!j.v||j.v===window.APP_V) return;
+    var k='swp_reload_'+j.v; if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1');
+    return fetch(location.href,{cache:'reload'}).then(function(){location.reload();},function(){location.reload();});
+  }).catch(function(){});
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>휴게실 QR 체크 · 시티오 Safety Work Plan</title>
+<style>
+/* 근로자가 휴게실 QR을 찍으면 열리는 화면: 처음 한 번 등록 → 이후 QR만 찍으면 입실·퇴실 기록 */
+*{box-sizing:border-box}
+body{margin:0;font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif;background:#f2f4f7;color:#1d2433}
+.wrap{max-width:440px;margin:0 auto;padding:18px 16px 40px}
+.brand{text-align:center;font-size:13px;color:#667085;font-weight:700}
+.badge{display:inline-block;padding:6px 14px;border-radius:999px;font-weight:700;font-size:15px;color:#fff}
+.badge.in{background:#16a34a}.badge.out{background:#2563eb}
+.card{background:#fff;border-radius:16px;padding:22px 20px;margin-top:14px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.hidden{display:none!important}
+h1{font-size:22px;margin:0 0 6px}
+p.sub{margin:0 0 18px;color:#5b6475;font-size:15px;line-height:1.5}
+label{display:block;font-weight:600;font-size:15px;margin:14px 0 6px}
+input[type=text],input[type=tel]{width:100%;font-size:18px;padding:13px 12px;border:1.5px solid #cfd5df;border-radius:10px;background:#fff}
+input:focus{outline:none;border-color:#2563eb}
+.consent{margin-top:18px;background:#f6f8fb;border-radius:10px;padding:12px;font-size:13px;color:#4a5264;line-height:1.55}
+.consent label{display:flex;gap:8px;align-items:center;margin:10px 0 0;font-size:15px;color:#1d2433}
+.consent input{width:22px;height:22px}
+button.main{width:100%;margin-top:20px;font-size:19px;font-weight:700;padding:16px;border:0;border-radius:12px;background:#2563eb;color:#fff}
+button.main:disabled{opacity:.5}
+.err{color:#dc2626;font-weight:600;margin-top:12px;font-size:15px}
+.center{text-align:center}
+.spinner{width:44px;height:44px;border:4px solid #dbe2ec;border-top-color:#2563eb;border-radius:50%;margin:16px auto;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.res-icon{width:76px;height:76px;border-radius:50%;margin:6px auto 12px;display:flex;align-items:center;justify-content:center;font-size:40px;color:#fff;font-weight:700}
+.res-icon.in{background:#16a34a}.res-icon.out{background:#2563eb}.res-icon.warn{background:#f59e0b}.res-icon.error{background:#dc2626}
+.res-title{font-size:26px;font-weight:800;margin:0}
+.res-time{font-size:44px;font-weight:800;margin:10px 0 4px;letter-spacing:1px}
+.res-room{font-size:17px;color:#4a5264}
+.res-msg{margin-top:16px;font-size:16px;line-height:1.55;background:#f6f8fb;border-radius:10px;padding:12px}
+.stats{display:flex;gap:10px;margin-top:16px}
+.stat{flex:1;background:#f6f8fb;border-radius:10px;padding:12px 6px}
+.stat b{display:block;font-size:24px;margin-top:4px}
+.stat span{font-size:13px;color:#5b6475}
+.who{margin-top:18px;font-size:14px;color:#5b6475;text-align:center}
+.who a{color:#2563eb}
+.note{margin-top:14px;font-size:13px;color:#5b6475;text-align:center;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="wrap" id="app">
+  <div class="brand">시티오 Safety Work Plan · 휴게시간 기록</div>
+  <div class="center" style="margin-top:8px"><span id="typeBadge" class="badge hidden"></span></div>
+
+  <div id="loading" class="card center"><div class="spinner"></div><p class="sub" style="margin:0">처리 중입니다...</p></div>
+
+  <form id="reg" class="card hidden" autocomplete="on">
+    <h1>근로자 등록</h1>
+    <p class="sub">처음 한 번만 입력하면 됩니다.<br>다음부터는 QR만 찍으면 자동으로 기록됩니다.</p>
+    <label for="company">협력업체명</label>
+    <input type="text" id="company" maxlength="40" list="coList" required>
+    <datalist id="coList"></datalist>
+    <label for="trade">공종</label>
+    <input type="text" id="trade" maxlength="30" placeholder="예: 철근, 형틀, 전기" required>
+    <label for="name">이름</label>
+    <input type="text" id="name" maxlength="20" required>
+    <label for="birthYear">출생연도 (4자리)</label>
+    <input type="tel" id="birthYear" inputmode="numeric" maxlength="4" placeholder="예: 1975" required>
+    <label for="phone4">휴대폰 번호 뒷자리 4자리</label>
+    <input type="tel" id="phone4" inputmode="numeric" maxlength="4" placeholder="동명이인 구분용" required>
+    <div class="consent">
+      <b>개인정보 수집·이용 동의</b><br>
+      · 수집 항목: 협력업체명, 공종, 이름, 출생연도, 휴대폰 뒷자리 4자리, 휴게실 입·퇴실 시각<br>
+      · 목적: 현장 근로자 휴게시간 기록 및 관리<br>
+      · 보유 기간: 공사 종료 시까지 (이후 파기)
+      <label><input type="checkbox" id="consent"> 위 내용에 동의합니다</label>
+    </div>
+    <div id="regErr" class="err hidden"></div>
+    <button type="submit" class="main" id="regBtn">등록하기</button>
+  </form>
+
+  <div id="result" class="card center hidden"></div>
+  <p class="note">휴게시간에 대한 불이익은 없습니다.<br>보건관리자만 휴게시간 이행 여부 확인용으로 활용합니다.</p>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="config.js?v=202611301741"></script>
+<script src="common.js?v=202611301741"></script>
+<script>
+/* 저장 위치(Firebase): rest/rooms/{코드} 휴게실 · rest/workers/{uid} 근로자 · rest/last/{uid} 마지막 기록 위치
+   rest/log/{입실 날짜}/{uid}/{id} = { room, rn, in, out, st: open|done|missing|fixed, n, co, tr, age, p4 }
+   근로자는 로그인 없이 쓰므로 이 휴대폰을 ‘익명 계정’으로 구분(규칙: 자기 기록만 쓰고 읽음, 시각은 서버 시각) */
+(async () => {
+const { C, U, DB, Auth } = SP;
+const KEY = 'rest_worker_v1', UIDK = 'rest_uid_v1';
+const DUP_MIN = 2, STALE_H = 12;
+const Q = new URLSearchParams(location.search);
+const ROOM = (Q.get('r') || Q.get('room') || '').trim(), TYPE = Q.get('t') || Q.get('type') || '';
+const TL = TYPE === 'in' ? '입실' : '퇴실';
+const $ = id => document.getElementById(id), esc = U.esc;
+const fmtMin = m => { m = Math.max(0, Math.round(Number(m) || 0)); const h = Math.floor(m / 60), r = m % 60; return h ? `${h}시간 ${r}분` : `${r}분`; };
+const show = id => { ['loading', 'reg', 'result'].forEach(k => $(k).classList.toggle('hidden', k !== id)); scrollTo(0, 0); };
+const loadW = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
+const saveW = w => { try { localStorage.setItem(KEY, JSON.stringify(w)); } catch (e) {} };
+
+let uid = null, off = 0;
+const TS = () => DB.online ? firebase.database.ServerValue.TIMESTAMP : Date.now();   // 서버 시각으로 저장(휴대폰 시계와 무관)
+const now = () => Date.now() + off;
+const kst = t => new Date(t + 9 * 3600000).toISOString();          // 한국 시각 문자열
+const dayOf = t => kst(t).slice(0, 10), hm = t => t ? kst(t).slice(11, 16) : '';
+const ago = (a, b) => (a - b) / 60000;
+
+function result(kind, icon, title, time, room, msg, w) {
+  let h = `<div class="res-icon ${kind}">${icon}</div><p class="res-title">${esc(title)}</p>` + (time ? `<div class="res-time">${esc(time)}</div>` : '') + (room ? `<div class="res-room">${esc(room)}</div>` : '') + (msg ? `<div class="res-msg">${msg}</div>` : '');
+  if (w && w.name) h += `<div class="who">${esc(w.company)} · ${esc(w.name)} 님<br><a href="#" id="reReg">본인이 아니거나 정보가 바뀌었나요? 다시 등록</a></div>`;
+  $('result').innerHTML = h; show('result');
+  const a = $('reReg'); if (a) a.onclick = e => { e.preventDefault(); showReg(w); };
+}
+const fail = (e, w) => result('error', '×', '기록되지 않았습니다', '', '', esc(e && e.message || e) + '<br><br>잠시 후 QR을 다시 찍어 주세요.', w);
+
+function showReg(prev) {
+  prev = prev || {};
+  ['company', 'trade', 'name', 'birthYear', 'phone4'].forEach(k => { $(k).value = prev[k] || ''; });
+  $('consent').checked = false; $('regErr').classList.add('hidden');
+  $('regBtn').textContent = `등록하고 ${TL} 기록`; show('reg');
+}
+$('coList').innerHTML = (C.companies || []).map(c => `<option value="${esc(c)}">`).join('');
+$('reg').onsubmit = async ev => {
+  ev.preventDefault();
+  const y = new Date().getFullYear(), clean = (v, n) => String(v || '').trim().replace(/^[=+\-@]+/, '').replace(/\s+/g, ' ').slice(0, n);
+  const w = { company: clean($('company').value, 40), trade: clean($('trade').value, 30), name: clean($('name').value, 20), birthYear: Number($('birthYear').value), phone4: String($('phone4').value).trim() };
+  const err = m => { const e = $('regErr'); e.textContent = m; e.classList.remove('hidden'); };
+  if (!w.company) return err('협력업체명을 입력해 주세요.');
+  if (!w.trade) return err('공종을 입력해 주세요.');
+  if (!w.name) return err('이름을 입력해 주세요.');
+  if (!(w.birthYear >= y - 90 && w.birthYear <= y - 14)) return err('출생연도 4자리를 정확히 입력해 주세요. (예: 1975)');
+  if (!/^\d{4}$/.test(w.phone4)) return err('휴대폰 번호 뒷자리 4자리를 숫자로 입력해 주세요.');
+  if (!$('consent').checked) return err('개인정보 수집·이용에 동의해야 등록할 수 있습니다.');
+  $('regBtn').disabled = true;
+  try { await DB.set('rest/workers/' + uid, { ...w, consentAt: TS(), at: TS() }); saveW(w); await scan(w); }
+  catch (e) { err('등록하지 못했습니다: ' + e.message); }
+  finally { $('regBtn').disabled = false; }
+};
+
+async function dayTotal(d) {
+  const recs = await DB.get(`rest/log/${d}/${uid}`) || {};
+  return Object.values(recs).reduce((s, r) => s + ((r.st === 'done' || r.st === 'fixed') && r.out ? ago(r.out, r.in) : 0), 0);
+}
+
+async function scan(w) {
+  show('loading');
+  const rooms = await DB.get('rest/rooms') || {}, room = rooms[ROOM];
+  if (!room || room.active === false) return result('warn', '!', '등록되지 않은 휴게실 QR', '', '', '등록되지 않았거나 사용이 중지된 휴게실 QR입니다. 관리자에게 알려 주세요.', w);
+  const t = now(), last = await DB.get('rest/last/' + uid);
+  const lp = last ? `rest/log/${last.d}/${uid}/${last.id}` : null, rec = lp ? await DB.get(lp) : null;
+  const base = { co: w.company, n: w.name, tr: w.trade, p4: w.phone4, age: Number(dayOf(t).slice(0, 4)) - w.birthYear };
+  if (TYPE === 'in') {
+    let prevMissing = false;
+    if (rec && rec.st === 'open') {
+      if (rec.room === ROOM && ago(t, rec.in) < DUP_MIN) return result('in', '✓', '입실 완료', hm(rec.in), room.name, '이미 입실 처리되었습니다.', w);
+      await DB.set(lp, { ...rec, st: 'missing' }); prevMissing = true;   // 퇴실 없이 다시 입실 → 앞 기록은 미퇴실
+    }
+    const d = dayOf(t), id = DB.key(), p = `rest/log/${d}/${uid}/${id}`;
+    await DB.set(p, { ...base, room: ROOM, rn: room.name, in: TS(), st: 'open' });
+    await DB.set('rest/last/' + uid, { d, id });
+    const saved = await DB.get(p);
+    return result('in', '✓', '입실 완료', hm(saved && saved.in || t), room.name, '휴게가 끝나면 나가실 때 <b>퇴실 QR</b>을 꼭 찍어 주세요.' + (prevMissing ? '<br><small>※ 이전 휴게는 퇴실 QR이 없어 "미퇴실"로 남았습니다.</small>' : ''), w);
+  }
+  // 퇴실
+  if (rec && rec.st === 'done' && rec.out && ago(t, rec.out) < DUP_MIN) return outDone(rec, last.d, room, w, true);
+  if (!rec || rec.st !== 'open') return result('warn', '!', '입실 기록이 없습니다', '', room.name, '퇴실은 <b>입실 QR을 먼저 찍은 경우</b>에만 기록됩니다.<br>입실 QR을 찍지 않으셨다면 현장 관리자에게 알려 주세요.', w);
+  if (ago(t, rec.in) > STALE_H * 60) { await DB.set(lp, { ...rec, st: 'missing' }); return result('warn', '!', '입실 기록이 없습니다', '', room.name, `마지막 입실(${hm(rec.in)})에서 ${STALE_H}시간이 지나 미퇴실로 처리했습니다.<br>지금 휴게를 시작하신다면 <b>입실 QR</b>을 찍어 주세요.`, w); }
+  await DB.set(lp, { ...rec, out: TS(), st: 'done' });
+  return outDone(await DB.get(lp), last.d, room, w, false);
+}
+async function outDone(r, d, room, w, already) {
+  const total = await dayTotal(d);
+  const info = `입실 ${esc(hm(r.in))}${r.rn && r.rn !== room.name ? ' (' + esc(r.rn) + ')' : ''} → 퇴실 ${esc(hm(r.out))}`;
+  result('out', '✓', already ? '이미 퇴실 처리됨' : '퇴실 완료', hm(r.out), room.name, info + `<div class="stats"><div class="stat"><span>이번 휴게</span><b>${fmtMin(ago(r.out, r.in))}</b></div><div class="stat"><span>오늘 총 휴게</span><b>${fmtMin(total)}</b></div></div>`, w);
+}
+
+try {
+  if (!ROOM || (TYPE !== 'in' && TYPE !== 'out')) return result('warn', '!', 'QR을 다시 찍어 주세요', '', '', '휴게실에 붙어 있는 <b>입실</b> 또는 <b>퇴실</b> QR 코드로 접속해야 기록됩니다.');
+  const b = $('typeBadge'); b.textContent = TL + ' QR'; b.className = 'badge ' + TYPE;
+  await Auth.init();
+  if (DB.online) {
+    const fa = firebase.auth();
+    if (!fa.currentUser) await fa.signInAnonymously();   // 이 휴대폰 = 익명 계정 하나(다시 찍어도 같은 사람)
+    uid = fa.currentUser.uid;
+    off = (await firebase.database().ref('.info/serverTimeOffset').once('value')).val() || 0;
+  } else {   // 시험 모드(이 PC)
+    uid = localStorage.getItem(UIDK) || ('w' + Date.now().toString(36)); localStorage.setItem(UIDK, uid);
+  }
+  const saved = await DB.get('rest/workers/' + uid);
+  if (saved && saved.name) { saveW(saved); await scan(saved); } else showReg(loadW());
+} catch (e) { fail(e, loadW()); }
+})();
+</script>
+</body>
+</html>
