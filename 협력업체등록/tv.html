@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: TV는 계속 켜 두므로 10분마다 확인해서 새 버전이면 스스로 새로고침 */
-window.APP_V='202611301028';
+window.APP_V='202611301110';
 (function(){
   function check(){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -15,7 +15,7 @@ window.APP_V='202611301028';
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시티오 Safety Work Plan · TV 상황판</title>
-<link rel="stylesheet" href="common.css?v=202611301028">
+<link rel="stylesheet" href="common.css?v=202611301110">
 <style>
 /* TV 상황판: 멀리서 보는 보기 전용 화면. 리모컨 없이 자동으로 넘어감(← → 이동, 확인 버튼 = 멈춤/다시) */
 :root{--u:min(1vw,1.78vh);--tv-bg:#0e1626;--tv-card:#17233a;--tv-line:#26344f;--tv-ink:#f2f5fa;--tv-mut:#9aa8c0}
@@ -102,8 +102,8 @@ body.tv .login{color:var(--ink);margin-top:8vh}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202611301028"></script>
-<script src="common.js?v=202611301028"></script>
+<script src="config.js?v=202611301110"></script>
+<script src="common.js?v=202611301110"></script>
 <script>
 {
 const { C, U, DB, Auth, Risk, normDaily, normEquip, MapView, COLORS, equipShapes } = SP;
@@ -172,6 +172,7 @@ function shell() {
   DB.watch('equip', v => { equip = v || {}; draw(); });
   DB.watch('pending', v => { pending = v || {}; draw(); });
   Risk.watch(() => draw());
+  SP.MapV.start(); SP.MapV.onChange(() => draw());
   watchDates();
   window.addEventListener('resize', () => draw());
   setInterval(tick, 500);
@@ -202,6 +203,7 @@ function drawNow() {
   $('ttl').innerHTML = `${title} <span>${d.slice(5).replace('-', '/')} (${U.dow(d)})</span>`;
   $('dots').innerHTML = SLIDES.map((s, i) => `<button data-i="${i}" class="${i === cur ? 'on' : ''}" title="${s[1]}"></button>`).join('');
   const n = Object.keys(pending).length; $('pend').innerHTML = n ? `<span class="pend">🔔 승인 요청 ${n}건</span>` : '';
+  if (id !== 'tmr' && SP.MapV.date !== today) SP.MapV.use(today).then(ch => { if (ch) draw(); });   // 오늘 배치도(전경사진)
   ({ today: slideToday, dong: slideDong, tmr: slideTmr })[id]();
 }
 function slideToday() {
@@ -211,7 +213,7 @@ function slideToday() {
   const nItems = live.reduce((s, r) => s + r.items.length, 0), nW = live.reduce((s, r) => s + r.workers, 0);
   const nHi = live.reduce((s, r) => s + r.risks.filter(x => x.hi.length).length, 0) + eqs.filter(([, e]) => Risk.equip(normEquip(e.form), e.company, d).hi.length).length;
   const nHr = live.reduce((s, r) => s + r.risks.filter(x => x.hr.length).length, 0);
-  const st = $('stage'), H = st.clientHeight - parseFloat(getComputedStyle(st).paddingTop) * 2, Wd = Math.min(H * 1500 / 1122, st.clientWidth * .6);
+  const st = $('stage'), H = st.clientHeight - parseFloat(getComputedStyle(st).paddingTop) * 2, Wd = Math.min(H * SP.MapV.aspect(), st.clientWidth * .6);
   st.innerHTML = `<div class="s1"><div class="mapcol" style="width:${Math.floor(Wd)}px"><div id="tvmap"></div></div><div class="side2">
     ${wxBox(d, '오늘')}
     <div class="kp"><div><b>${live.length}</b>작업 업체</div><div><b>${nItems}</b>작업 건수</div><div><b>${nW}</b>투입 인원</div><div><b>${eqs.length}</b>장비(작업계획서)</div><div class="${nHi ? 'r' : ''}"><b>${nHi}</b>상등급${nHr ? ` · 고위험 ${nHr}` : ''}</div></div>
@@ -220,7 +222,7 @@ function slideToday() {
   </div></div>`;
   map = MapView($('tvmap'));
   const shapes = [];
-  Risk.active(null, d).forEach(h => (h.zones || []).forEach(zn => { const z = C.zones.find(z => z.n === zn); if (z) shapes.push({ t: 'rect', x: z.x, y: z.y, w: z.w, h: z.h, c: '#d93025', cls: 'hizone', lb: '상등급 ' + (h.dt || h.wk || '').trim().slice(0, 10) }); }));
+  Risk.active(null, d).forEach(h => (h.zones || []).forEach(zn => { const z = C.zones.find(z => z.n === zn); if (SP.placed(z)) shapes.push({ t: 'rect', x: z.x, y: z.y, w: z.w, h: z.h, c: '#d93025', cls: 'hizone', lb: '상등급 ' + (h.dt || h.wk || '').trim().slice(0, 10) }); }));
   live.forEach(r => r.items.forEach((it, i) => { const rk = r.risks[i]; SP.itemRegions(it, r.f.workType).forEach(g => shapes.push({ t: 'rect', ...g, c: col[r.k], cls: rk.hi.length ? 'hi' : rk.hr.length ? 'hr' : '', lb: `${r.name.slice(0, 6)}${it.floor ? ' ' + it.floor : ''}${rk.hi.length ? ' 상등급' : ''}`, dash: r.st === 'draft' || g.auto })); }));
   eqs.forEach(([, e]) => { const f = normEquip(e.form), c = col[e.coKey] || '#334155'; equipShapes(f, false).forEach(s => shapes.push(s.t === 'rect' ? { ...s, c, lb: '장비 ' + (f.machine || ''), dash: true } : s)); });
   map.render(shapes);

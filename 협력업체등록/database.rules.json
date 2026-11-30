@@ -104,6 +104,22 @@
       }
     },
 
+    "mapIndex": {
+      ".read": "auth != null",
+      "$d": {
+        ".write": "auth != null && auth.token.email.endsWith('@hdc.sos9.app') && root.child('staff').child(auth.token.email.replace('@hdc.sos9.app', '')).exists() && root.child('users').child(auth.uid).child('mustChange').val() === false",
+        ".validate": "$d.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
+      }
+    },
+
+    "maps": {
+      "$d": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.token.email.endsWith('@hdc.sos9.app') && root.child('staff').child(auth.token.email.replace('@hdc.sos9.app', '')).exists() && root.child('users').child(auth.uid).child('mustChange').val() === false",
+        "img": { ".validate": "newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length < 4000000" }
+      }
+    },
+
     "hirisk": {
       ".read": "auth != null",
       ".write": "auth != null && auth.token.email.endsWith('@hdc.sos9.app') && root.child('staff').child(auth.token.email.replace('@hdc.sos9.app', '')).exists() && root.child('users').child(auth.uid).child('mustChange').val() === false"
