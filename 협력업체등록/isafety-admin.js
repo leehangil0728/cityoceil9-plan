@@ -111,18 +111,25 @@ async function sync(data, opt = {}) {
     else { x.seen = o.seen || 0; const changed = F.some(k => String(o[k] ?? '') !== String(x[k] ?? '')); x.upd = changed ? now : (o.upd || 0); if (changed && o.st !== x.st) x.pst = o.st || ''; else if (o.pst) x.pst = o.pst; }
     upd[`isafety/${root}/${id}`] = x;
   };
-  let nNew = 0;
-  (data.ptw || []).forEach(r => { r = { ...r, dt: iso8(r.dt) }; if (!oldP[String(r.id)]) nNew++; put('ptw', oldP, r, PF); });
-  (data.wp || []).forEach(r => { r = { ...r, fr: iso8(r.fr), to: iso8(r.to) }; if (!oldW[String(r.id)]) nNew++; put('wp', oldW, r, WF); });
-  const pf = iso8(data.ptwFrom), pt = iso8(data.ptwTo), seenP = new Set((data.ptw || []).map(r => String(r.id))), seenW = new Set((data.wp || []).map(r => String(r.id)));
-  let nDel = 0;
-  // 지우기: I-Safety에서 사라진 것만. 단, 받은 목록이 통째로 비었는데 기존이 많으면(조회 오류일 수 있음) 지우지 않음
-  const inWin = Object.entries(oldP).filter(([, r]) => pf && r.dt >= pf && r.dt <= pt);
-  if (seenP.size || inWin.length <= 3) inWin.forEach(([id]) => { if (!seenP.has(id)) { upd['isafety/ptw/' + id] = null; nDel++; } });
-  if (data.wpFull && (seenW.size || Object.keys(oldW).length <= 3)) Object.keys(oldW).forEach(id => { if (!seenW.has(id)) { upd['isafety/wp/' + id] = null; nDel++; } });
-  upd['isafety/meta'] = { at: now, collectedAt: data.collectedAt || '', by: opt.by || '자동 갱신', ptwN: (data.ptw || []).length, wpN: (data.wp || []).length, nNew: first ? 0 : nNew, nDel, failAt: null, failMsg: null };
+  // 바뀐 부분만 올 수 있음(자동 갱신은 지난번과 지문(h)이 다른 부분만 보냄) — 안 온 부분은 그대로 둠
+  const hasP = Array.isArray(data.ptw), hasW = Array.isArray(data.wp), om = await DB.get('isafety/meta') || {};
+  let nNew = 0, nDel = 0;
+  if (hasP) {
+    data.ptw.forEach(r => { r = { ...r, dt: iso8(r.dt) }; if (!oldP[String(r.id)]) nNew++; put('ptw', oldP, r, PF); });
+    // 지우기: 읽은 기간(ptwFrom~ptwTo) 안에서 I-Safety에서 사라진 것만. 받은 목록이 통째로 비었는데 기존이 많으면(조회 오류일 수 있음) 지우지 않음
+    const pf = iso8(data.ptwFrom), pt = iso8(data.ptwTo), seenP = new Set(data.ptw.map(r => String(r.id)));
+    const inWin = Object.entries(oldP).filter(([, r]) => pf && r.dt >= pf && r.dt <= pt);
+    if (seenP.size || inWin.length <= 3) inWin.forEach(([id]) => { if (!seenP.has(id)) { upd['isafety/ptw/' + id] = null; nDel++; } });
+  }
+  if (hasW) {
+    data.wp.forEach(r => { r = { ...r, fr: iso8(r.fr), to: iso8(r.to) }; if (!oldW[String(r.id)]) nNew++; put('wp', oldW, r, WF); });
+    const wf = iso8(data.wpFrom), seenW = new Set(data.wp.map(r => String(r.id)));
+    const inWin = Object.entries(oldW).filter(([, r]) => data.wpFull || (wf && (r.to || r.fr) >= wf));
+    if (seenW.size || inWin.length <= 3) inWin.forEach(([id]) => { if (!seenW.has(id)) { upd['isafety/wp/' + id] = null; nDel++; } });
+  }
+  upd['isafety/meta'] = { at: now, collectedAt: data.collectedAt || '', by: opt.by || '자동 갱신', ptwN: hasP ? data.ptw.length : (om.ptwN || 0), wpN: hasW ? data.wp.length : (om.wpN || 0), nNew: first ? 0 : nNew, nDel, h: { ...(om.h || {}), ...(data.h || {}) }, sent: [hasP && 'ptw', hasW && 'wp', Array.isArray(data.hi) && 'hi', data.check && 'check'].filter(Boolean).join(',') || '바뀐 것 없음', failAt: null, failMsg: null };
   await DB.update(upd);
-  const msg = [`PTW ${(data.ptw || []).length}건 · 작업계획서 ${(data.wp || []).length}건${first ? '' : ` (새 ${nNew}건)`}`];
+  const msg = [hasP || hasW ? `PTW ${hasP ? data.ptw.length + '건' : '그대로'} · 작업계획서 ${hasW ? data.wp.length + '건' : '그대로'}${first ? '' : ` (새 ${nNew}건, 지움 ${nDel}건)`}` : 'PTW·작업계획서 바뀐 것 없음'];
   // 상등급·점검일지도 같이 왔으면 기존 올리기 방식 그대로
   if (opt.uploadHi) {
     if (Array.isArray(data.hi) && data.hi.length) { try { msg.push(await opt.uploadHi({ hi: data.hi, evs: data.evs, collectedAt: data.collectedAt })); } catch (x) { msg.push('상등급 실패: ' + x.message); } }
@@ -135,5 +142,8 @@ async function fail(msg, opt = {}) {
   return '실패 기록: ' + msg;
 }
 
-window.ISafetyAdmin = { render, click, change, sync, fail, badgeCount, watch: (ctx) => { rerender = ctx.rerender; isOn = ctx.isOn; watch(); } };
+// 자동 갱신이 먼저 부름: 지난번에 올린 부분별 지문 → I-Safety 쪽과 비교해 바뀐 부분만 보냄
+async function lastHash() { return ((await DB.get('isafety/meta')) || {}).h || {}; }
+
+window.ISafetyAdmin = { render, click, change, sync, fail, badgeCount, lastHash, watch: (ctx) => { rerender = ctx.rerender; isOn = ctx.isOn; watch(); } };
 })();
