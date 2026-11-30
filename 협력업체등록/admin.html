@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202611301830';
+window.APP_V='202611301928';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -22,7 +22,7 @@ window.APP_V='202611301830';
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시티오 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202611301830">
+<link rel="stylesheet" href="common.css?v=202611301928">
 <style>
 /* VOICE: 당사 안전관리자의 아침 점검판 — 누가 냈고 무엇이 확정·승인대기인지, 어디가 위험한지 한눈에
    IDEA: 현장 상황판(배치도 + 업체별 상태 표 + 승인함)
@@ -77,12 +77,12 @@ a.btn{display:inline-flex;align-items:center;gap:4px;padding:8px 14px;border:1px
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202611301830"></script>
-<script src="common.js?v=202611301830"></script>
-<script src="print.js?v=202611301830"></script>
-<script src="attach.js?v=202611301830"></script>
-<script src="rest-admin.js?v=202611301830"></script>
-<script src="isafety-admin.js?v=202611301830"></script>
+<script src="config.js?v=202611301928"></script>
+<script src="common.js?v=202611301928"></script>
+<script src="print.js?v=202611301928"></script>
+<script src="attach.js?v=202611301928"></script>
+<script src="rest-admin.js?v=202611301928"></script>
+<script src="isafety-admin.js?v=202611301928"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, CHECKS, SURVEY, normDaily, normEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -701,7 +701,10 @@ async function onClick(e) {
     if (d.mapz) { mapZone = mapZone === d.mapz ? null : d.mapz; render(); return; }
     if (d.mapdel) { if (!d.sure) { b.dataset.sure = 1; b.textContent = '한 번 더 누르면 삭제'; return; } await DB.update({ [`maps/${d.mapdel}`]: null, [`mapIndex/${d.mapdel}`]: null }); if (mapSel === d.mapdel) mapSel = null; U.toast('삭제했습니다'); return; }
     if (d.sosox) { const [k, i, f, v] = d.sosox.split('|'); await DB.set(`plans/${date}/${k}/sos/items/${i}/${f}`, v === '1'); return; }
-    if (d.sosok) { const p = plans[d.sosok] || {}, s = p.sos || {}; if (!s.supHDC || !s.safHDC) { if (!d.sure) { b.dataset.sure = 1; b.textContent = '관리감독자·안전관리자(HDC) 없이 승인 — 한 번 더'; return; } }
+    // 관리감독자·안전관리자(HDC)를 안 골랐으면 확인 창으로 물음(예전 ‘한 번 더 누르기’는 화면이 새로 그려지면 풀려서 아무 반응 없는 것처럼 보였음)
+    if (d.sosok) { const p = plans[d.sosok] || {}, s = p.sos || {};
+      if (!s.supHDC || !s.safHDC) { const miss = [!s.supHDC && '관리감독자(HDC)', !s.safHDC && '안전관리자(HDC)'].filter(Boolean).join('·');
+        if (!confirm(`${miss}를 아직 고르지 않았습니다.\n\n[확인] 그대로 승인 — S.O.S에 넣을 때 S.O.S 화면에서 직접 고릅니다\n[취소] 돌아가서 고르기(‘S.O.S 등록’ 칸 위쪽)`)) { const sel = document.querySelector(`select[data-sosf="${!s.supHDC ? 'supHDC' : 'safHDC'}"][data-co="${d.sosok}"]`); if (sel) { sel.scrollIntoView({ block: 'center' }); sel.focus(); } return; } }
       await DB.update({ [`plans/${date}/${d.sosok}/sos/approvedAt`]: Date.now(), [`plans/${date}/${d.sosok}/sos/by`]: me.name }); U.toast('S.O.S 등록을 승인했습니다 — ‘S.O.S에 입력하기’를 누르세요'); return; }
     if (d.sosun) { await DB.set(`plans/${date}/${d.sosun}/sos/approvedAt`, null); U.toast('승인을 취소했습니다(이미 S.O.S에 넣은 작업은 S.O.S에 그대로 있습니다)'); return; }
     if (d.sosgo) { await sosStart(d.sosgo === '*' ? Object.keys(plans) : [d.sosgo]); return; }
