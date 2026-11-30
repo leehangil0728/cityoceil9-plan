@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<script>/* 새 버전 확인: TV는 계속 켜 두므로 10분마다 확인해서 새 버전이면 스스로 새로고침 */
+window.APP_V='202611300959';
+(function(){
+  function check(){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
+    if(!j||!j.v||j.v===window.APP_V) return;
+    var k='swp_reload_'+j.v; if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1');
+    return fetch(location.href,{cache:'reload'}).then(function(){location.reload();},function(){location.reload();});
+  }).catch(function(){}); }
+  check(); setInterval(check, 10*60*1000);
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>시티오 Safety Work Plan · TV 상황판</title>
+<link rel="stylesheet" href="common.css?v=202611300959">
+<style>
+/* TV 상황판: 멀리서 보는 보기 전용 화면. 리모컨 없이 자동으로 넘어감(← → 이동, 확인 버튼 = 멈춤/다시) */
+:root{--u:min(1vw,1.78vh);--tv-bg:#0e1626;--tv-card:#17233a;--tv-line:#26344f;--tv-ink:#f2f5fa;--tv-mut:#9aa8c0}
+html,body{height:100%}
+body.tv{margin:0;background:var(--tv-bg);color:var(--tv-ink);overflow:hidden;font-size:calc(var(--u)*1.25)}
+body.tv #root{height:100%}
+/* 로그인 화면은 밝은 카드 그대로 */
+body.tv .login{color:var(--ink);margin-top:8vh}
+.tvh{display:flex;align-items:center;gap:calc(var(--u)*1.4);height:calc(var(--u)*5.2);padding:0 calc(var(--u)*1.6);background:#0a1120;border-bottom:1px solid var(--tv-line)}
+.tvh .bn{font-weight:800;font-size:calc(var(--u)*1.5);white-space:nowrap}
+.tvh .bn small{display:block;font-weight:500;font-size:calc(var(--u)*.95);color:var(--tv-mut)}
+.tvh .ttl{font-size:calc(var(--u)*2.1);font-weight:800;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tvh .ttl span{color:#7fb0ff}
+.tvh .dots{display:flex;gap:calc(var(--u)*.5)}
+.tvh .dots button{width:calc(var(--u)*1.1);height:calc(var(--u)*1.1);min-height:0;padding:0;border-radius:50%;border:0;background:#3a4a68}
+.tvh .dots button.on{background:#7fb0ff}
+.tvh .pend{background:var(--purple);color:#fff;border-radius:999px;padding:calc(var(--u)*.2) calc(var(--u)*1);font-weight:800;font-size:calc(var(--u)*1.1);white-space:nowrap}
+.tvh .clk{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tvh .clk b{display:block;font-size:calc(var(--u)*2.1);line-height:1}
+.tvh .clk span{font-size:calc(var(--u)*.95);color:var(--tv-mut)}
+.tvh .ctl{display:flex;gap:calc(var(--u)*.4)}
+.tvh .ctl button{background:#1f2c46;color:var(--tv-ink);border:1px solid var(--tv-line);font-size:calc(var(--u)*.95);padding:calc(var(--u)*.3) calc(var(--u)*.8);min-height:0}
+.bar{height:calc(var(--u)*.35);background:#1b2741}.bar i{display:block;height:100%;width:0;background:#7fb0ff}
+.bar.paused i{background:#e0a100}
+.stage{height:calc(100% - var(--u)*5.55);padding:calc(var(--u)*1.2) calc(var(--u)*1.6);box-sizing:border-box;overflow:hidden}
+.card2{background:var(--tv-card);border:1px solid var(--tv-line);border-radius:calc(var(--u)*.8);padding:calc(var(--u)*1) calc(var(--u)*1.2)}
+.card2 h3{margin:0 0 calc(var(--u)*.6);font-size:calc(var(--u)*1.35);color:#c9d6ee}
+.mut2{color:var(--tv-mut)}
+/* 1: 오늘 작업 — 왼쪽 배치도 / 오른쪽 날씨·숫자·업체 */
+.s1{display:flex;gap:calc(var(--u)*1.4);height:100%}
+.s1 .mapcol{flex:none}
+.s1 .side2{flex:1;min-width:0;display:flex;flex-direction:column;gap:calc(var(--u)*1)}
+.tv .mapv{border:0;border-radius:calc(var(--u)*.6)}
+.tv .mv-lb{font-size:calc(var(--u)*.85);padding:0 calc(var(--u)*.35)}
+.tv .mv-pin{font-size:calc(var(--u)*.8)}
+.tv .mv-rect{border-width:calc(var(--u)*.22)}
+.wx2{display:flex;align-items:center;gap:calc(var(--u)*1.2);flex-wrap:wrap}
+.wx2 .ic{font-size:calc(var(--u)*3.6);line-height:1}
+.wx2 .t{font-size:calc(var(--u)*1.9);font-weight:800}
+.wx2 .d{font-size:calc(var(--u)*1.15);color:#c9d6ee}
+.wx2 .warn{flex-basis:100%;color:#ff8a80;font-weight:800;font-size:calc(var(--u)*1.15)}
+.kp{display:grid;grid-template-columns:repeat(5,1fr);gap:calc(var(--u)*.6)}
+.kp div{background:#1f2c46;border-radius:calc(var(--u)*.6);padding:calc(var(--u)*.5) calc(var(--u)*.7);font-size:calc(var(--u)*.95);color:var(--tv-mut)}
+.kp b{display:block;font-size:calc(var(--u)*2.4);color:var(--tv-ink);line-height:1.1}
+.kp .r b{color:#ff6b5e}
+.cos{flex:1;min-height:0;overflow:hidden}
+.co{display:flex;align-items:center;gap:calc(var(--u)*.7);padding:calc(var(--u)*.45) 0;border-bottom:1px solid var(--tv-line);font-size:calc(var(--u)*1.2)}
+.co:last-child{border-bottom:0}
+.co i{width:calc(var(--u)*1);height:calc(var(--u)*1);border-radius:3px;flex:none}
+.co .nm{font-weight:800;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.co .nm small{font-weight:500;color:var(--tv-mut);font-size:calc(var(--u)*.9);margin-left:calc(var(--u)*.4)}
+.co .num{white-space:nowrap;color:#c9d6ee}
+.st{display:inline-block;border-radius:999px;padding:0 calc(var(--u)*.7);font-weight:800;font-size:calc(var(--u)*1);white-space:nowrap}
+.tv .rk{font-size:calc(var(--u)*.85);padding:0 calc(var(--u)*.4)}
+.tv .rk.hr{background:#3a2412;color:#ffb37a;border-color:#7a4a22}
+/* 2: 동별 작업 */
+.s2{display:grid;grid-template-columns:repeat(5,1fr);grid-auto-rows:1fr;gap:calc(var(--u)*.8);height:100%}
+.dg{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.dg h3{display:flex;justify-content:space-between;align-items:baseline;font-size:calc(var(--u)*1.6);color:var(--tv-ink)}
+.dg h3 small{font-size:calc(var(--u)*1);color:var(--tv-mut);font-weight:600}
+.dg.has{border-color:#3d5c95}
+.dg.hi{border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red)}
+.dg .it{font-size:calc(var(--u)*1);line-height:1.35;padding:calc(var(--u)*.3) 0;border-top:1px solid var(--tv-line)}
+.dg .it b{color:#fff}
+.dg .it .fl{color:#7fb0ff;font-weight:700}
+.dg .none{color:#55637d;font-size:calc(var(--u)*1.05);margin-top:calc(var(--u)*.4)}
+/* 3: 내일 제출 현황 */
+.s3{display:flex;flex-direction:column;gap:calc(var(--u)*1);height:100%}
+.s3 .top3{display:flex;gap:calc(var(--u)*1)}
+.s3 .top3 .kp{flex:1;grid-template-columns:repeat(5,1fr)}
+.miss{background:#3b1414;border:1px solid #8f1d15;color:#ffd6d2;font-size:calc(var(--u)*1.35);font-weight:700}
+.allok{background:#0f3324;border:1px solid #11845b;color:#bdf3d6;font-size:calc(var(--u)*1.35);font-weight:700}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(var(--u)*19),1fr));gap:calc(var(--u)*.8);flex:1;min-height:0;align-content:start;overflow:hidden}
+.tile{border-radius:calc(var(--u)*.8);padding:calc(var(--u)*.9) calc(var(--u)*1);background:var(--tv-card);border:1px solid var(--tv-line);border-left:calc(var(--u)*.6) solid #55637d}
+.tile .nm{font-size:calc(var(--u)*1.45);font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile .ln{font-size:calc(var(--u)*1);color:#c9d6ee;margin-top:calc(var(--u)*.3)}
+.tile .ln.w{color:#ffcf70}.tile .ln.e{color:#ff8a80}
+.empty2{color:var(--tv-mut);font-size:calc(var(--u)*1.4);text-align:center;padding:calc(var(--u)*3)}
+.foot{position:fixed;right:calc(var(--u)*1.2);bottom:calc(var(--u)*.6);font-size:calc(var(--u)*.85);color:#55637d}
+</style>
+</head>
+<body class="tv">
+<div id="root"></div>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="config.js?v=202611300959"></script>
+<script src="common.js?v=202611300959"></script>
+<script>
+{
+const { C, U, DB, Auth, Risk, normDaily, normEquip, MapView, COLORS, equipShapes } = SP;
+const $ = id => document.getElementById(id), root = $('root');
+const Q = new URLSearchParams(location.search);
+const SEC = Math.max(8, Math.min(300, +Q.get('sec') || 20));   // 화면 한 장 보여 주는 시간(초) — 주소 뒤 ?sec=30 처럼 바꿀 수 있음
+const SITE_LL = { lat: 37.457, lon: 126.643 };
+const SLIDES = [['today', '오늘 작업 현황'], ['dong', '오늘 동별 작업'], ['tmr', '내일 계획서 제출 현황']];
+let today = U.iso(new Date()), tmr = U.addDays(today, 1);
+let companies = {}, equip = {}, pending = {}, P = {}, wx = {}, map = null;
+let cur = 0, paused = false, t0 = Date.now(), unW = [];
+
+const STC = { confirmed: ['확정', '#11845b', '#d9f5e8'], draft: ['작성중', '#b36b00', '#fff0d0'], unlockReq: ['승인대기', '#7a3fd1', '#efe3ff'], change: ['승인대기', '#7a3fd1', '#efe3ff'], editing: ['수정 중', '#2f6fde', '#dce9ff'], cancelled: ['작업취소', '#667085', '#e4e7ec'], none: ['미제출', '#d93025', '#ffe1de'] };
+const stOf = p => p && p.form ? (p.state || {}).status || 'draft' : 'none';
+const stTag = st => { const [t, c, bg] = STC[st] || STC.none; return `<span class="st" style="color:${c};background:${bg}">${t}</span>`; };
+const ORDER = ['confirmed', 'unlockReq', 'change', 'editing', 'draft', 'cancelled', 'none'];
+const coName = k => (companies[k] || {}).name || k;
+const eqOn = d => Object.entries(equip).filter(([, e]) => e.form && e.form.from <= d && d <= e.form.to && (e.state || {}).status !== 'cancelled');
+function rowsOf(d) {
+  const src = P[d] || {}, keys = [...new Set([...Object.keys(companies), ...Object.keys(src)])];
+  return keys.map(k => { const p = src[k] || {}, f = p.form ? normDaily(p.form) : null, name = coName(k), items = f ? f.items.filter(i => i.sub || i.content) : [];
+    return { k, name, p, f, st: stOf(p), items, risks: items.map(it => Risk.item(it, name, d)), workers: items.reduce((s, i) => s + (+i.workers || 0), 0) }; })
+    .sort((a, b) => ORDER.indexOf(a.st) - ORDER.indexOf(b.st) || a.name.localeCompare(b.name));
+}
+
+/* ── 자료 받기(실시간) ── */
+function watchDates() {
+  unW.forEach(f => f()); unW = [];
+  [today, tmr].forEach(d => unW.push(DB.watch('plans/' + d, v => { P[d] = v || {}; draw(); })));
+  loadWx();
+}
+async function loadWx() {
+  try {
+    const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${SITE_LL.lat}&longitude=${SITE_LL.lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max&wind_speed_unit=ms&timezone=Asia%2FSeoul&start_date=${today}&end_date=${tmr}`);
+    if (!r.ok) throw 0; const x = (await r.json()).daily;
+    (x.time || []).forEach((d, i) => { wx[d] = { code: (x.weather_code || [])[i], tmax: x.temperature_2m_max[i], tmin: x.temperature_2m_min[i], rain: x.precipitation_sum[i], pop: (x.precipitation_probability_max || [])[i], wind: x.wind_speed_10m_max[i] }; });
+  } catch (e) {}
+  draw();
+}
+const WXC = c => c == null ? ['', ''] : c === 0 ? ['☀️', '맑음'] : c <= 2 ? ['🌤️', '구름 조금'] : c === 3 ? ['☁️', '흐림'] : c <= 48 ? ['🌫️', '안개'] : c <= 57 ? ['🌦️', '이슬비'] : c <= 67 ? ['🌧️', '비'] : c <= 77 ? ['🌨️', '눈'] : c <= 82 ? ['🌧️', '소나기'] : c <= 86 ? ['🌨️', '눈'] : ['⛈️', '뇌우'];
+function wxBox(d, label) {
+  const w = wx[d]; if (!w) return `<div class="card2"><h3>${label} 날씨</h3><div class="mut2">날씨를 불러오는 중…</div></div>`;
+  const [ic, tx] = WXC(w.code), warn = [];
+  if (w.wind >= 10) warn.push('강풍 — 양중·고소작업 중지 기준 확인'); if (w.tmin <= -10) warn.push('한파 — 한랭질환 예방'); if (w.tmax >= 33) warn.push('폭염 — 휴식시간 관리'); if (w.rain >= 10) warn.push('강우 — 굴착부·비탈면 점검');
+  return `<div class="card2"><h3>${label} 날씨</h3><div class="wx2">${ic ? `<span class="ic">${ic}</span>` : ''}<span class="t">${tx}</span><span class="d">최고 ${Math.round(w.tmax)}° / 최저 ${Math.round(w.tmin)}°<br>강수 ${w.rain}mm${w.pop != null ? ` (${w.pop}%)` : ''} · 바람 ${w.wind}m/s</span>${warn.map(t => `<span class="warn">⚠ ${t}</span>`).join('')}</div></div>`;
+}
+
+/* ── 화면 틀 ── */
+function shell() {
+  document.title = C.appName + ' · TV 상황판';
+  root.innerHTML = `<div class="tvh"><div class="bn">${U.esc(C.appName)}<small>${U.esc(C.siteName)}</small></div><div class="ttl" id="ttl"></div>
+    <span id="pend"></span><div class="dots" id="dots"></div>
+    <div class="ctl"><button id="bPause">⏸ 멈춤</button><button id="bOut">로그아웃</button></div>
+    <div class="clk" id="clk"></div></div><div class="bar" id="bar"><i></i></div><div class="stage" id="stage"></div>
+    <div class="foot">← → 화면 넘기기 · 확인 버튼 멈춤/다시 · ${SEC}초마다 자동으로 넘어감</div>`;
+  $('dots').onclick = e => { const b = e.target.closest('[data-i]'); if (b) go(+b.dataset.i); };
+  $('bPause').onclick = () => setPause(!paused);
+  $('bOut').onclick = async () => { if (!confirm('로그아웃할까요? 다시 보려면 사번으로 로그인해야 합니다.')) return; await Auth.logout(); location.reload(); };
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PageDown') { go(cur + 1); e.preventDefault(); }
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp') { go(cur - 1); e.preventDefault(); }
+    else if (e.key === 'Enter' || e.key === ' ' || e.key === 'MediaPlayPause') { setPause(!paused); e.preventDefault(); }
+    else if (/^[1-9]$/.test(e.key) && +e.key <= SLIDES.length) go(+e.key - 1);
+  });
+  DB.watch('companies', v => { companies = v || {}; draw(); });
+  DB.watch('equip', v => { equip = v || {}; draw(); });
+  DB.watch('pending', v => { pending = v || {}; draw(); });
+  Risk.watch(() => draw());
+  watchDates();
+  window.addEventListener('resize', () => draw());
+  setInterval(tick, 500);
+  setInterval(loadWx, 30 * 60 * 1000);
+  keepAwake();
+}
+function setPause(v) { paused = v; if (!v) t0 = Date.now(); $('bPause').textContent = v ? '▶ 다시' : '⏸ 멈춤'; $('bar').classList.toggle('paused', v); }
+function go(i) { cur = (i + SLIDES.length) % SLIDES.length; t0 = Date.now(); draw(); }
+function tick() {
+  const now = new Date();
+  $('clk').innerHTML = `<b>${U.pad(now.getHours())}:${U.pad(now.getMinutes())}</b><span>${now.getMonth() + 1}월 ${now.getDate()}일 (${U.dow(U.iso(now))})</span>`;
+  if (U.iso(now) !== today) { today = U.iso(now); tmr = U.addDays(today, 1); watchDates(); }   // 자정이 지나면 날짜를 바꿔 다시 받음
+  if (paused) return;
+  const p = Math.min(1, (Date.now() - t0) / (SEC * 1000));
+  $('bar').firstChild.style.width = (p * 100) + '%';
+  if (p >= 1) go(cur + 1);
+}
+async function keepAwake() {   // 화면 꺼짐 방지(지원하는 브라우저만)
+  const ask = async () => { try { if (navigator.wakeLock && document.visibilityState === 'visible') await navigator.wakeLock.request('screen'); } catch (e) {} };
+  ask(); document.addEventListener('visibilitychange', ask);
+}
+
+/* ── 그리기 ── */
+let drawQ = false;
+function draw() { if (drawQ || !$('stage')) return; drawQ = true; setTimeout(() => { drawQ = false; try { drawNow(); } catch (e) { console.error(e); } }, 30); }
+function drawNow() {
+  const [id, title] = SLIDES[cur], d = id === 'tmr' ? tmr : today;
+  $('ttl').innerHTML = `${title} <span>${d.slice(5).replace('-', '/')} (${U.dow(d)})</span>`;
+  $('dots').innerHTML = SLIDES.map((s, i) => `<button data-i="${i}" class="${i === cur ? 'on' : ''}" title="${s[1]}"></button>`).join('');
+  const n = Object.keys(pending).length; $('pend').innerHTML = n ? `<span class="pend">🔔 승인 요청 ${n}건</span>` : '';
+  ({ today: slideToday, dong: slideDong, tmr: slideTmr })[id]();
+}
+function slideToday() {
+  const d = today, rows = rowsOf(d), live = rows.filter(r => r.f && r.st !== 'cancelled'), eqs = eqOn(d);
+  const col = {}; live.forEach((r, i) => { col[r.k] = COLORS[i % 10]; });
+  eqs.forEach(([, e]) => { if (!col[e.coKey]) col[e.coKey] = COLORS[Object.keys(col).length % 10]; });
+  const nItems = live.reduce((s, r) => s + r.items.length, 0), nW = live.reduce((s, r) => s + r.workers, 0);
+  const nHi = live.reduce((s, r) => s + r.risks.filter(x => x.hi.length).length, 0) + eqs.filter(([, e]) => Risk.equip(normEquip(e.form), e.company, d).hi.length).length;
+  const nHr = live.reduce((s, r) => s + r.risks.filter(x => x.hr.length).length, 0);
+  const st = $('stage'), H = st.clientHeight - parseFloat(getComputedStyle(st).paddingTop) * 2, Wd = Math.min(H * 1500 / 1122, st.clientWidth * .6);
+  st.innerHTML = `<div class="s1"><div class="mapcol" style="width:${Math.floor(Wd)}px"><div id="tvmap"></div></div><div class="side2">
+    ${wxBox(d, '오늘')}
+    <div class="kp"><div><b>${live.length}</b>작업 업체</div><div><b>${nItems}</b>작업 건수</div><div><b>${nW}</b>투입 인원</div><div><b>${eqs.length}</b>장비(작업계획서)</div><div class="${nHi ? 'r' : ''}"><b>${nHi}</b>상등급${nHr ? ` · 고위험 ${nHr}` : ''}</div></div>
+    <div class="card2 cos"><h3>업체별 작업</h3>${rows.filter(r => r.st !== 'none' || eqs.some(([, e]) => e.coKey === r.k)).map(r => { const ne = eqs.filter(([, e]) => e.coKey === r.k).length;
+      return `<div class="co"><i style="background:${col[r.k] || '#55637d'}"></i><span class="nm">${U.esc(r.name)}${r.f ? `<small>${U.esc(r.f.workType || '')}</small>` : ''}</span>${r.risks.some(x => x.hi.length) ? '<span class="rk hi">상등급</span>' : ''}${r.risks.some(x => x.hr.length) ? '<span class="rk hr">고위험</span>' : ''}<span class="num">${r.f ? `${r.items.length}건 · ${r.workers}명` : ''}${ne ? ` · 장비 ${ne}` : ''}</span>${stTag(r.st)}</div>`; }).join('') || '<div class="empty2">오늘 등록된 작업이 없습니다</div>'}</div>
+  </div></div>`;
+  map = MapView($('tvmap'));
+  const shapes = [];
+  Risk.active(null, d).forEach(h => (h.zones || []).forEach(zn => { const z = C.zones.find(z => z.n === zn); if (z) shapes.push({ t: 'rect', x: z.x, y: z.y, w: z.w, h: z.h, c: '#d93025', cls: 'hizone', lb: '상등급 ' + (h.dt || h.wk || '').trim().slice(0, 10) }); }));
+  live.forEach(r => r.items.forEach((it, i) => { const rk = r.risks[i]; SP.itemRegions(it, r.f.workType).forEach(g => shapes.push({ t: 'rect', ...g, c: col[r.k], cls: rk.hi.length ? 'hi' : rk.hr.length ? 'hr' : '', lb: `${r.name.slice(0, 6)}${it.floor ? ' ' + it.floor : ''}${rk.hi.length ? ' 상등급' : ''}`, dash: r.st === 'draft' || g.auto })); }));
+  eqs.forEach(([, e]) => { const f = normEquip(e.form), c = col[e.coKey] || '#334155'; equipShapes(f, false).forEach(s => shapes.push(s.t === 'rect' ? { ...s, c, lb: '장비 ' + (f.machine || ''), dash: true } : s)); });
+  map.render(shapes);
+}
+function slideDong() {
+  const d = today, rows = rowsOf(d).filter(r => r.f && r.st !== 'cancelled');
+  const all = []; rows.forEach(r => r.items.forEach((it, i) => all.push({ r, it, rk: r.risks[i], dongs: SP.itemDongs(it) })));
+  const zones = C.zones.map(z => z.n), other = all.filter(x => !x.dongs.some(n => zones.includes(n)));
+  const cards = zones.map(n => [n, all.filter(x => x.dongs.includes(n))]); if (other.length) cards.push(['기타 위치', other]);
+  const MAX = 6;
+  $('stage').innerHTML = `<div class="s2">${cards.map(([n, list]) => { const w = list.reduce((s, x) => s + (+x.it.workers || 0), 0), hi = list.some(x => x.rk.hi.length);
+    return `<div class="card2 dg ${list.length ? 'has' : ''} ${hi ? 'hi' : ''}"><h3>${U.esc(n)}<small>${list.length ? `${list.length}건 · ${w}명` : ''}</small></h3>
+      ${list.slice(0, MAX).map(x => `<div class="it">${x.rk.hi.length ? '<span class="rk hi">상등급</span> ' : x.rk.hr.length ? '<span class="rk hr">고위험</span> ' : ''}<b>${U.esc(x.r.name.slice(0, 8))}</b> <span class="fl">${U.esc([SP.itemFloor(x.it), SP.itemHo(x.it)].filter(Boolean).join(' '))}</span> ${U.esc(x.it.sub || '')} · ${U.esc(x.it.workers || 0)}명</div>`).join('') || '<div class="none">작업 없음</div>'}
+      ${list.length > MAX ? `<div class="it mut2">외 ${list.length - MAX}건</div>` : ''}</div>`; }).join('')}</div>`;
+}
+function slideTmr() {
+  const d = tmr, rows = rowsOf(d), eqs = eqOn(d);
+  const cnt = s => rows.filter(r => s.includes(r.st)).length, sub = rows.filter(r => r.st !== 'none').length, miss = rows.filter(r => r.st === 'none');
+  const BC = { confirmed: '#11845b', draft: '#e0a100', unlockReq: '#7a3fd1', change: '#7a3fd1', editing: '#2f6fde', cancelled: '#667085', none: '#d93025' };
+  $('stage').innerHTML = `<div class="s3"><div class="top3"><div class="kp"><div><b>${sub}/${rows.length}</b>계획서 제출</div><div><b style="color:#5fd59a">${cnt(['confirmed'])}</b>확정</div><div><b style="color:#ffcf70">${cnt(['draft'])}</b>작성중</div><div><b style="color:#c7a4ff">${cnt(['unlockReq', 'change', 'editing'])}</b>수정·승인대기</div><div class="${miss.length ? 'r' : ''}"><b>${miss.length}</b>미제출</div></div><div style="flex:0 0 34%">${wxBox(d, '내일')}</div></div>
+    ${rows.length ? (miss.length ? `<div class="card2 miss">미제출 ${miss.length}곳 — ${miss.map(r => U.esc(r.name)).join(', ')}</div>` : '<div class="card2 allok">모든 업체가 내일 명일 안전작업계획서를 냈습니다</div>') : ''}
+    <div class="tiles">${rows.map(r => { const ne = eqs.filter(([, e]) => e.coKey === r.k), yes = r.f ? r.f.equip.filter(e => e.name && e.plan === 'YES').reduce((s, e) => s + (+e.count || 1), 0) : 0;
+      return `<div class="tile" style="border-left-color:${BC[r.st] || BC.none}"><div class="nm">${U.esc(r.name)}</div><div style="margin-top:calc(var(--u)*.3)">${stTag(r.st)}</div>
+        <div class="ln">${r.f ? `${U.esc(r.f.workType || '')} · 작업 ${r.items.length}건 · ${r.workers}명` : '아직 작성하지 않았습니다'}</div>
+        ${ne.length ? `<div class="ln">작업(변경)계획서 ${ne.length}건: ${ne.map(([, e]) => U.esc(e.form.machine || '장비')).join(', ')}</div>` : ''}
+        ${yes > ne.length ? `<div class="ln e">⚠ 작업계획서 대상 장비 ${yes}대 · 등록 ${ne.length}건</div>` : ''}
+        ${r.p.review && r.p.review.msg && !r.p.review.doneAt ? '<div class="ln w">보완 요청 — 반영 대기</div>' : ''}</div>`; }).join('') || '<div class="empty2">등록된 업체가 없습니다</div>'}</div></div>`;
+}
+
+(async () => {
+  await Auth.init();
+  const r = await Auth.resume();
+  if (r && r.kind === 'hdc' && !r.mustChange) shell();
+  else if (r && r.kind === 'hdc') SP.pwScreen(root, () => location.reload());
+  else if (r && r.kind === 'co') { root.innerHTML = `<div class="login card"><p class="brand">${U.esc(C.appName)} · TV 상황판</p><p>TV 상황판은 <b>당사 계정</b>으로만 볼 수 있습니다.</p><button class="pri wide" id="o">로그아웃하고 당사 계정으로 로그인</button></div>`; $('o').onclick = async () => { await Auth.logout(); location.reload(); }; }
+  else SP.loginScreen(root, 'hdc', m => m.mustChange ? SP.pwScreen(root, () => location.reload()) : location.reload());
+})();
+}
+</script>
+</body>
+</html>
