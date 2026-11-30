@@ -125,6 +125,11 @@
       ".write": "auth != null && auth.token.email != null && auth.token.email.endsWith('@hdc.sos9.app') && root.child('staff').child(auth.token.email.replace('@hdc.sos9.app', '')).exists() && root.child('users').child(auth.uid).child('mustChange').val() === false"
     },
 
+    "isafety": {
+      ".read": "auth != null && auth.token.email != null && auth.token.email.endsWith('@hdc.sos9.app') && root.child('staff').child(auth.token.email.replace('@hdc.sos9.app', '')).exists()",
+      ".write": "auth != null && auth.token.email != null && auth.token.email.endsWith('@hdc.sos9.app') && root.child('staff').child(auth.token.email.replace('@hdc.sos9.app', '')).exists() && root.child('users').child(auth.uid).child('mustChange').val() === false"
+    },
+
     "rest": {
       "rooms": {
         ".read": "auth != null",
