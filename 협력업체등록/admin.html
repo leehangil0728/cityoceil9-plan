@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202611300959';
+window.APP_V='202611301028';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -22,7 +22,7 @@ window.APP_V='202611300959';
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시티오 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202611300959">
+<link rel="stylesheet" href="common.css?v=202611301028">
 <style>
 /* VOICE: 당사 안전관리자의 아침 점검판 — 누가 냈고 무엇이 확정·승인대기인지, 어디가 위험한지 한눈에
    IDEA: 현장 상황판(배치도 + 업체별 상태 표 + 승인함)
@@ -64,6 +64,8 @@ main.wide{grid-template-columns:1fr}main.wide .side{display:none}
 .wk .c{display:inline-block;min-width:44px;border-radius:5px;padding:1px 6px;font-size:12px;font-weight:700;cursor:pointer}
 .c-ok{background:#e4f4ec;color:#11845b}.c-dr{background:#fef0c7;color:#b54708}.c-wt{background:#efe8fb;color:#4b2390}.c-ed{background:#e6effc;color:#0b6bcb}.c-cx{background:#f2f4f7;color:#667085}.c-no{background:#fdecea;color:#b42318}
 .wk th.today,.wk td.today{background:#f5f8ff}
+.card.sos{border-color:#b8c4d8;background:#fbfcff}
+a.btn{display:inline-flex;align-items:center;gap:4px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--navy);font-weight:700;text-decoration:none;cursor:grab}
 .iss{display:block;font-size:12.5px;color:#b42318}.iss.ok{color:#11845b}.iss.w{color:#b54708}
 </style>
 </head>
@@ -75,10 +77,10 @@ main.wide{grid-template-columns:1fr}main.wide .side{display:none}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202611300959"></script>
-<script src="common.js?v=202611300959"></script>
-<script src="print.js?v=202611300959"></script>
-<script src="attach.js?v=202611300959"></script>
+<script src="config.js?v=202611301028"></script>
+<script src="common.js?v=202611301028"></script>
+<script src="print.js?v=202611301028"></script>
+<script src="attach.js?v=202611301028"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, CHECKS, SURVEY, normDaily, normEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -271,8 +273,71 @@ function dailyDetail(k, p) {
     <h2 style="margin-top:14px">투입 장비</h2><table class="t"><thead><tr><th>장비</th><th>대수</th><th>신규</th><th>작업계획서</th><th>서류</th><th>비파괴</th></tr></thead><tbody>${f.equip.map(e => `<tr><td>${U.esc(e.name)}</td><td>${U.esc(e.count)}</td><td>${U.esc(e.newCount)}</td><td>${U.esc(e.plan)}</td><td>${U.esc(e.docs)}</td><td>${U.esc(e.ndt)}</td></tr>`).join('') || '<tr><td colspan="6" class="mut">없음</td></tr>'}</tbody></table>
     <div id="attBox"></div>
     <h2 style="margin-top:14px">기록</h2><div class="list">${logs.map(l => `<div class="it"><span>${U.esc(l.type)} · ${U.esc(l.by)}${l.reason ? ' — ' + U.esc(l.reason) : ''}${l.changes ? `<div class="sm mut pre">${U.esc(l.changes)}</div>` : ''}</span><span class="mut sm">${U.fmtTime(l.at)}</span></div>`).join('') || '<p class="mut">없음</p>'}</div>
-    <div class="btns">${reviewBtn(s.status, `plans/${date}/${k}`)}<button data-hdcedit="d:${k}">직접 수정</button><button data-pd="${k}">인쇄</button><button class="pri" data-xd="${k}">원본 양식(엑셀) 내려받기</button></div></div>`;
+    <div class="btns">${reviewBtn(s.status, `plans/${date}/${k}`)}<button data-hdcedit="d:${k}">직접 수정</button><button data-pd="${k}">인쇄</button><button class="pri" data-xd="${k}">원본 양식(엑셀) 내려받기</button></div></div>${sosCard(k, p)}`;
 }
+
+/* ── S.O.S 등록: 당사가 승인 → SOS 화면에서 ‘SOS 입력 도우미’가 입력칸을 채움(사람이 확인 후 SOS의 [작업 등록하기]) ──
+   plans/{날짜}/{업체}/sos = { approvedAt, by, supHDC, safHDC, items:{번호:{hr:[고위험 작업], wp, rg}}, done:{번호:{at, id, sig}} } */
+const SOS = SP.SOS, SOS_TEST = !DB.online;   // 시험 모드는 이 PC의 SOS 사본(localhost:8766)으로
+const sosUrl = () => SOS_TEST ? 'http://localhost:8766/' : SOS.url, sosOrigin = () => SOS_TEST ? 'http://localhost:8766' : SOS.origin;
+const sosTasks = (k, p, d = date) => p && p.form ? SOS.tasks(p.form, { date: d, company: coName(k), status: (p.state || {}).status, sos: p.sos }) : [];
+function sosState(t, p) { const dn = ((p.sos || {}).done || {})[t.i]; return !dn ? 'new' : dn.sig !== t.sig ? 'update' : 'done'; }
+function sosQueue(keys, src = plans, d = date) {
+  const out = [];
+  keys.forEach(k => { const p = src[k]; if (!p || !p.form || !(p.sos || {}).approvedAt) return;
+    sosTasks(k, p, d).forEach(t => { const s = sosState(t, p); if (s === 'done') return;
+      out.push({ key: `${d}|${k}|${t.i}`, label: `${coName(k)} ${t.i + 1}번 · ${t.task.taskName}`, mode: s, sosId: s === 'update' ? p.sos.done[t.i].id : null, task: t.task, sig: t.sig, warn: t.warn }); }); });
+  return out;
+}
+let sosScope = null;   // 지금 SOS 도우미에 넘길 업체들(null = 그날 승인된 전체)
+function sosCard(k, p) {
+  if (!p.form) return '';
+  const s = p.sos || {}, st = (p.state || {}).status || 'draft', ts = sosTasks(k, p), ok = !!s.approvedAt;
+  const nNew = ts.filter(t => sosState(t, p) === 'new').length, nUp = ts.filter(t => sosState(t, p) === 'update').length, nDone = ts.length - nNew - nUp;
+  const canOk = ['confirmed', 'cancelled'].includes(st);
+  const sel2 = (f, list, v) => `<select data-sosf="${f}" data-co="${k}"><option value="">선택</option>${[...new Set([...(list || []), ...(v ? [v] : [])])].map(n => `<option ${n === v ? 'selected' : ''}>${U.esc(n)}</option>`).join('')}</select>`;
+  const ox = (f, i, on) => `<span class="chips sm"><button type="button" class="${on ? 'on' : ''}" data-sosox="${k}|${i}|${f}|1">O</button><button type="button" class="${on ? '' : 'on'}" data-sosox="${k}|${i}|${f}|0">X</button></span>`;
+  return `<div class="card sos"><h2>S.O.S 등록 <small>${ok ? `승인 ${U.fmtTime(s.approvedAt)} ${U.esc(s.by || '')} · ` : ''}${ts.length}건 중 입력 완료 ${nDone}건${nUp ? ` · <b style="color:#b42318">변경됨 ${nUp}건(SOS 수정 필요)</b>` : ''}</small></h2>
+    <p class="hint" style="margin:0 0 8px">업체가 쓴 내용을 S.O.S ‘작업등록’ 칸에 맞춰 바꿨습니다. 당사가 고를 칸(관리감독자·안전관리자(HDC), 고위험 작업여부)을 고르고 승인하면 ‘SOS 입력 도우미’로 S.O.S에 넣습니다. S.O.S는 고치지 않습니다.</p>
+    <div class="g" style="margin-bottom:8px"><label class="s2">관리감독자 (HDC)${sel2('supHDC', C.supervisorsHDC, s.supHDC)}</label><label class="s2">안전관리자 (HDC)${sel2('safHDC', C.safetyManagersHDC, s.safHDC)}</label></div>
+    <table class="t"><thead><tr><th>#</th><th>S.O.S 작업명 · 동 · 층 · 시간</th><th>고위험 작업여부 <small class="mut">(회의 후 선정)</small></th><th>작업계획서·PTW</th><th>상등급</th><th>S.O.S</th></tr></thead><tbody>
+    ${ts.map(t => { const x = t.task, ss = sosState(t, p), dn = (s.done || {})[t.i]; const hr = x.highRisk;
+      return `<tr><td>${t.i + 1}</td><td><b>${U.esc(x.taskName)}</b><div class="sm mut">${U.esc(x.buildings.join(','))} · ${U.esc(x.floors.length > 4 ? x.floors[0] + '~' + x.floors[x.floors.length - 1] : x.floors.join(',') || '층 없음')} · ${x.workers}명 · ${U.esc(x.timeStart)}~${U.esc(x.timeEnd)}${x.earlyStart ? ' (조출 ' + U.esc(x.earlyStartTime) + ')' : ''}${x.equipmentUsed ? ' · 장비 ' + U.esc(x.equipmentType) : ''}</div>${t.warn.map(w => `<span class="iss w">· ${U.esc(w)}</span>`).join('')}</td>
+        <td><select data-soshr="${k}|${t.i}" style="min-width:150px"><option value="">해당 없음</option>${SOS.RISK.filter(r => r !== '해당 없음').map(r => `<option ${hr.includes(r) ? 'selected' : ''}>${U.esc(r)}</option>`).join('')}</select></td>
+        <td>${ox('wp', t.i, x.workPlanRequired)}</td><td>${ox('rg', t.i, x.riskGradeHigh)}</td>
+        <td class="sm">${ss === 'done' ? `<span class="iss ok">✓ 입력 완료</span><span class="mut">${U.fmtTime(dn.at)}</span>` : ss === 'update' ? '<span class="iss">변경됨 — SOS 수정 필요</span>' : ok ? '<span class="iss w">입력 대기</span>' : '<span class="mut">승인 전</span>'}</td></tr>`; }).join('') || '<tr><td colspan="6" class="empty">작업이 없습니다</td></tr>'}</tbody></table>
+    <div class="btns">${!canOk ? '<span class="mut sm" style="align-self:center">업체가 확정(또는 작업취소)한 뒤 승인할 수 있습니다</span>' : ok ? `<button data-sosun="${k}">승인 취소</button><button class="pri" data-sosgo="${k}" ${nNew + nUp ? '' : 'disabled'}>S.O.S에 입력하기 (${nNew + nUp}건)</button>` : `<button class="pri" data-sosok="${k}">S.O.S 등록 승인</button>`}</div></div>`;
+}
+// SOS 입력 도우미 설치(즐겨찾기) 링크 — 끌어서 즐겨찾기 막대에 놓음
+const sosBookmarklet = () => `javascript:(function(){var s=document.createElement('script');s.src='${new URL('sosfill.js', location.href).href}?t='+Date.now();document.body.appendChild(s);})();`;
+function sosHelpCard() {
+  const keys = Object.keys(plans), q = sosQueue(keys), apr = keys.filter(k => plans[k] && (plans[k].sos || {}).approvedAt).length;
+  return `<div class="card sos"><h2>S.O.S 등록 <small>${date} 승인 ${apr}곳 · 입력 대기 ${q.length}건</small></h2>
+    <div class="btns" style="justify-content:flex-start;margin-top:0"><button class="pri" data-sosgo="*" ${q.length ? '' : 'disabled'}>S.O.S 열고 입력 시작 (${q.length}건)</button><a class="btn" href="${U.esc(sosBookmarklet())}" draggable="true" title="이 단추를 즐겨찾기 막대로 끌어다 놓으세요" onclick="event.preventDefault();SP.U.toast('누르지 말고 즐겨찾기 막대로 끌어다 놓으세요')">⭐ SOS 입력 도우미</a></div>
+    <details style="margin-top:8px"><summary class="sm">처음 한 번: 입력 도우미 설치와 쓰는 법</summary><ol class="sm" style="margin:6px 0 0 18px;line-height:1.7">
+      <li>Ctrl+Shift+B로 브라우저 즐겨찾기 막대를 켜고, 위 <b>⭐ SOS 입력 도우미</b> 단추를 즐겨찾기 막대로 <b>끌어다 놓습니다</b>(PC 크롬·엣지).</li>
+      <li>업체 계획서 아래 ‘S.O.S 등록’에서 관리감독자·안전관리자(HDC)와 고위험 작업여부를 고르고 <b>S.O.S 등록 승인</b>을 누릅니다.</li>
+      <li><b>S.O.S 열고 입력 시작</b>을 누르면 S.O.S가 새 창으로 열립니다. 그 창에서 즐겨찾기의 <b>⭐ SOS 입력 도우미</b>를 누르면 오른쪽에 입력 목록이 뜨고, 첫 작업이 S.O.S 작업등록 칸에 채워집니다.</li>
+      <li>내용을 확인하고 S.O.S의 <b>✓ 작업 등록하기</b>를 누르고 S.O.S 등록 비밀번호를 넣습니다(10분 동안은 다시 묻지 않음). 등록되면 다음 작업이 자동으로 채워지고, 이 화면에 ‘입력 완료’로 표시됩니다.</li>
+      <li>승인한 뒤 업체 계획서가 바뀌면(수정 승인·작업취소) ‘변경됨’으로 표시되고, 같은 방법으로 S.O.S의 그 작업을 수정합니다.</li></ol></details></div>`;
+}
+async function sosStart(keys) {
+  sosScope = keys; const q = sosQueue(keys);
+  if (!q.length) { U.toast('S.O.S에 넣을 작업이 없습니다'); return; }
+  try { await navigator.clipboard.writeText(JSON.stringify({ swpSos: 1, from: location.origin, items: q })); } catch (x) {}
+  const w = window.open(sosUrl(), 'swpSOS');
+  U.toast(w ? `S.O.S 창에서 즐겨찾기의 ‘⭐ SOS 입력 도우미’를 누르세요 (${q.length}건)` : '팝업이 막혔습니다 — 주소창 오른쪽에서 팝업을 허용하세요');
+}
+window.addEventListener('message', async e => {
+  if (e.origin !== sosOrigin() || !e.data || !me) return;
+  const m = e.data;
+  if (m.t === 'swp-hello') { e.source.postMessage({ t: 'swp-queue', items: sosQueue(sosScope || Object.keys(plans)) }, e.origin); return; }
+  if (m.t === 'swp-done' && typeof m.key === 'string') {
+    const [d, k, i] = m.key.split('|'); if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !/^\d+$/.test(i) || !k) return;
+    await DB.set(`plans/${d}/${k}/sos/done/${i}`, { at: Date.now(), id: String(m.sosId || ''), sig: String(m.sig || ''), by: me.name });
+    U.toast(`S.O.S 입력 완료: ${coName(k)} ${+i + 1}번`);
+  }
+});
 let attPath = null;
 async function loadAtt(path) {
   attPath = path; const v = await DB.get(path) || {}; if (attPath !== path) return; attList = v;
@@ -376,7 +441,7 @@ async function pickCopy(co) {
 }
 function regDaily(head) {
   const rows = dayRows();
-  $('main').innerHTML = `${head}<div class="card"><h2>${date} (${U.dow(date)}) 명일 안전작업계획서 <small>${rows.filter(r => r.st !== 'none').length}/${rows.length}곳 · 업체를 누르면 내용과 배치도</small></h2><table class="t"><thead><tr><th>업체</th><th>상태</th><th>작업</th><th>인원</th><th>위험</th><th>최종</th></tr></thead><tbody>
+  $('main').innerHTML = `${head}${sosHelpCard()}<div class="card"><h2>${date} (${U.dow(date)}) 명일 안전작업계획서 <small>${rows.filter(r => r.st !== 'none').length}/${rows.length}곳 · 업체를 누르면 내용과 배치도</small></h2><table class="t"><thead><tr><th>업체</th><th>상태</th><th>작업</th><th>인원</th><th>위험</th><th>최종</th></tr></thead><tbody>
     ${rows.map(r => `<tr class="click ${sel === r.k ? 'sel' : ''}" data-sel="${r.k}"><td><b>${U.esc(r.name)}</b></td><td>${r.st === 'none' ? '<span class="tag">미제출</span>' : badge(r.st)}${reviewTag(r.p)}${(r.p.state || {}).hdcEditedAt ? ' <span class="tag">당사 작성·수정</span>' : ''}</td><td>${r.f ? r.f.items.filter(i => i.content || i.sub).length + '건' : '-'}</td><td>${r.f ? r.workers + '명' : '-'}</td><td>${r.risks.some(x => x.hi.length) ? '<span class="rk hi">상등급</span>' : ''}${r.risks.some(x => x.hr.length) ? '<span class="rk hr">고위험</span>' : ''}</td><td class="sm mut">${U.fmtTime((r.p.state || {}).confirmedAt || (r.p.state || {}).updatedAt || (r.p.state || {}).hdcEditedAt)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">등록된 업체가 없습니다. ‘계정 관리’에서 업체를 등록하세요.</td></tr>'}
   </tbody></table></div><div id="detail"></div>`;
   if (sel) { const p = plans[sel] || {}; $('detail').innerHTML = dailyDetail(sel, p); if (p.form) loadAtt(`attach/d/${date}/${sel}`); }
@@ -541,12 +606,19 @@ async function onChange(e) {
     }
     catch (x) { U.toast('올리기 실패: ' + x.message); } t.value = ''; return;
   }
+  if (t.dataset.sosf) { await DB.set(`plans/${date}/${t.dataset.co}/sos/${t.dataset.sosf}`, t.value || null); return; }
+  if (t.dataset.soshr) { const [k, i] = t.dataset.soshr.split('|'); await DB.set(`plans/${date}/${k}/sos/items/${i}/hr`, t.value ? [t.value] : null); return; }
   if (t.dataset.addz && t.value) { const z = new Set((Risk.items[t.dataset.addz] || {}).zones || []); z.add(t.value); await DB.set(`hirisk/items/${t.dataset.addz}/zones`, [...z]); }
 }
 async function onClick(e) {
   const b = e.target.closest('button,[data-goreg],[data-goeq],tr[data-sel],tr[data-hisel],tr[data-ckdate],a[data-unz],.th'); if (!b) return; const d = b.dataset;
   try {
     if (d.regkind) { regKind = d.regkind; sel = null; render(); return; }
+    if (d.sosox) { const [k, i, f, v] = d.sosox.split('|'); await DB.set(`plans/${date}/${k}/sos/items/${i}/${f}`, v === '1'); return; }
+    if (d.sosok) { const p = plans[d.sosok] || {}, s = p.sos || {}; if (!s.supHDC || !s.safHDC) { if (!d.sure) { b.dataset.sure = 1; b.textContent = '관리감독자·안전관리자(HDC) 없이 승인 — 한 번 더'; return; } }
+      await DB.update({ [`plans/${date}/${d.sosok}/sos/approvedAt`]: Date.now(), [`plans/${date}/${d.sosok}/sos/by`]: me.name }); U.toast('S.O.S 등록을 승인했습니다 — ‘S.O.S에 입력하기’를 누르세요'); return; }
+    if (d.sosun) { await DB.set(`plans/${date}/${d.sosun}/sos/approvedAt`, null); U.toast('승인을 취소했습니다(이미 S.O.S에 넣은 작업은 S.O.S에 그대로 있습니다)'); return; }
+    if (d.sosgo) { await sosStart(d.sosgo === '*' ? Object.keys(plans) : [d.sosgo]); return; }
     if (d.eqmode != null) { eqAllMode = d.eqmode === '1'; sel = null; render(); return; }
     if (d.regnew) { const co = $('regCo').value; if (!co) { U.toast('업체를 먼저 고르세요'); $('regCo').focus(); return; } location.href = `index.html?hdc=1&co=${encodeURIComponent(co)}&date=${date}${regKind === 'equip' ? '&neweq=1' : ''}`; return; }
     if (d.regcopy) { const co = $('regCo').value; if (!co) { U.toast('복사할 업체를 먼저 고르세요'); $('regCo').focus(); return; } await pickCopy(co); return; }

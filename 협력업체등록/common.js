@@ -191,7 +191,9 @@ function zonesIn(text) {
 const EQ_KINDS = ['굴착 작업', '차량계 건설기계', '하역운반기계', '중량물 취급'];
 const CHECKS = ['작업장소의 지반 및 지장물 상태를 파악여부 확인', '운행경로의 지정 및 작업지휘자, 신호수(유도원)의 배치 확인', '작업구간 타근로자 접근통제 조치의 확인', '전도등의 방지조치 확인(갓길의 붕괴방지, 도로 폭)', '과부하방지장치, 권과방지장치등 방호장치의 작동유무', '제동/조종/하역/유압 장치 및 바퀴의 기능 이상 유무', '전도/후미/방향지시기 및 경보장치 기능 이상 유무', '고압선 등 작업반경내 장애물과의 접촉위험 시상 유무'];
 const SURVEY = [['terrain', '작업구간 지형 및 지반상태'], ['shape', '형상·지질 및 지층의 상태'], ['crack', '균열·함수·용수 및 동결의 유무 또는 상태'], ['buried', '매설물 등의 유무 또는 상태'], ['water', '지반의 지하수위 상태']];
-const blankItem = () => ({ loc: '', floor: '', ho: '', sub: '', content: '', measure: '', workers: '', leader: '', isNew: false, regions: [] });
+// SOS 등록 항목(작업시간·조출·작업지휘자·감시단·사용장비·작업대·절단공구·유해위험물질·CCTV·재해유형·작업제외구역·비고)도 작업 1건마다 둠
+const blankItem = () => ({ loc: '', floor: '', ho: '', sub: '', content: '', measure: '', workers: '', leader: '', isNew: false, regions: [],
+  tStart: '07:00', tEnd: '16:00', early: '정규', earlyTime: '06:00', director: '', guard: '배치', guardName: '', equipUse: '', platform: '', cutTool: '', hazmat: '미반입', cctv: '미설치', hazardType: '', exclusion: '', remarks: '' });
 const blankDaily = () => ({ workType: '', writer: '', chief: '', items: [blankItem()], staff: [{ role: '소장', name: '', phone: '', duty: '' }], equip: [], sign: { sigong: '', safety: '', site: '' } });
 const blankEquip = from => ({ kinds: [], writeDate: U.iso(new Date()), machine: '', regNo: '', from: from || '', to: from || '', place: '', director: '', signal: '', operator: '', licenseType: '', licenseNo: '', survey: {}, lifts: [{ kind: '', max: '', ok: '' }], method: '', checks: CHECKS.map(() => ''), map: { work: [], signal: [], guide: [], director: [], equip: [], route: [] }, sign: { chief: '', construct: '', part: '', safety: '', site: '' } });
 function normDaily(f) { f = Object.assign(blankDaily(), U.clone(f) || {}); f.items = (f.items || []).map(i => Object.assign(blankItem(), i, { regions: i.regions || [] })); if (!f.items.length) f.items = [blankItem()]; f.staff = f.staff || []; f.equip = f.equip || []; f.sign = Object.assign({ sigong: '', safety: '', site: '' }, f.sign || {}); return f; }
@@ -231,7 +233,7 @@ function validateEquip(f) {
 }
 /* 변경 전/후 비교 → [{label, before, after}] */
 function diff(a, b, prefix = '') {
-  const out = [], LAB = { workType: '공종', writer: '작성자', chief: '책임자', loc: '작업위치', sub: '세부공종', content: '작업 내용', measure: '안전관리대책', workers: '인원', leader: '작업팀장', isNew: '신규자', regions: '배치도 구간', role: '구분', name: '이름/장비명', phone: '연락처', duty: '담당업무', count: '대수', newCount: '신규', plan: '작업계획서', docs: '서류', ndt: '비파괴', machine: '건설기계명', regNo: '등록번호', from: '사용 시작', to: '사용 종료', place: '사용장소', director: '작업지휘자', signal: '신호수', operator: '운전원', licenseType: '면허종류', licenseNo: '면허번호', method: '세부작업방법', kinds: '작업 구분', items: '작업', staff: '책임자', equip: '장비', lifts: '양중물', checks: '점검', survey: '사전조사', map: '작업계획도', kind: '종류', max: '최대중량', ok: '안전성' };
+  const out = [], LAB = { workType: '공종', writer: '작성자', chief: '책임자', loc: '작업위치', sub: '세부공종', content: '작업 내용', measure: '안전관리대책', workers: '인원', leader: '작업팀장', isNew: '신규자', regions: '배치도 구간', role: '구분', name: '이름/장비명', phone: '연락처', duty: '담당업무', count: '대수', newCount: '신규', plan: '작업계획서', docs: '서류', ndt: '비파괴', machine: '건설기계명', regNo: '등록번호', from: '사용 시작', to: '사용 종료', place: '사용장소', director: '작업지휘자', signal: '신호수', operator: '운전원', licenseType: '면허종류', licenseNo: '면허번호', method: '세부작업방법', kinds: '작업 구분', items: '작업', staff: '책임자', equip: '장비', lifts: '양중물', checks: '점검', survey: '사전조사', map: '작업계획도', kind: '종류', max: '최대중량', ok: '안전성', tStart: '작업 시작', tEnd: '작업 종료', early: '조출 여부', earlyTime: '조출 시간', guard: '감시단 배치', guardName: '감시단 성명', equipUse: '사용 장비', platform: '작업대 수량', cutTool: '절단공구 수량', hazmat: '유해위험물질', cctv: '이동식 CCTV', hazardType: '재해유형', exclusion: '작업제외구역', remarks: '비고' };
   const keys = new Set([...Object.keys(a || {}), ...Object.keys(b || {})]);
   keys.forEach(k => {
     const x = (a || {})[k], y = (b || {})[k], lab = (prefix ? prefix + ' ' : '') + (/^\d+$/.test(k) ? (+k + 1) + '번' : (LAB[k] || k));
@@ -557,6 +559,64 @@ async function exportEquip(form, meta) {
   U.download(blob, `작업(변경)계획서_${meta.company}_${form.machine}_${form.from}.pptx`);
 }
 
+/* ── S.O.S(현장 고위험 작업 등록 플랫폼)로 옮기기 ─────────────────
+   SOS는 고치지 않음. 당사가 승인한 작업을 SOS ‘작업등록’ 화면 입력칸 값(task)으로 바꿔 두면,
+   SOS 화면에서 ‘SOS 입력 도우미’(sosfill.js)가 그 값으로 입력칸을 채우고, 사람이 확인 후 SOS의 [작업 등록하기]를 누름.
+   작업 1건 = SOS 작업 1건. 배치도 구간은 SOS 배치도(2000×1140, 같은 도면)에 맞게 좌표를 바꿈(동 이름표 9곳으로 맞춘 값, 오차 2px 이내) */
+const SOS = {
+  url: 'https://hdciparksos.github.io/cityoceil9/', origin: 'https://hdciparksos.github.io',
+  RISK: ['타워크레인 설치/인상/해체', '호이스트 설치/인상/해체', '갱폼 설치/인상/해체', '시스템비계 및 동바리 설치/해체', '옥탑 구조물 작업', '로프,곤돌라 작업', '제연덕트 설치 작업', '밀폐공간 작업', '해당 없음'],
+  BLD: ['901동', '902동', '903동', '904동', '905동', '906동', '907동', '908동', '909동'],
+  WORKTYPES: ['골조', '토목', '철근', '거푸집', '비계', '양중', '마감', '설비', '전기'],
+  r2: v => Math.round(v * 100) / 100,
+  region(g) { const X = 15 * 1.01207 / 20, Y = 11.22 * 1.0098 / 11.4; return { x: SOS.r2(g.x * X - 0.0275), y: SOS.r2(g.y * Y + 0.0613), w: SOS.r2(g.w * X), h: SOS.r2(g.h * Y) }; },
+  floors(it) {   // '3~5층, 지붕층' → ['3층','4층','5층','지붕층'] (SOS 층 목록에 있는 것만)
+    const out = []; SP_floorRanges(SP_itemFloor(it)).forEach(([a, b]) => SP_floorList(null).forEach(n => { if (a <= n && n <= b) { const l = SP_floorLabel(n); if (!out.includes(l)) out.push(l); } }));
+    return out;
+  },
+  sig(t) { const s = JSON.stringify(t, Object.keys(t).sort()); let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h.toString(36); },
+  /* 명일 안전작업계획서 1장 → [{i, task, warn}]  meta: {date, company, status, sos(당사 승인 정보), today} */
+  tasks(form, meta) {
+    const f = normDaily(form), s = meta.sos || {}, today = meta.today || U.iso(new Date());
+    const eqNames = f.equip.filter(e => e.name).map(e => e.name + (+e.count > 1 ? ' ' + e.count + '대' : ''));
+    const planYes = f.equip.some(e => e.name && e.plan === 'YES');
+    return f.items.map((it, i) => ({ it, i })).filter(({ it }) => it.sub || it.content).map(({ it, i }) => {
+      const si = (s.items || {})[i] || {}, warn = [];
+      const dongs = itemDongs(it), bld = dongs.filter(d => SOS.BLD.includes(d));
+      const buildings = bld.length ? bld : [dongs[0] || (f.workType === '토목' ? '토목부지' : String(it.loc || '').trim() || '기타')];
+      const floors = SOS.floors(it); if (!floors.length) warn.push('층 없음 — SOS에서 층을 골라야 함');
+      const ho = SP_itemHo(it), rk = Risk.item(it, meta.company, meta.date);
+      const equipText = String(it.equipUse || '').trim() || eqNames.join(', ');
+      const task = {
+        date: meta.date, company: meta.company,
+        taskName: [it.loc, SP_itemFloor(it), ho, it.sub].map(x => String(x || '').trim()).filter(Boolean).join(' ').slice(0, 60),
+        workType: f.workType || '기타',
+        status: meta.status === 'cancelled' ? '작업취소' : meta.date > today ? '예정' : '진행중',
+        buildings, floors, location: [it.loc, ho].map(x => String(x || '').trim()).filter(Boolean).join(' '),
+        workers: +it.workers || 0, timeStart: it.tStart || '07:00', timeEnd: it.tEnd || '16:00',
+        detail: [String(it.content || '').trim(), it.measure ? '[안전관리대책] ' + String(it.measure).trim() : ''].filter(Boolean).join('\n'),
+        equipmentUsed: !!equipText, equipmentType: equipText,
+        highRisk: (si.hr && si.hr.length) ? si.hr : ['해당 없음'],
+        platform: +it.platform || 0, cutTool: +it.cutTool || 0,
+        riskGradeHigh: si.rg != null ? !!si.rg : rk.hi.length > 0,
+        hazmat: it.hazmat === '반입', workPlanRequired: si.wp != null ? !!si.wp : planYes,
+        director: it.director || '', supervisorCo: f.chief || '',
+        supervisorHDC: s.supHDC || '', safetyManagerHDC: s.safHDC || '',
+        guardDeployed: it.guard !== '미배치', guardName: it.guard !== '미배치' ? (it.guardName || '') : '',
+        remarks: [it.remarks, it.isNew ? '신규자 투입' : '', it.leader ? '작업팀장 ' + it.leader : ''].map(x => String(x || '').trim()).filter(Boolean).join(' · '),
+        hazardType: it.hazardType || '', earlyStart: it.early === '조출', earlyStartTime: it.early === '조출' ? (it.earlyTime || '06:00') : '',
+        exclusionZone: it.exclusion || '', mobileCCTV: it.cctv === '설치',
+        regions: itemRegions(it, f.workType).map(g => SOS.region(g)),
+      };
+      if (!task.workers) warn.push('인원 없음');
+      if (!s.supHDC) warn.push('관리감독자(HDC) 미선택');
+      if (!s.safHDC) warn.push('안전관리자(HDC) 미선택');
+      return { i, task, warn, sig: SOS.sig(task) };
+    });
+  },
+};
+const SP_floorRanges = t => floorRanges(t), SP_itemFloor = it => itemFloor(it), SP_itemHo = it => itemHo(it), SP_floorList = d => floorList(d), SP_floorLabel = n => floorLabel(n);
+
 /* ── 로그인 화면(공통) ─────────────────────────── */
 // 하나의 로그인 화면: ‘당사’와 ‘협력업체’ 중 골라 로그인. 로그인한 계정 종류에 맞는 화면으로 자동 이동
 //  (당사 → admin.html 당사 관리 / 협력업체 → index.html 작성 화면). page: 지금 열린 화면이 받는 계정 종류
@@ -615,5 +675,5 @@ function pwScreen(root, onDone, voluntary) {
   root.querySelector('#pwOut').onclick = async () => { await Auth.logout(); location.reload(); };
 }
 
-window.SP = { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, DONG_HO, hoList, itemRegions, itemFloor, itemHo, DONG_UNITS, loadTemplate, mapImage, dailyCells, dailySheet, equipCells, planPng, exportDaily, exportEquip, loginScreen, pwScreen, headerWho, pageOf };
+window.SP = { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, DONG_HO, hoList, itemRegions, itemFloor, itemHo, DONG_UNITS, loadTemplate, mapImage, dailyCells, dailySheet, equipCells, planPng, exportDaily, exportEquip, loginScreen, pwScreen, headerWho, pageOf, SOS };
 })();

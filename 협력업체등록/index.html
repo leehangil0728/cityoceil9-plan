@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202611300959';
+window.APP_V='202611301028';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -22,7 +22,7 @@ window.APP_V='202611300959';
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시티오 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202611300959">
+<link rel="stylesheet" href="common.css?v=202611301028">
 <style>
 /* VOICE: 협력업체가 휴대폰으로 빠르게 — 종이 양식 순서 그대로, 반복은 버튼 하나로
    IDEA: 명일 안전작업계획서·작업(변경)계획서 결재판
@@ -41,6 +41,9 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;p
 .quick{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
 .quick button{min-height:38px;font-size:14px}
 .adminbar{background:#0b3a8a;color:#fff;padding:8px 16px;font-size:14px;font-weight:600}
+.sosbox{margin-top:10px;padding:8px 10px 10px;border:1px dashed #b8c4d8;border-radius:8px;background:#f8fafd}
+.sosbox .sosh{font-weight:700;color:#1b2a4a;font-size:13.5px;margin-bottom:6px}.sosbox .sosh small{font-weight:500;color:var(--mut);margin-left:6px}
+.sosbox label small{color:var(--mut);font-weight:400}
 </style>
 </head>
 <body>
@@ -50,10 +53,10 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;p
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202611300959"></script>
-<script src="common.js?v=202611300959"></script>
-<script src="print.js?v=202611300959"></script>
-<script src="attach.js?v=202611300959"></script>
+<script src="config.js?v=202611301028"></script>
+<script src="common.js?v=202611301028"></script>
+<script src="print.js?v=202611301028"></script>
+<script src="attach.js?v=202611301028"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -144,7 +147,17 @@ function renderDaily() {
         <span>${ed ? `${sugg.map(z => `<button class="sm pri" data-sugg="${i}" data-z="${U.esc(z.n)}">${U.esc(z.n)} 구간 넣기</button> `).join('')}<button class="sm" data-act="${i}">${act === i ? '✎ 지금 그리는 중' : '배치도에 구간 표시'}</button> ${admin ? '' : `<button class="sm" data-fav="${i}" title="자주 쓰는 작업으로 저장">★</button> `}<button class="sm" data-dup="${i}">복제</button> <button class="sm warn" data-delitem="${i}">삭제</button>` : ''}</span></div>
       <div class="g">${inp(`items.${i}.loc`, '작업위치', '', 'list="zoneList" placeholder="예: 905동"')}${inp(`items.${i}.floor`, '층', '', 'list="floorList" placeholder="예: 12층, 3~5층, 기초층"')}${inp(`items.${i}.ho`, '호', '', 'list="hoList" placeholder="예: 1호, 1~3호, 전체"')}${inp(`items.${i}.sub`, '세부공종', '', 'placeholder="예: SCW 천공"')}${inp(`items.${i}.workers`, '인원(명)', '', 'type="number" min="0" inputmode="numeric"')}${inp(`items.${i}.leader`, '작업팀장', '', 'list="leaderList"')}
         ${area(`items.${i}.content`, '작업 내용')}${area(`items.${i}.measure`, '안전관리대책')}
-        <label class="chk s4"><input type="checkbox" data-p="items.${i}.isNew" ${it.isNew ? 'checked' : ''} ${dis()}> 신규자 투입 작업</label></div></div>`; }).join('')}
+        <label class="chk s4"><input type="checkbox" data-p="items.${i}.isNew" ${it.isNew ? 'checked' : ''} ${dis()}> 신규자 투입 작업</label></div>
+      <div class="sosbox"><div class="sosh">S.O.S 등록 항목 <small>당사가 승인하면 이 내용으로 S.O.S에 등록됩니다</small></div><div class="g">
+        ${inp(`items.${i}.tStart`, '작업 시작', '', 'type="time"')}${inp(`items.${i}.tEnd`, '작업 종료', '', 'type="time"')}
+        <label>조출 여부${chips(`items.${i}.early`, ['정규', '조출'])}</label>${it.early === '조출' ? inp(`items.${i}.earlyTime`, '조출 시간', '', 'type="time"') : '<span></span>'}
+        ${inp(`items.${i}.director`, '작업지휘자', '', 'list="leaderList" placeholder="성명"')}
+        <label>감시단·안전전담자${chips(`items.${i}.guard`, ['배치', '미배치'], '미배치')}</label>${it.guard !== '미배치' ? inp(`items.${i}.guardName`, '감시단·안전전담자 성명') : '<span></span>'}
+        ${inp(`items.${i}.equipUse`, '사용 장비', 's2', `list="eqUseList" placeholder="${U.esc(f.equip.filter(e => e.name).map(e => e.name).join(', ') || '없으면 비움 (예: 굴착기 06W)')}"`)}
+        ${inp(`items.${i}.platform`, '작업대 수량 <small>말비계·안전사다리</small>', '', 'type="number" min="0" inputmode="numeric"')}${inp(`items.${i}.cutTool`, '절단공구 수량 <small>그라인더 등</small>', '', 'type="number" min="0" inputmode="numeric"')}
+        <label>유해위험물질${chips(`items.${i}.hazmat`, ['미반입', '반입'])}</label><label>이동식 CCTV${chips(`items.${i}.cctv`, ['미설치', '설치'])}</label>
+        ${inp(`items.${i}.hazardType`, '재해유형', '', 'list="hazList" placeholder="예: 추락, 협착"')}${inp(`items.${i}.exclusion`, '작업제외구역(이격거리)', '', 'placeholder="예: 5m 이격 통제"')}
+        ${inp(`items.${i}.remarks`, '비고', 's4', 'placeholder="특이사항"')}</div></div></div>`; }).join('')}
     ${ed ? '<button data-add="item">+ 작업 추가</button>' : ''}</div>
   <div class="card"><h2>상주 책임자 및 관리감독자 배치</h2>
     ${f.staff.map((s, i) => `<div class="g" style="margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--line)">${inp(`staff.${i}.role`, '구분', '', 'list="roleList"')}${inp(`staff.${i}.name`, '근무자')}${inp(`staff.${i}.phone`, '비상연락처', '', 'inputmode="tel"')}
@@ -164,6 +177,8 @@ function renderDaily() {
 const lists = () => `<datalist id="hoList">${[1, 2, 3, 4, 5].map(n => `<option value="${n}호">`).join('')}<option value="전체"></datalist><datalist id="floorList">${SP.floorList(null).map(n => `<option value="${SP.floorLabel(n)}">`).join('')}</datalist><datalist id="zoneList">${C.zones.map(z => `<option value="${U.esc(z.n)}">`).join('')}</datalist>
   <datalist id="roleList">${['소장', '관리', '공사1', '공사2', '안전'].map(r => `<option value="${r}">`).join('')}</datalist>
   <datalist id="leaderList">${[...new Set(Object.values(favs).map(x => x.leader).filter(Boolean))].map(v => `<option value="${U.esc(v)}">`).join('')}</datalist>
+  <datalist id="hazList">${['추락', '낙하', '협착', '끼임', '충돌', '전도', '붕괴', '화재', '감전', '질식', '베임'].map(v => `<option value="${v}">`).join('')}</datalist>
+  <datalist id="eqUseList">${[...new Set((form && form.equip || []).map(e => e.name).filter(Boolean))].map(v => `<option value="${U.esc(v)}">`).join('')}</datalist>
   <datalist id="eqNameList">${['굴착기 06W', '굴착기 10W', '굴착기 30톤', '천공기', '항타기', '기중기', '살수차', '덤프트럭', '로더', '롤러', '고소작업차', '지게차'].map(v => `<option value="${v}">`).join('')}</datalist>`;
 
 /* ── 작업(변경)계획서 ── */
