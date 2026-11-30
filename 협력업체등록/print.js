@@ -338,13 +338,13 @@ async function printDaily(form, meta, opt = {}) {
 }
 // 그림판(canvas)을 못 쓰는 PC용: 배치도 그림 위에 구간 상자를 겹쳐 그림(인쇄 결과는 같음)
 async function dailyMapHtml(form, meta) {
-  const img = await SP.mapImage();
+  const img = await SP.mapImage(SP.MapV.kOf(form.mapK, meta.date));   // 이 계획서가 고른 배치도(동 배치도·전경사진)
   const box = form.items.map((it, i) => { const hi = SP.Risk.item(it, meta.company, meta.date).hi.length, c = hi ? '#d93025' : SP.COLORS[i % 10];
     return (it.regions || []).map(r => `<div style="position:absolute;left:${r.x}%;top:${r.y}%;width:${r.w}%;height:${r.h}%;box-sizing:border-box;border:${hi ? 2.4 : 1.6}pt solid ${c};background:${hi ? 'rgba(217,48,37,.25)' : 'rgba(255,255,255,.15)'}"><span style="position:absolute;left:0;top:0;background:${c};color:#fff;font:700 9pt sans-serif;padding:0 3pt">${i + 1}${hi ? ' 상등급' : ''}</span></div>`).join(''); }).join('');
   return `<div style="position:relative;border:.6pt solid #000;line-height:0"><img src="${img.src}" style="width:100%;display:block" alt="">${box}</div>`;
 }
 async function dailyMapPng(form, meta, w = 1400) {
-  const img = await SP.mapImage();
+  const img = await SP.mapImage(SP.MapV.kOf(form.mapK, meta.date));
   const h = Math.round(w * img.naturalHeight / img.naturalWidth), cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   const g = cv.getContext('2d'), X = v => v / 100 * w, Y = v => v / 100 * h;
   g.drawImage(img, 0, 0, w, h); g.font = 'bold 30px sans-serif';

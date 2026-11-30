@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202611301110';
+window.APP_V='202611301350';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -22,7 +22,7 @@ window.APP_V='202611301110';
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시티오 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202611301110">
+<link rel="stylesheet" href="common.css?v=202611301350">
 <style>
 /* VOICE: 협력업체가 휴대폰으로 빠르게 — 종이 양식 순서 그대로, 반복은 버튼 하나로
    IDEA: 명일 안전작업계획서·작업(변경)계획서 결재판
@@ -53,10 +53,10 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;p
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202611301110"></script>
-<script src="common.js?v=202611301110"></script>
-<script src="print.js?v=202611301110"></script>
-<script src="attach.js?v=202611301110"></script>
+<script src="config.js?v=202611301350"></script>
+<script src="common.js?v=202611301350"></script>
+<script src="print.js?v=202611301350"></script>
+<script src="attach.js?v=202611301350"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -77,7 +77,7 @@ function shell() {
   root.innerHTML = `${admin ? `<div class="adminbar">당사 직접 수정 — ${U.esc(me.name)} · 고친 뒤 아래 ‘당사 수정 저장’을 누르면 기록이 남습니다</div>` : ''}
     <nav class="tabs"><button data-tab="daily">명일 안전작업계획서</button><button data-tab="equip">작업(변경)계획서</button>${admin ? '' : '<button data-tab="hist">제출 내역</button>'}</nav>
     <div class="daybar" id="daybar"></div>
-    <main><section id="form"></section><aside class="side"><div class="card"><h2>배치도 <small id="mapTitle"></small></h2><div id="map"></div><div class="maptools" id="tools"></div><p class="hint" id="hint"></p><div id="attRef"></div></div></aside></main>
+    <main><section id="form"></section><aside class="side"><div class="card"><h2>배치도 <small id="mapTitle"></small></h2><div class="chips sm mapk" id="mapKind"></div><div id="map"></div><div class="maptools" id="tools"></div><p class="hint" id="hint"></p><div id="attRef"></div></div></aside></main>
     <div class="bar" id="bar"></div>`;
   map = MapView($('map'), { onChange: () => { autosave(); render(); } });
   root.querySelector('.tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; act = null; showMiss = false; open(); } };
@@ -89,7 +89,7 @@ function shell() {
 }
 function open() {
   flushSave();
-  SP.MapV.use(date).then(ch => { if (ch && form) render(); });   // 그 날짜에 적용되는 배치도(전경사진)
+  SP.MapV.use(date, false, null).then(ch => { if (ch && form) render(); });   // 그 날짜에 적용되는 배치도(계획서를 열면 그 계획서가 고른 배치도로)
   root.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   if (unwatch) { unwatch(); unwatch = null; } if (unAtt) { unAtt(); unAtt = null; }
   doc = null; form = null; atts = {};
@@ -253,8 +253,12 @@ function renderMap() {
   // 첨부한 종이 양식을 배치도 바로 아래에 보여 줘서, 보면서 구간을 그릴 수 있게 함
   const na = Object.keys(atts || {}).length;
   $('attRef').innerHTML = form && na ? `<p class="hint" style="margin:10px 0 4px"><b>첨부 자료 ${na}건</b> — 눌러서 크게 보며 위치를 확인하세요</p>${Attach.thumbs(atts, false)}` : '';
-  if (!form) { map.render([]); map.draw(null); $('tools').innerHTML = ''; $('hint').textContent = tab === 'equip' ? '작업계획서를 열면 작업계획도를 그릴 수 있습니다' : ''; return; }
+  if (!form) { $('mapKind').innerHTML = ''; map.render([]); map.draw(null); $('tools').innerHTML = ''; $('hint').textContent = tab === 'equip' ? '작업계획서를 열면 작업계획도를 그릴 수 있습니다' : ''; return; }
   const ed = editable(), shapes = [];
+  // 배치도 고르기: 전경사진(당사가 올린 것) / 동 배치도(동이 적힌 기본 도면, 고정). 계획서마다 저장
+  const md = mapDate(), pk = SP.MapV.keyFor(md), curK = SP.MapV.kOf(form.mapK, md);
+  if (SP.MapV.date !== md || SP.MapV.k !== curK) SP.MapV.use(md, false, form.mapK || null).then(ch => { if (ch && form) render(); });
+  $('mapKind').innerHTML = pk || curK !== 'base' ? `<span class="hint" style="margin:0;align-self:center">배치도:</span><button type="button" class="${curK !== 'base' ? 'on' : ''}" data-mapk="${curK !== 'base' ? curK : pk}" ${ed ? '' : 'disabled'}>전경사진</button><button type="button" class="${curK === 'base' ? 'on' : ''}" data-mapk="base" ${ed ? '' : 'disabled'}>동 배치도</button>` : '';
   if (tab === 'daily') {
     $('mapTitle').textContent = '작업 구간 (빨간색: 상등급)';
     // 작성·수정 중이면 언제든 그리기·지우기 가능: 위 번호로 작업을 고르고(기본 1번) 끌어서 그림, ×로 지움
@@ -307,8 +311,14 @@ function render() {
 const basePath = () => tab === 'daily' ? `plans/${date}/${me.key}` : 'equip/' + eqId;
 // 저장할 곳·내용은 예약하는 순간 정해 둠(탭·날짜를 바꾼 뒤에 다른 곳에 저장되지 않게). 화면을 바꾸면 곧바로 저장
 let saveJob = null;
+// 배치도 그린 날짜(명일 계획서는 그 날, 작업계획서는 사용 시작일)와 그린 표시가 있는지
+const mapDate = () => tab === 'equip' && form && form.from ? form.from : date;
+const hasDrawn = f => tab === 'daily' ? (f.items || []).some(it => (it.regions || []).length) : Object.values(f.map || {}).some(a => (a || []).length);
+// 처음 그릴 때 어느 배치도에 그렸는지 적어 둠(나중에 전경사진이 바뀌어도 구간이 어긋나지 않게)
+function stampK() { if (form && form.mapK == null && hasDrawn(form)) form.mapK = SP.MapV.k; }
 function autosave() {
   if (!form || admin || tab === 'hist' || (tab === 'equip' && !eqId) || !(status() === 'draft' || status() === 'editing')) return;
+  stampK();
   const P = basePath(), f = form, t = tab, st = status(), isNew = !doc || !doc.coKey, d = date;
   clearTimeout(saveT);
   saveJob = async () => {
@@ -416,6 +426,7 @@ async function act_(name) {
     U.toast('당사에 반영 완료를 알렸습니다'); return;
   }
   if (name === 'hdcsave') {
+    stampK();
     const before = doc && doc.form ? normOf(doc.form) : null, d = before ? diff(before, form) : [{ label: '새로 작성' }];
     if (!d.length) { U.toast('바뀐 내용이 없습니다'); return; }
     const r = await ask({ title: '당사 수정 저장', body: `${d.length}개 항목이 바뀝니다: ${U.esc(d.slice(0, 6).map(x => x.label).join(', '))}${d.length > 6 ? ' 외' : ''}<br>업체 화면에도 바로 반영되고 기록이 남습니다.`, needReason: '예: 작업 인원 정정(현장 확인)', okText: '저장' });
@@ -452,6 +463,16 @@ function bindForm() {
     if (d.sugg != null) { const z = C.zones.find(z => z.n === d.z); form.items[+d.sugg].regions.push({ x: z.x, y: z.y, w: z.w, h: z.h, z: z.n }); autosave(); render(); U.toast(`${z.n} 전체를 구간으로 넣었습니다. 더 좁게 그리려면 ‘배치도에 구간 표시’`); return; }
     if (d.suggeq) { const z = C.zones.find(z => z.n === d.suggeq); form.map.work.push({ x: z.x, y: z.y, w: z.w, h: z.h, z: z.n }); autosave(); render(); return; }
     if (d.zone) { const z = C.zones.find(z => z.n === d.zone); form.items[act].regions.push({ x: z.x, y: z.y, w: z.w, h: z.h, z: z.n }); if (!form.items[act].loc) form.items[act].loc = z.n; autosave(); render(); return; }
+    if (d.mapk) {   // 배치도 바꾸기: 그린 표시는 같은 동 칸끼리 맞춰 옮기고, 못 옮기는 것(동 밖·동 위치 미지정)은 지움
+      if (!form || !editable()) return;
+      const md = mapDate(), from = SP.MapV.kOf(form.mapK, md), to = SP.MapV.kOf(d.mapk, md); if (from === to) return;
+      let lost = 0; const mv = s => { const r = SP.convShape(s, from, to); if (!r) lost++; return r; };
+      const nf = U.clone(form);
+      if (tab === 'daily') nf.items.forEach(it => { it.regions = (it.regions || []).map(mv).filter(Boolean); });
+      else Object.keys(nf.map).forEach(k => { nf.map[k] = (nf.map[k] || []).map(mv).filter(Boolean); });
+      if (lost && !(await ask({ title: '배치도 바꾸기', body: `그린 표시 ${lost}개는 ${to === 'base' ? '동 배치도로' : '전경사진으로'} 옮길 수 없어 지워집니다(동 밖이거나 그 배치도에 동 위치가 없음). 바꾼 뒤 다시 그려 주세요.`, okText: '바꾸기', okCls: 'warn' }))) return;
+      nf.mapK = to; form = nf; autosave(); render(); U.toast((to === 'base' ? '동 배치도로' : '전경사진으로') + ' 바꿨습니다' + (lost ? '' : hasDrawn(form) ? ' — 그린 구간은 같은 동 위치로 옮겼습니다' : '')); return;
+    }
     if (d.mode) { mapMode = d.mode; renderMap(); return; }
     if (d.clrroute) { form.map.route = []; autosave(); render(); return; }
     if (d.kind) { const k = form.kinds, i = k.indexOf(d.kind); i < 0 ? k.push(d.kind) : k.splice(i, 1); autosave(); render(); return; }
@@ -462,7 +483,7 @@ function bindForm() {
     if (d.q === 'attach') return Attach.dialog(attOpt(), applyGuess, admin ? admin.name + '(당사)' : me.name);
     if (d.gomiss) return goMissing();
     if (d.neweq) { eqId = DB.key(); showMiss = false; mapMode = 'rect'; preset = blankEquip(date); open(); return; }
-    if (d.copyeq) { const src = eqList[d.copyeq].form; eqId = DB.key(); showMiss = false; preset = { ...U.clone(src), from: date, to: date, writeDate: U.iso(new Date()), checks: CHECKS.map(() => '') }; open(); autosave(); U.toast('복사했습니다 — 사용기간과 점검 결과를 확인하세요'); return; }
+    if (d.copyeq) { const src = SP.MapV.fixK(U.clone(eqList[d.copyeq].form), eqList[d.copyeq].form.from); eqId = DB.key(); showMiss = false; preset = { ...src, from: date, to: date, writeDate: U.iso(new Date()), checks: CHECKS.map(() => '') }; open(); autosave(); U.toast('복사했습니다 — 사용기간과 점검 결과를 확인하세요'); return; }
     if (d.open) { eqId = d.open; showMiss = false; open(); return; }
     if (d.close) { eqId = null; open(); return; }
     if (d.deleq) { if (!d.sure) { b.dataset.sure = '1'; b.textContent = '한 번 더 누르면 삭제'; return; } await DB.set('equip/' + eqId, null); eqId = null; open(); U.toast('삭제했습니다'); return; }
@@ -505,7 +526,7 @@ async function pickRecent() {
   const w = document.createElement('div'); w.className = 'modal';
   w.innerHTML = `<div class="card"><h2>최근 작성 불러오기</h2><p class="mut">고른 날짜의 작업·책임자·장비를 그대로 가져옵니다(배치도 구간 포함). 가져온 뒤 바뀐 부분만 고치세요.</p><div class="list">${dates.map(d => `<div class="it"><span>${d} (${U.dow(d)})</span><button class="sm pri" data-pick="${d}">가져오기</button></div>`).join('')}</div><button class="wide" data-x="1">닫기</button></div>`;
   document.body.appendChild(w);
-  w.onclick = async e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.pick) { const f = await DB.get(`plans/${b.dataset.pick}/${me.key}/form`); if (f) { form = normDaily(f); autosave(); render(); U.toast(b.dataset.pick + ' 내용을 가져왔습니다'); } } w.remove(); };
+  w.onclick = async e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.pick) { const f = await DB.get(`plans/${b.dataset.pick}/${me.key}/form`); if (f) { form = normDaily(SP.MapV.fixK(f, b.dataset.pick)); autosave(); render(); U.toast(b.dataset.pick + ' 내용을 가져왔습니다'); } } w.remove(); };
 }
 function pickFav() {
   const ids = Object.keys(favs);
@@ -536,9 +557,9 @@ function pickFav() {
     else if (Q.get('copyeq')) {   // 당사 ‘이전 내용 복사’: 예전 작업(변경)계획서를 새 계획서로
       const src = await DB.get('equip/' + Q.get('copyeq'));
       tab = 'equip'; eqId = DB.key();
-      preset = src && src.form ? { ...U.clone(src.form), from: date, to: date, writeDate: U.iso(new Date()), checks: CHECKS.map(() => '') } : blankEquip(date);
+      preset = src && src.form ? { ...SP.MapV.fixK(U.clone(src.form), src.form.from), from: date, to: date, writeDate: U.iso(new Date()), checks: CHECKS.map(() => '') } : blankEquip(date);
       if (src && src.form) setTimeout(() => U.toast('예전 작업(변경)계획서를 복사했습니다 — 사용기간·점검 결과를 확인하고 ‘당사 수정 저장’을 누르세요'), 600);
-    } else if (Q.get('copyfrom')) { copyIn = await DB.get(`plans/${Q.get('copyfrom')}/${Q.get('co')}/form`); }   // 지난 날짜 명일 계획서를 이 날짜로
+    } else if (Q.get('copyfrom')) { if (!Object.keys(SP.MapV.idx).length) SP.MapV.idx = await DB.get('mapIndex') || {}; copyIn = SP.MapV.fixK(await DB.get(`plans/${Q.get('copyfrom')}/${Q.get('co')}/form`), Q.get('copyfrom')); }   // 지난 날짜 명일 계획서를 이 날짜로
     // 새로고침해도 또 새로 만들거나 덮어쓰지 않게 주소에서 1회용 값 지우기
     if (Q.get('neweq') || Q.get('copyeq') || Q.get('copyfrom')) { ['neweq', 'copyeq', 'copyfrom'].forEach(k => Q.delete(k)); history.replaceState(null, '', location.pathname + '?' + Q.toString()); }
     done({ kind: 'co', key: Q.get('co'), name: co.name, uid: r.uid });

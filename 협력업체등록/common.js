@@ -185,11 +185,19 @@ const Risk = {
    버전이 없는 날짜는 기본 배치도(map.jpg)와 config.js 의 구역을 씀. 사진 버전에서 아직 위치를 안 정한 동은 이름만 있고 칸이 없음 */
 const DEF_ZONES = JSON.parse(JSON.stringify(C.zones));
 const placed = z => z && z.w > 0 && z.h > 0;
+/* 배치도 종류(계획서마다 form.mapK): 'base' = 동이 적힌 기본 배치도(고정, 고칠 수 없음) · 'YYYY-MM-DD' = 그 날 올린 전경사진.
+   없으면(예전 계획서) 그 날짜에 적용되는 배치도. 업체는 계획서마다 둘 중 골라 작업 구간을 그림 */
 const MapV = {
-  idx: {}, cur: null, src: 'map.jpg', info: null, imgs: {}, date: null, on: false, subs: [],
+  idx: {}, cur: null, src: 'map.jpg', info: null, imgs: {}, date: null, want: null, on: false, subs: [],
   start() { if (this.on) return; this.on = true; DB.watch('mapIndex', v => { this.idx = v || {}; if (this.date) this.use(this.date, true).then(ch => ch && this.subs.forEach(f => f())); }); },
   onChange(f) { this.subs.push(f); },
   keyFor(d) { let k = null; Object.keys(this.idx).sort().forEach(x => { if (x <= d) k = x; }); return k; },
+  kOf(mk, d) { return mk === 'base' ? 'base' : mk && this.idx[mk] ? mk : (this.keyFor(d) || 'base'); },
+  get k() { return this.cur || 'base'; },
+  zonesK(k) { return k === 'base' || !this.idx[k] ? JSON.parse(JSON.stringify(DEF_ZONES)) : this.zonesOf(this.idx[k]); },
+  aspectK(k) { const i = k !== 'base' && this.idx[k]; return i && i.w ? i.w / i.h : 1500 / 1122; },
+  // 예전 계획서(종류 없음)를 다른 날짜로 복사할 때: 원래 날짜의 배치도 종류를 적어 둠(구간 위치가 어긋나지 않게)
+  fixK(f, srcDate) { if (f && f.mapK == null) f.mapK = this.kOf(null, srcDate); return f; },
   aspect() { return this.info && this.info.w ? this.info.w / this.info.h : 1500 / 1122; },
   async img(k) { if (!this.imgs[k]) { const v = await DB.get('maps/' + k + '/img'); if (v) this.imgs[k] = v; } return this.imgs[k] || null; },
   zonesOf(info) {
@@ -199,21 +207,35 @@ const MapV = {
       .concat(Object.keys(zz).filter(n => !DEF_ZONES.some(z => z.n === n)).map(n => ({ n, ...zz[n] })));
   },
   // 이 날짜 배치도로 바꿈. 바뀌었으면 true (화면 다시 그리기)
-  async use(d, force) {
-    this.date = d; const k = this.keyFor(d), info = k ? this.idx[k] : null;
+  //  want: 'base' | 전경사진 날짜 | null(그 날짜 것). 생략하면 지금 고른 것 그대로
+  async use(d, force, want = this.want) {
+    this.date = d; this.want = want == null ? null : want;
+    const k0 = this.kOf(want, d), k = k0 === 'base' ? null : k0, info = k ? this.idx[k] : null;
     if (k === this.cur && !force && JSON.stringify(info) === JSON.stringify(this.info)) return false;
     const src = k ? (await this.img(k)) || 'map.jpg' : 'map.jpg';
-    if (this.date !== d) return false;
+    if (this.date !== d || this.want !== (want == null ? null : want)) return false;
     this.cur = k; this.info = info; this.src = src;
     C.zones.splice(0, C.zones.length, ...this.zonesOf(info));
     document.querySelectorAll('.mapv:not([data-fixed]) > img').forEach(i => { if (i.getAttribute('src') !== src) i.src = src; });
     return true;
   },
 };
+/* 다른 배치도(동 배치도 ↔ 전경사진)에 그린 표시를 지금 보는 배치도로 옮김: 같은 이름의 동 칸끼리 맞춤.
+   동 밖(토목부지 등)이거나 그 배치도에 그 동 위치가 아직 없으면 null */
+function convShape(s, from, to) {
+  if (!s || from === to || s.auto) return s;
+  const A = MapV.zonesK(from).slice(1).filter(placed), B = MapV.zonesK(to), r2 = v => Math.round(v * 100) / 100;
+  const zoneAt = (x, y) => A.find(z => x >= z.x && x <= z.x + z.w && y >= z.y && y <= z.y + z.h);
+  const by = (za, x, y) => { const zb = B.find(z => z.n === za.n); return placed(zb) ? { x: zb.x + (x - za.x) / za.w * zb.w, y: zb.y + (y - za.y) / za.h * zb.h, sx: zb.w / za.w, sy: zb.h / za.h } : null; };
+  const pt = p => { const z = zoneAt(p.x, p.y), q = z && by(z, p.x, p.y); return q ? { x: r2(q.x), y: r2(q.y) } : null; };
+  if (Array.isArray(s.pts)) { const pts = s.pts.map(pt); return pts.some(p => !p) ? null : { ...s, pts }; }
+  if (s.w != null) { const z = zoneAt(s.x + s.w / 2, s.y + s.h / 2), q = z && by(z, s.x, s.y); return q ? { ...s, x: r2(q.x), y: r2(q.y), w: r2(s.w * q.sx), h: r2(s.h * q.sy), z: z.n } : null; }
+  const p = pt(s); return p ? { ...s, ...p } : null;
+}
 /* 작업위치 글자에서 배치도 구역 찾기 (901~909동, 토목부지) */
-function zonesIn(text) {
+function zonesIn(text, zones = C.zones) {
   const t = String(text || ''), out = [];
-  C.zones.forEach(z => { const num = z.n.replace(/동$/, ''); if (t.includes(z.n) || (/^\d+$/.test(num) && new RegExp('(^|[^0-9])' + num + '([^0-9]|$)').test(t))) out.push(z); });
+  zones.forEach(z => { const num = z.n.replace(/동$/, ''); if (t.includes(z.n) || (/^\d+$/.test(num) && new RegExp('(^|[^0-9])' + num + '([^0-9]|$)').test(t))) out.push(z); });
   return out;
 }
 
@@ -257,13 +279,14 @@ function validateEquip(f) {
   f.checks.forEach((v, i) => { if (blank(v)) m.push({ path: 'checks.' + i, label: `점검 ${i + 1}번 결과` }); });
   if (f.kinds.includes('중량물 취급')) f.lifts.forEach((l, i) => { need(`lifts.${i}.kind`, `양중물 ${i + 1} 종류`); need(`lifts.${i}.max`, `양중물 ${i + 1} 최대중량`); need(`lifts.${i}.ok`, `양중물 ${i + 1} 안전성`); });
   if (!f.map.work.length) m.push({ path: 'map.work', label: '작업계획도: 작업위치' });
-  if (!f.map.signal.length) m.push({ path: 'map.signal', label: '작업계획도: 신호수 위치' });
+  // 신호수·유도원 중 하나만 표시해도 됨(현장 요청)
+  if (!(f.map.signal || []).length && !(f.map.guide || []).length) m.push({ path: 'map.signal', label: '작업계획도: 신호수 또는 유도원 위치' });
   if (!f.map.director.length) m.push({ path: 'map.director', label: '작업계획도: 작업지휘자 위치' });
   return m;
 }
 /* 변경 전/후 비교 → [{label, before, after}] */
 function diff(a, b, prefix = '') {
-  const out = [], LAB = { workType: '공종', writer: '작성자', chief: '책임자', loc: '작업위치', sub: '세부공종', content: '작업 내용', measure: '안전관리대책', workers: '인원', leader: '작업팀장', isNew: '신규자', regions: '배치도 구간', role: '구분', name: '이름/장비명', phone: '연락처', duty: '담당업무', count: '대수', newCount: '신규', plan: '작업계획서', docs: '서류', ndt: '비파괴', machine: '건설기계명', regNo: '등록번호', from: '사용 시작', to: '사용 종료', place: '사용장소', director: '작업지휘자', signal: '신호수', operator: '운전원', licenseType: '면허종류', licenseNo: '면허번호', method: '세부작업방법', kinds: '작업 구분', items: '작업', staff: '책임자', equip: '장비', lifts: '양중물', checks: '점검', survey: '사전조사', map: '작업계획도', kind: '종류', max: '최대중량', ok: '안전성', tStart: '작업 시작', tEnd: '작업 종료', early: '조출 여부', earlyTime: '조출 시간', guard: '감시단 배치', guardName: '감시단 성명', equipUse: '사용 장비', platform: '작업대 수량', cutTool: '절단공구 수량', hazmat: '유해위험물질', cctv: '이동식 CCTV', hazardType: '재해유형', exclusion: '작업제외구역', remarks: '비고' };
+  const out = [], LAB = { workType: '공종', writer: '작성자', chief: '책임자', loc: '작업위치', sub: '세부공종', content: '작업 내용', measure: '안전관리대책', workers: '인원', leader: '작업팀장', isNew: '신규자', regions: '배치도 구간', role: '구분', name: '이름/장비명', phone: '연락처', duty: '담당업무', count: '대수', newCount: '신규', plan: '작업계획서', docs: '서류', ndt: '비파괴', machine: '건설기계명', regNo: '등록번호', from: '사용 시작', to: '사용 종료', place: '사용장소', director: '작업지휘자', signal: '신호수', operator: '운전원', licenseType: '면허종류', licenseNo: '면허번호', method: '세부작업방법', kinds: '작업 구분', items: '작업', staff: '책임자', equip: '장비', lifts: '양중물', checks: '점검', survey: '사전조사', map: '작업계획도', kind: '종류', max: '최대중량', ok: '안전성', tStart: '작업 시작', tEnd: '작업 종료', early: '조출 여부', earlyTime: '조출 시간', guard: '감시단 배치', guardName: '감시단 성명', equipUse: '사용 장비', platform: '작업대 수량', cutTool: '절단공구 수량', hazmat: '유해위험물질', cctv: '이동식 CCTV', hazardType: '재해유형', exclusion: '작업제외구역', remarks: '비고', mapK: '배치도 종류' };
   const keys = new Set([...Object.keys(a || {}), ...Object.keys(b || {})]);
   keys.forEach(k => {
     const x = (a || {})[k], y = (b || {})[k], lab = (prefix ? prefix + ' ' : '') + (/^\d+$/.test(k) ? (+k + 1) + '번' : (LAB[k] || k));
@@ -351,7 +374,7 @@ function hoList(txt, dong) {
 const itemFloor = it => String(it.floor || '').trim() || (String([it.loc, it.sub, it.content].join(' ')).match(/(?:기초층|지붕층|지하\s*\d\s*층|B\d)(?:\s*~\s*(?:\d+\s*층|지붕층))?|\d+\s*층?\s*~\s*\d+\s*층|\d+\s*층/g) || []).map(s => s.replace(/\s+/g, '')).join(',');
 const itemHo = it => String(it.ho || '').trim() || (String([it.loc, it.sub, it.content].join(' ')).match(/\d+\s*호?\s*~\s*\d+\s*호(?!기)|\d+\s*호(?!기)/g) || []).map(s => s.replace(/\s+/g, '')).join(',');
 // 배치도 구간: 직접 그린 구간이 있으면 그것, 없으면(토목 제외) 작업위치의 동 구역을 자동으로
-const itemRegions = (it, workType) => (it.regions || []).length ? it.regions : workType === '토목' ? [] : zonesIn(it.loc).filter(placed).map(z => ({ x: z.x, y: z.y, w: z.w, h: z.h, z: z.n, auto: true }));
+const itemRegions = (it, workType, zones = C.zones) => (it.regions || []).length ? it.regions : workType === '토목' ? [] : zonesIn(it.loc, zones).filter(placed).map(z => ({ x: z.x, y: z.y, w: z.w, h: z.h, z: z.n, auto: true }));
 // 작업 1건이 놓인 동들(그린 구간의 구역 + 작업위치 글)
 const itemDongs = it => [...new Set([...(it.regions || []).map(g => g.z).filter(Boolean), ...zonesIn([it.loc, it.content].join(' ')).map(z => z.n)])];
 function equipShapes(f, editable, onChange) {
@@ -375,9 +398,9 @@ function loadJsOnce(file, ready) {
 const loadTemplatesJs = () => loadJsOnce('templates.js', () => window.TEMPLATES);
 // 배치도 그림: mapdata.js(글자로 담은 그림)를 쓰면 회사 보안 프로그램을 거쳐도 그림판(canvas)이 '다른 곳 그림'으로
 // 막히지 않음(Tainted canvases 오류 방지). 없으면 map.jpg
-async function mapImage() {
-  const img = new Image();
-  if (MapV.cur && /^data:/.test(MapV.src)) img.src = MapV.src;   // 당사가 올린 전경사진(그 날짜 버전)
+async function mapImage(k = MapV.k) {
+  const img = new Image(), ph = k !== 'base' ? await MapV.img(k) : null;
+  if (ph && /^data:/.test(ph)) img.src = ph;   // 당사가 올린 전경사진
   else { await loadJsOnce('mapdata.js', () => window.MAP_DATA); img.src = window.MAP_DATA || 'map.jpg'; }
   await (img.decode ? img.decode().catch(() => new Promise(r => { img.onload = r; img.onerror = r; })) : new Promise(r => { img.onload = r; img.onerror = r; }));
   return img;
@@ -492,7 +515,7 @@ function pSet(doc, tc, text) {
 //  fill=false: 표시가 모두 들어가게(모자라면 흰 여백) / fill=true: 칸을 꽉 채움(작업위치·장비·이동경로 가운데 기준).
 //  fill 일 때 그림 밖으로 나간 신호수·유도원 등은 가장자리로 끌어와 화살표(↑↓←→)로 방향을 알려 줌
 async function planPng(f, w = 1100, aspect = null, fill = false) {
-  const img = await mapImage(), IW = img.naturalWidth, IH = img.naturalHeight, m = f.map;
+  const img = await mapImage(MapV.kOf(f.mapK, f.from)), IW = img.naturalWidth, IH = img.naturalHeight, m = f.map;
   let crop = { x: 0, y: 0, w: 100, h: 100 };   // 잘라 낼 영역(배치도 % 좌표)
   const pinPts = MAP_PINS.flatMap(([k]) => m[k] || []);
   const pts = [].concat((m.work || []).flatMap(r => [{ x: r.x, y: r.y }, { x: r.x + r.w, y: r.y + r.h }]), m.route || [], pinPts);
@@ -600,9 +623,12 @@ const SOS = {
   BLD: ['901동', '902동', '903동', '904동', '905동', '906동', '907동', '908동', '909동'],
   WORKTYPES: ['골조', '토목', '철근', '거푸집', '비계', '양중', '마감', '설비', '전기'],
   r2: v => Math.round(v * 100) / 100,
-  region(g) {
-    if (MapV.cur) {   // 전경사진 버전: S.O.S도 같은 사진을 1000:572 틀에 꽉 차게(가운데 기준 잘림) 보여 줌 → 잘린 만큼 옮김
-      const Fa = 1000 / 572, A = MapV.aspect(); let { x, y, w, h } = g;
+  //  from: 이 구간을 그린 배치도 종류. S.O.S는 그 날짜에 적용되는 전경사진(없으면 기본 도면)을 쓴다고 봄 → 그쪽으로 옮김. 못 옮기면 null
+  region(g, from = MapV.k, d = MapV.date) {
+    const sk = MapV.keyFor(d) || 'base';
+    if (from !== sk) { g = convShape(g, from, sk); if (!g) return null; }
+    if (sk !== 'base') {   // 전경사진: S.O.S도 같은 사진을 1000:572 틀에 꽉 차게(가운데 기준 잘림) 보여 줌 → 잘린 만큼 옮김
+      const Fa = 1000 / 572, A = MapV.aspectK(sk); let { x, y, w, h } = g;
       if (A < Fa) { const v = A / Fa, o = (1 - v) / 2 * 100; y = (y - o) / v; h = h / v; } else { const u = Fa / A, o = (1 - u) / 2 * 100; x = (x - o) / u; w = w / u; }
       return { x: SOS.r2(x), y: SOS.r2(y), w: SOS.r2(w), h: SOS.r2(h) };
     }
@@ -643,8 +669,12 @@ const SOS = {
         remarks: [it.remarks, it.isNew ? '신규자 투입' : '', it.leader ? '작업팀장 ' + it.leader : ''].map(x => String(x || '').trim()).filter(Boolean).join(' · '),
         hazardType: it.hazardType || '', earlyStart: it.early === '조출', earlyStartTime: it.early === '조출' ? (it.earlyTime || '06:00') : '',
         exclusionZone: it.exclusion || '', mobileCCTV: it.cctv === '설치',
-        regions: itemRegions(it, f.workType).map(g => SOS.region(g)),
+        regions: [],
       };
+      // 직접 그린 구간은 그린 배치도에서 S.O.S 배치도로 옮기고, 자동 구간(작업위치의 동)은 S.O.S 배치도의 동 칸으로
+      const from = MapV.kOf(f.mapK, meta.date), rg = itemRegions(it, f.workType, MapV.zonesK(MapV.keyFor(meta.date) || 'base')).map(g => SOS.region(g, g.auto ? (MapV.keyFor(meta.date) || 'base') : from, meta.date));
+      task.regions = rg.filter(Boolean);
+      if (rg.length > task.regions.length) warn.push(`배치도 구간 ${rg.length - task.regions.length}곳을 S.O.S 배치도로 옮기지 못함(동 위치 미지정) — S.O.S에서 직접 그리세요`);
       if (!task.workers) warn.push('인원 없음');
       if (!s.supHDC) warn.push('관리감독자(HDC) 미선택');
       if (!s.safHDC) warn.push('안전관리자(HDC) 미선택');
@@ -712,5 +742,5 @@ function pwScreen(root, onDone, voluntary) {
   root.querySelector('#pwOut').onclick = async () => { await Auth.logout(); location.reload(); };
 }
 
-window.SP = { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, DONG_HO, hoList, itemRegions, itemFloor, itemHo, DONG_UNITS, loadTemplate, mapImage, dailyCells, dailySheet, equipCells, planPng, exportDaily, exportEquip, loginScreen, pwScreen, headerWho, pageOf, SOS, MapV, placed };
+window.SP = { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, DONG_HO, hoList, itemRegions, itemFloor, itemHo, DONG_UNITS, loadTemplate, mapImage, dailyCells, dailySheet, equipCells, planPng, exportDaily, exportEquip, loginScreen, pwScreen, headerWho, pageOf, SOS, MapV, placed, convShape };
 })();

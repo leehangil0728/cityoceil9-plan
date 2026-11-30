@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202611301110';
+window.APP_V='202611301350';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -22,7 +22,7 @@ window.APP_V='202611301110';
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시티오 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202611301110">
+<link rel="stylesheet" href="common.css?v=202611301350">
 <style>
 /* VOICE: 당사 안전관리자의 아침 점검판 — 누가 냈고 무엇이 확정·승인대기인지, 어디가 위험한지 한눈에
    IDEA: 현장 상황판(배치도 + 업체별 상태 표 + 승인함)
@@ -77,10 +77,10 @@ a.btn{display:inline-flex;align-items:center;gap:4px;padding:8px 14px;border:1px
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202611301110"></script>
-<script src="common.js?v=202611301110"></script>
-<script src="print.js?v=202611301110"></script>
-<script src="attach.js?v=202611301110"></script>
+<script src="config.js?v=202611301350"></script>
+<script src="common.js?v=202611301350"></script>
+<script src="print.js?v=202611301350"></script>
+<script src="attach.js?v=202611301350"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, CHECKS, SURVEY, normDaily, normEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -90,6 +90,10 @@ let hidden = new Set(), hiSel = null, wx = {}, attList = {}, dong = null, floorS
 let mapLayer = 'all', hiddenEq = new Set();   // 배치도: 보기(전체·명일·작업변경), 숨긴 장비
 let regKind = 'daily', eqAllMode = false, wk = null, wkLoading = null;   // 등록 탭(명일·작업변경), 계획서 확인 주간표
 let mapIdx = {}, mapSel = null, mapZone = null;   // 배치도 관리: 버전 목록, 동 위치를 정하는 버전, 고른 동
+/* 오른쪽 배치도 보기: 전경사진 / 동 배치도(동이 적힌 기본 도면). 업체마다 고른 배치도가 다르면 같은 동 칸끼리 맞춰 옮겨 그림 */
+let viewK = null, mapLost = 0;   // viewK: null(그 날짜 것) | 'base' | 전경사진 날짜 · mapLost: 이 배치도로 못 옮긴 표시 수
+const dK = f => SP.MapV.kOf(f.mapK, date), eK = f => SP.MapV.kOf(f.mapK, f.from);
+const fitTo = (sh, from) => sh.map(s => { if (s.t === 'line' && !(s.pts || []).length) return s; const r = SP.convShape(s, from, SP.MapV.k); if (!r) mapLost++; return r; }).filter(Boolean);
 { const Q = new URLSearchParams(location.search);   // 직접 작성 화면에서 돌아올 때: ?tab=reg&kind=equip&date=…
   if (['day', 'reg', 'chk', 'chg', 'hi', 'map', 'acct'].includes(Q.get('tab'))) tab = Q.get('tab');
   if (/^\d{4}-\d{2}-\d{2}$/.test(Q.get('date') || '')) date = Q.get('date');
@@ -103,7 +107,7 @@ function shell() {
   SP.headerWho(me, `<span class="hide-sm" style="opacity:.8">${U.esc(me.title || '')}</span><button id="ntf" class="hide-sm">알림 켜기</button>`);
   $('ntf').onclick = async () => { try { const p = await Notification.requestPermission(); U.toast(p === 'granted' ? '바탕화면 알림을 켰습니다' : '브라우저에서 알림이 허용되지 않았습니다'); } catch (e) { U.toast('이 브라우저는 바탕화면 알림을 지원하지 않습니다'); } };
   root.innerHTML = `<nav class="tabs" id="tabs"></nav><div class="daybar" id="daybar"></div>
-    <main><section id="main"></section><aside class="side"><div class="card"><h2>배치도 <small id="mapTitle"></small></h2><div id="map"></div><div class="legend" id="legend"></div><div class="filter" id="filter"></div></div></aside></main>`;
+    <main><section id="main"></section><aside class="side"><div class="card"><h2>배치도 <small id="mapTitle"></small></h2><div class="chips sm mapk" id="mapKind"></div><div id="map"></div><div class="legend" id="legend"></div><div class="filter" id="filter"></div></div></aside></main>`;
   map = MapView($('map'));
   $('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; sel = null; render(); } };
   $('alert').onclick = () => { tab = 'chg'; render(); };
@@ -118,7 +122,7 @@ function shell() {
   DB.watch('mapIndex', v => { mapIdx = v || {}; if (tab === 'map') render(); });
   watchDay();
 }
-function watchDay() { if (unDay) unDay(); unDay = DB.watch('plans/' + date, v => { plans = v || {}; render(); }); loadWx(); SP.MapV.use(date).then(ch => { if (ch) render(); }); }
+function watchDay() { if (unDay) unDay(); unDay = DB.watch('plans/' + date, v => { plans = v || {}; render(); }); loadWx(); SP.MapV.use(date, false, viewK).then(ch => { if (ch) render(); }); }
 
 /* ── 승인 요청 알림: 화면 띠 + 소리 + (허용 시) 바탕화면 알림 ── */
 const stageName = p => p.stage === 'unlock' ? '① 수정 요청(잠금 해제)' : p.stage === 'final' ? '② 수정 완료 · 최종 승인' : '변경 승인';
@@ -168,7 +172,12 @@ function render() {
   const dd = $('dDate'); if (dd) dd.onchange = e => { if (e.target.value) { date = e.target.value; sel = null; watchDay(); render(); } };
   $('filter').innerHTML = '';
   if (tab !== 'day') { const hl = document.querySelector('#map .hs-layer'); if (hl) hl.remove(); }   // 동·호 누르기는 일일 현황에서만
+  mapLost = 0;
   ({ day: renderDay, reg: renderReg, chk: renderChk, chg: renderChg, hi: renderHi, map: renderMapAdm, acct: renderAcct })[tab]();
+  // 배치도 고르기(그 날짜에 전경사진이 있을 때) · 다른 배치도에 그려서 못 옮긴 표시 안내
+  const pk = SP.MapV.keyFor(date), ck = SP.MapV.k;
+  $('mapKind').innerHTML = ['day', 'reg', 'chg', 'hi'].includes(tab) && (pk || ck !== 'base') ? `<span class="hint" style="margin:0;align-self:center">배치도:</span><button type="button" class="${ck !== 'base' ? 'on' : ''}" data-viewk="photo">전경사진</button><button type="button" class="${ck === 'base' ? 'on' : ''}" data-viewk="base">동 배치도</button>` : '';
+  if (mapLost) $('legend').insertAdjacentHTML('beforeend', `<span class="warn" style="color:#b36b00">⚠ ${ck === 'base' ? '전경사진' : '동 배치도'}에 그린 표시 ${mapLost}개는 이 배치도에 같은 동 위치가 없어 빠졌습니다 — 위 [${ck === 'base' ? '전경사진' : '동 배치도'}]를 눌러 보세요</span>`);
 }
 const eqActive = () => Object.entries(equip).filter(([, e]) => e.form && e.form.from <= date && date <= e.form.to);
 const coName = k => (companies[k] || {}).name || k;
@@ -252,13 +261,13 @@ function renderDay() {
     const c = coColor[r.k], off = hidden.has(r.k);
     // 업체를 고르면 그 업체만, 동·층을 고르면 해당 작업만 배치도에 그림
     if (!showDaily || off || (sel && sel !== r.k)) return;
-    r.f.items.forEach((it, i) => { const rk = r.risks[i]; if ((dong || floorSel != null || hoSel != null) && !match({ it, dongs: SP.itemDongs(it), fr: SP.floorRanges(SP.itemFloor(it)), hoTxt: SP.itemHo(it) })) return; SP.itemRegions(it, r.f.workType).forEach(g => shapes.push({ t: 'rect', ...g, c, cls: rk.hi.length ? 'hi' : rk.hr.length ? 'hr' : '', lb: `${r.name.slice(0, 6)} ${i + 1}${it.floor ? ' ' + it.floor : ''}${it.ho ? ' ' + it.ho : ''}${rk.hi.length ? ' 상등급' : rk.hr.length ? ' 고위험' : ''}`, tip: `${r.name} ${i + 1}번: ${it.loc} ${it.floor || ''} ${it.sub} ${it.content}`, dash: r.st === 'draft' || g.auto })); });
+    r.f.items.forEach((it, i) => { const rk = r.risks[i]; if ((dong || floorSel != null || hoSel != null) && !match({ it, dongs: SP.itemDongs(it), fr: SP.floorRanges(SP.itemFloor(it)), hoTxt: SP.itemHo(it) })) return; fitTo(SP.itemRegions(it, r.f.workType), dK(r.f)).forEach(g => shapes.push({ t: 'rect', ...g, c, cls: rk.hi.length ? 'hi' : rk.hr.length ? 'hr' : '', lb: `${r.name.slice(0, 6)} ${i + 1}${it.floor ? ' ' + it.floor : ''}${it.ho ? ' ' + it.ho : ''}${rk.hi.length ? ' 상등급' : rk.hr.length ? ' 고위험' : ''}`, tip: `${r.name} ${i + 1}번: ${it.loc} ${it.floor || ''} ${it.sub} ${it.content}`, dash: r.st === 'draft' || g.auto })); });
   });
   // 장비 작업계획도: 업체 선택·동 선택(사용장소·작업위치 구역)에 맞는 것만. 층을 고르면 장비는 숨김(층 정보 없음)
   const eqs = !showEquip ? [] : eqAll.filter(([id, e]) => !hiddenEq.has(id) && !hidden.has(e.coKey) && (!sel || e.coKey === sel) && floorSel == null && hoSel == null && (!dong || SP.itemDongs({ loc: e.form.place, content: '', regions: (e.form.map || {}).work || [] }).includes(dong)));
   // 장비마다 고유 색: 작업위치 테두리·이름표에 쓰고, 여러 대가 보이면 신호수 등 표시에 장비 이름을 붙여 구분
   eqs.forEach(([id, e]) => { const f = normEquip(e.form), rk = Risk.equip(f, e.company, date), ec = eqColor(id), tag = eqs.length > 1 ? ` (${(f.machine || '장비').slice(0, 8)})` : '';
-    equipShapes(f, false).forEach(s => shapes.push(s.t === 'rect' ? { ...s, c: ec, cls: rk.hi.length ? 'hi' : '', lb: '장비 ' + (f.machine || '') + (rk.hi.length ? ' 상등급' : ''), tip: `${e.company} · ${f.machine} · ${f.place}`, dash: true } : s.t === 'pin' ? { ...s, lb: s.lb === f.machine ? s.lb : s.lb + tag } : { ...s, c: ec })); });
+    fitTo(equipShapes(f, false), eK(f)).forEach(s => shapes.push(s.t === 'rect' ? { ...s, c: ec, cls: rk.hi.length ? 'hi' : '', lb: '장비 ' + (f.machine || '') + (rk.hi.length ? ' 상등급' : ''), tip: `${e.company} · ${f.machine} · ${f.place}`, dash: true } : s.t === 'pin' ? { ...s, lb: s.lb === f.machine ? s.lb : s.lb + tag } : { ...s, c: ec })); });
   legend.push('<span><i style="background:#d93025"></i>빨강: 위험성평가 상등급</span><span><i style="background:#fff1e6;border:1px solid #c2410c"></i>굵은 테두리: 고위험</span><span><i style="border:2px dashed #667085"></i>점선: 작성중·자동 구간·장비</span>');
   if (eqs.length) legend.push('<span><i style="background:#b36b00"></i>신호수</span><span><i style="background:#0b6bcb"></i>유도원</span><span><i style="background:#11845b"></i>작업지휘자</span><span><i style="background:#334155"></i>장비</span><span><i style="background:#7a3fd1"></i>이동경로</span>');
   map.render(shapes); $('mapTitle').textContent = `${date} 작업 구간` + (sel ? ` · ${coName(sel)}만` : '') + (dong ? ` · ${dong}${floorSel != null ? ' ' + SP.floorLabel(floorSel) : ''}${hoSel != null ? ' ' + hoSel + '호' : ''}` : '') + (mapLayer === 'daily' ? ' · 명일 안전작업계획서만' : mapLayer === 'equip' ? ' · 작업(변경)계획서만' : '') + (sel || dong ? ' (다시 누르면 전체)' : ''); $('legend').innerHTML = legend.join(''); $('filter').innerHTML = filtHtml;
@@ -453,7 +462,7 @@ function regDaily(head) {
   // 배치도: 고른 업체(없으면 전체)의 작업 구간
   const sh = hiZoneShapes(date);
   rows.filter(r => r.f && r.st !== 'cancelled' && (!sel || r.k === sel)).forEach((r, ci) => r.f.items.forEach((it, i) => { const rk = r.risks[i], c = sel ? COLORS[i % 10] : COLORS[ci % 10];
-    SP.itemRegions(it, r.f.workType).forEach(g => sh.push({ t: 'rect', ...g, c, cls: rk.hi.length ? 'hi' : rk.hr.length ? 'hr' : '', lb: sel ? `${i + 1}${it.floor ? ' ' + it.floor : ''}${it.ho ? ' ' + it.ho : ''}` : `${r.name.slice(0, 6)} ${i + 1}`, tip: `${r.name} ${i + 1}번: ${it.loc} ${it.floor || ''} ${it.sub} ${it.content}`, dash: r.st === 'draft' || g.auto })); }));
+    fitTo(SP.itemRegions(it, r.f.workType), dK(r.f)).forEach(g => sh.push({ t: 'rect', ...g, c, cls: rk.hi.length ? 'hi' : rk.hr.length ? 'hr' : '', lb: sel ? `${i + 1}${it.floor ? ' ' + it.floor : ''}${it.ho ? ' ' + it.ho : ''}` : `${r.name.slice(0, 6)} ${i + 1}`, tip: `${r.name} ${i + 1}번: ${it.loc} ${it.floor || ''} ${it.sub} ${it.content}`, dash: r.st === 'draft' || g.auto })); }));
   map.render(sh); $('mapTitle').textContent = `${date} 명일 안전작업계획서 · ${sel ? coName(sel) : '전체'}`;
   $('legend').innerHTML = '<span><i style="background:#d93025"></i>상등급</span><span><i style="border:2px dashed #667085"></i>점선: 작성중·자동 구간</span>';
 }
@@ -478,9 +487,9 @@ function regEquip(head) {
       <h2 style="margin-top:14px">기록</h2><div class="list">${logs.map(l => `<div class="it"><span>${U.esc(l.type)} · ${U.esc(l.by)}${l.reason ? ' — ' + U.esc(l.reason) : ''}</span><span class="mut sm">${U.fmtTime(l.at)}</span></div>`).join('') || '<p class="mut">없음</p>'}</div>
       <div class="btns">${reviewBtn(s.status, 'equip/' + sel)}<button data-hdcedit="e:${e.coKey}:${sel}">직접 수정</button><button data-pe="${sel}">인쇄</button><button class="pri" data-xe="${sel}">원본 양식(PPT) 내려받기</button></div></div>`;
     loadAtt(`attach/e/${e.coKey}/${sel}`);
-    map.render(hiZoneShapes(date).concat(equipShapes(f, false))); $('mapTitle').textContent = '작업계획도 · ' + f.machine;
+    map.render(hiZoneShapes(date).concat(fitTo(equipShapes(f, false), eK(f)))); $('mapTitle').textContent = '작업계획도 · ' + f.machine;
     $('legend').innerHTML = '<span><i style="background:#d93025"></i>작업위치·상등급</span><span><i style="background:#b36b00"></i>신호수</span><span><i style="background:#0b6bcb"></i>유도원</span><span><i style="background:#11845b"></i>작업지휘자</span><span><i style="background:#334155"></i>장비</span><span><i style="background:#7a3fd1"></i>이동경로</span>';
-  } else { const sh = hiZoneShapes(date); list.forEach(([, e]) => equipShapes(normEquip(e.form), false).forEach(s => sh.push(s.t === 'rect' ? { ...s, lb: e.form.machine } : s))); map.render(sh); $('mapTitle').textContent = '장비 작업계획도 전체'; $('legend').innerHTML = ''; }
+  } else { const sh = hiZoneShapes(date); list.forEach(([, e]) => fitTo(equipShapes(normEquip(e.form), false), eK(e.form)).forEach(s => sh.push(s.t === 'rect' ? { ...s, lb: e.form.machine } : s))); map.render(sh); $('mapTitle').textContent = '장비 작업계획도 전체'; $('legend').innerHTML = ''; }
 }
 
 /* ── 계획서 확인: 업체별로 명일 안전작업계획서·작업(변경)계획서를 냈는지 ── */
@@ -561,7 +570,7 @@ function renderHi() {
     ${all.length ? '<p style="text-align:right"><button class="sm warn" data-hiclear="1">위험요인 목록 지우기(점검일지는 남김)</button></p>' : ''}</div>`;
   // 배치도: 지정한 위치 + 이 날 상등급과 맞는 업체 작업 구간
   const sh = hiZoneShapes(date);
-  Object.entries(plans).forEach(([k, p]) => { if (!p.form || (p.state || {}).status === 'cancelled') return; const f = normDaily(p.form); f.items.forEach((it, i) => { const rk = Risk.item(it, coName(k), date); if (rk.hi.length && (!hiSel || rk.hi.some(h => h.id === hiSel))) SP.itemRegions(it, f.workType).forEach(g => sh.push({ t: 'rect', ...g, c: '#d93025', cls: 'hi', lb: `${coName(k).slice(0, 6)} ${i + 1} 상등급`, tip: rk.hi.map(h => h.hz).join('\n') })); }); });
+  Object.entries(plans).forEach(([k, p]) => { if (!p.form || (p.state || {}).status === 'cancelled') return; const f = normDaily(p.form); f.items.forEach((it, i) => { const rk = Risk.item(it, coName(k), date); if (rk.hi.length && (!hiSel || rk.hi.some(h => h.id === hiSel))) fitTo(SP.itemRegions(it, f.workType), dK(f)).forEach(g => sh.push({ t: 'rect', ...g, c: '#d93025', cls: 'hi', lb: `${coName(k).slice(0, 6)} ${i + 1} 상등급`, tip: rk.hi.map(h => h.hz).join('\n') })); }); });
   map.render(sh); $('mapTitle').textContent = `${date} 상등급 위치`; $('legend').innerHTML = '<span><i style="background:#d93025"></i>업체 작업 중 상등급과 맞는 구간</span><span><i style="border:2px dashed #d93025"></i>당사가 지정한 상등급 위치</span>';
 }
 function parseHi(j) {
@@ -602,9 +611,10 @@ function renderMapAdm() {
       <label class="chk" style="align-self:end"><input type="checkbox" id="mapCopy" checked> 앞 사진의 동 위치 복사</label></div>
     <div class="btns" style="justify-content:flex-start"><button class="pri" data-mapup="1">올리기</button></div>
     <p class="hint" style="margin:6px 0 0">· 사진은 가로 1600px 이하로 줄여 저장합니다. · <b>S.O.S 전경사진과 같은 사진을 같은 적용일로</b> 올리면 S.O.S에 넣는 작업 구간이 정확히 맞습니다. · 그날 이미 그린 업체 작업 구간은 새 사진 위치에 맞지 않을 수 있으니, 적용 시작일은 보통 <b>아직 계획서를 쓰지 않은 날(내일 이후)</b>로 하세요.</p></div>
-  <div class="card"><h2>배치도 목록 <small>오늘(${today}) 쓰는 배치도: ${live ? live + ' 사진' : '기본 도면'}</small></h2><table class="t"><thead><tr><th>적용 시작</th><th>크기</th><th>동·구역 위치</th><th>올린 사람</th><th></th></tr></thead><tbody>
+  <div class="card"><h2>배치도 목록 <small>오늘(${today}) 쓰는 배치도: ${live ? live + ' 사진(동 배치도도 고를 수 있음)' : '동 배치도'}</small></h2><table class="t"><thead><tr><th>적용 시작</th><th>크기</th><th>동·구역 위치</th><th>올린 사람</th><th></th></tr></thead><tbody>
     ${keys.map(k => { const m = mapIdx[k] || {}, nz = Object.keys(m.zones || {}).length; return `<tr class="${mapSel === k ? 'sel' : ''}"><td><b>${k}</b> (${U.dow(k)})${k === live ? ' <span class="tag" style="background:#e4f4ec;color:#11845b">오늘 적용</span>' : k > today ? ' <span class="tag">예정</span>' : ''}</td><td>${m.w || '?'}×${m.h || '?'}</td><td>${nz}곳${nz ? '' : ' <span class="iss w" style="display:inline">· 아직 없음</span>'}</td><td class="sm">${U.esc(m.by || '')} ${U.fmtTime(m.at)}</td><td style="white-space:nowrap"><button class="sm ${mapSel === k ? 'pri' : ''}" data-mapsel="${k}">동 위치 정하기</button> <button class="sm warn" data-mapdel="${k}">삭제</button></td></tr>`; }).join('')}
-    <tr><td><b>기본 도면</b></td><td>1500×1122</td><td>${DEF_N}곳(고정)</td><td class="sm mut">처음 사진 적용일 전날까지</td><td></td></tr></tbody></table></div>
+    <tr><td><b>동 배치도</b> <span class="tag">고정</span></td><td>1500×1122</td><td>${DEF_N}곳(고정)</td><td class="sm mut">동이 적힌 기본 도면 — 고칠 수 없음. 날짜와 관계없이 업체가 계획서마다 전경사진 대신 골라 작업 구간만 그릴 수 있음</td><td></td></tr></tbody></table>
+    <p class="hint" style="margin:6px 0 0">· 업체는 계획서 오른쪽 배치도 위 <b>[전경사진] [동 배치도]</b> 중 골라 그립니다. · 당사 화면에서도 같은 단추로 바꿔 볼 수 있고, 다른 배치도에 그린 구간은 같은 동 위치로 옮겨 보여 줍니다(전경사진에 동 위치를 정해 두어야 옮겨짐).</p></div>
   ${mapSel ? `<div class="card"><h2>${mapSel} 사진 — 동·구역 위치 정하기 <small>구역을 고르고 아래 사진에서 끌어서 네모를 그리면 저장됩니다</small></h2>
     <div class="chips" style="flex-wrap:wrap;margin-bottom:8px">${zNames.map(n => `<button type="button" data-mapz="${U.esc(n)}" class="${mapZone === n ? 'on' : ''}">${zz[n] ? '✓ ' : ''}${U.esc(n)}</button>`).join('')}</div>
     <p class="hint" style="margin:0 0 8px">· 위치를 정한 동은 업체가 작업위치에 ‘905동’처럼 적으면 그 네모가 작업 구간으로 자동으로 들어가고, 일일 현황 배치도에 동 단추가 생깁니다. · 정하지 않은 동은 업체가 직접 구간을 그려야 합니다. · ‘토목부지’를 정하지 않으면 사진 전체로 봅니다.</p>
@@ -685,6 +695,7 @@ async function onClick(e) {
     if (d.hsx) { hsPop = null; render(); return; }
     if (d.hsd) { const hh = d.hsh ? +d.hsh : null; const same = hsPop && hsPop.d === d.hsd && (hsPop.h || null) === hh; dong = d.hsd; hoSel = hh; floorSel = null; hsPop = same ? null : { d: d.hsd, h: hh }; render(); return; }
     if (d.ckdate) { date = d.ckdate; watchDay(); render(); return; }
+    if (d.viewk) { viewK = d.viewk === 'base' ? 'base' : null; await SP.MapV.use(date, false, viewK); render(); return; }
     if (d.layer) { mapLayer = d.layer; render(); return; }
     if (d.hideeq) { hiddenEq.has(d.hideeq) ? hiddenEq.delete(d.hideeq) : hiddenEq.add(d.hideeq); render(); return; }
     if (d.eqall) { hiddenEq.clear(); render(); return; }
@@ -698,7 +709,7 @@ async function onClick(e) {
     if (d.approve) { b.disabled = true; await decide(d.approve, true); return; }
     if (d.reject) { await decide(d.reject, false); return; }
     if (d.clean) { await DB.set('pending/' + d.clean, null); return; }
-    if (d.showmap) { const doc = window.__chgDocs[d.showmap], p = pending[d.showmap]; const f = p.stage ? doc.form : doc.change.form; if (p.kind === 'daily') { const n = normDaily(f), sh = []; n.items.forEach((it, i) => it.regions.forEach(g => sh.push({ t: 'rect', ...g, c: COLORS[i % 10], lb: '변경 ' + (i + 1) }))); map.render(sh); } else map.render(equipShapes(normEquip(f), false)); $('mapTitle').textContent = '변경 후 · ' + p.company; return; }
+    if (d.showmap) { const doc = window.__chgDocs[d.showmap], p = pending[d.showmap]; const f = p.stage ? doc.form : doc.change.form; if (p.kind === 'daily') { const n = normDaily(f), sh = []; n.items.forEach((it, i) => fitTo(it.regions, SP.MapV.kOf(n.mapK, p.date)).forEach(g => sh.push({ t: 'rect', ...g, c: COLORS[i % 10], lb: '변경 ' + (i + 1) }))); map.render(sh); } else map.render(fitTo(equipShapes(normEquip(f), false), eK(f))); $('mapTitle').textContent = '변경 후 · ' + p.company; return; }
     if (d.hdcedit) { const [k, co, id] = d.hdcedit.split(':'); location.href = `index.html?hdc=1&co=${encodeURIComponent(co)}&date=${date}${k === 'e' ? '&eq=' + encodeURIComponent(id) : ''}`; return; }
     if (d.xd) { const over = await exportDaily(normDaily(plans[d.xd].form), { company: coName(d.xd), date }); if (over) U.toast(`양식 칸보다 많은 ${over}건은 마지막 칸에 합쳐 적었습니다`); return; }
     if (d.pd) { U.toast('인쇄 화면을 준비합니다…'); const p = plans[d.pd]; await SP.printDaily(normDaily(p.form), { company: coName(d.pd), date, status: (STATUS[(p.state || {}).status] || STATUS.draft).t }); return; }
