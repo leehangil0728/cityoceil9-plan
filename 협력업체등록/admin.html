@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202611301529';
+window.APP_V='202611301539';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -22,7 +22,7 @@ window.APP_V='202611301529';
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시티오 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202611301529">
+<link rel="stylesheet" href="common.css?v=202611301539">
 <style>
 /* VOICE: 당사 안전관리자의 아침 점검판 — 누가 냈고 무엇이 확정·승인대기인지, 어디가 위험한지 한눈에
    IDEA: 현장 상황판(배치도 + 업체별 상태 표 + 승인함)
@@ -77,10 +77,10 @@ a.btn{display:inline-flex;align-items:center;gap:4px;padding:8px 14px;border:1px
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202611301529"></script>
-<script src="common.js?v=202611301529"></script>
-<script src="print.js?v=202611301529"></script>
-<script src="attach.js?v=202611301529"></script>
+<script src="config.js?v=202611301539"></script>
+<script src="common.js?v=202611301539"></script>
+<script src="print.js?v=202611301539"></script>
+<script src="attach.js?v=202611301539"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, CHECKS, SURVEY, normDaily, normEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -287,7 +287,7 @@ function dailyDetail(k, p) {
     <h2 style="margin-top:14px">투입 장비</h2><table class="t"><thead><tr><th>장비</th><th>대수</th><th>신규</th><th>작업계획서</th><th>서류</th><th>비파괴</th></tr></thead><tbody>${f.equip.map(e => `<tr><td>${U.esc(e.name)}</td><td>${U.esc(e.count)}</td><td>${U.esc(e.newCount)}</td><td>${U.esc(e.plan)}</td><td>${U.esc(e.docs)}</td><td>${U.esc(e.ndt)}</td></tr>`).join('') || '<tr><td colspan="6" class="mut">없음</td></tr>'}</tbody></table>
     <div id="attBox"></div>
     <h2 style="margin-top:14px">기록</h2><div class="list">${logs.map(l => `<div class="it"><span>${U.esc(l.type)} · ${U.esc(l.by)}${l.reason ? ' — ' + U.esc(l.reason) : ''}${l.changes ? `<div class="sm mut pre">${U.esc(l.changes)}</div>` : ''}</span><span class="mut sm">${U.fmtTime(l.at)}</span></div>`).join('') || '<p class="mut">없음</p>'}</div>
-    <div class="btns">${reviewBtn(s.status, `plans/${date}/${k}`)}<button data-hdcedit="d:${k}">직접 수정</button><button data-pd="${k}">인쇄</button><button class="pri" data-xd="${k}">원본 양식(엑셀) 내려받기</button></div></div>${sosCard(k, p)}`;
+    <div class="btns">${reviewBtn(s.status, `plans/${date}/${k}`)}<button data-hdcedit="d:${k}">직접 수정</button><button data-pd="${k}">인쇄</button><button class="pri" data-xd="${k}">원본 양식(엑셀) 내려받기</button><button class="warn" data-deld="${k}">계획서 삭제</button></div></div>${sosCard(k, p)}`;
 }
 
 /* ── S.O.S 등록: 당사가 승인 → SOS 화면에서 ‘SOS 입력 도우미’가 입력칸을 채움(사람이 확인 후 SOS의 [작업 등록하기]) ──
@@ -485,7 +485,7 @@ function regEquip(head) {
       <table class="t" style="margin-top:10px"><tbody>${CHECKS.map((c, i) => `<tr><td>${i + 1}. ${U.esc(c)}</td><td style="color:${f.checks[i] === '불량' ? 'var(--red)' : 'inherit'}"><b>${U.esc(f.checks[i] || '-')}</b></td></tr>`).join('')}</tbody></table>
       <div id="attBox"></div>
       <h2 style="margin-top:14px">기록</h2><div class="list">${logs.map(l => `<div class="it"><span>${U.esc(l.type)} · ${U.esc(l.by)}${l.reason ? ' — ' + U.esc(l.reason) : ''}</span><span class="mut sm">${U.fmtTime(l.at)}</span></div>`).join('') || '<p class="mut">없음</p>'}</div>
-      <div class="btns">${reviewBtn(s.status, 'equip/' + sel)}<button data-hdcedit="e:${e.coKey}:${sel}">직접 수정</button><button data-pe="${sel}">인쇄</button><button class="pri" data-xe="${sel}">원본 양식(PPT) 내려받기</button></div></div>`;
+      <div class="btns">${reviewBtn(s.status, 'equip/' + sel)}<button data-hdcedit="e:${e.coKey}:${sel}">직접 수정</button><button data-pe="${sel}">인쇄</button><button class="pri" data-xe="${sel}">원본 양식(PPT) 내려받기</button><button class="warn" data-dele="${sel}">계획서 삭제</button></div></div>`;
     loadAtt(`attach/e/${e.coKey}/${sel}`);
     map.render(hiZoneShapes(date).concat(fitTo(equipShapes(f, false), eK(f)))); $('mapTitle').textContent = '작업계획도 · ' + f.machine;
     $('legend').innerHTML = '<span><i style="background:#d93025"></i>작업위치·상등급</span><span><i style="background:#b36b00"></i>신호수</span><span><i style="background:#0b6bcb"></i>유도원</span><span><i style="background:#11845b"></i>작업지휘자</span><span><i style="background:#334155"></i>장비</span><span><i style="background:#7a3fd1"></i>이동경로</span>';
@@ -717,6 +717,14 @@ async function onClick(e) {
     if (d.pd) { U.toast('인쇄 화면을 준비합니다…'); const p = plans[d.pd]; await SP.printDaily(normDaily(p.form), { company: coName(d.pd), date, status: (STATUS[(p.state || {}).status] || STATUS.draft).t }); return; }
     if (d.xe) { const e2 = equip[d.xe]; await exportEquip(normEquip(e2.form), { company: e2.company, chief: '' }); return; }
     if (d.pe) { U.toast('인쇄 화면을 준비합니다…'); const e2 = equip[d.pe]; await SP.printEquip(normEquip(e2.form), { company: e2.company, chief: '', date, status: (STATUS[(e2.state || {}).status] || STATUS.draft).t }); return; }
+    // 계획서 삭제(당사는 작업취소 포함 모두): 계획서·승인함 알림·첨부까지 한 번에
+    if (d.deld || d.dele) {
+      const daily = !!d.deld, p = daily ? plans[d.deld] : equip[d.dele]; if (!p) return;
+      const st = (p.state || {}).status || 'draft', what = daily ? `${coName(d.deld)} · ${date} 명일 안전작업계획서` : `${p.company} · ${(p.form || {}).machine || ''} 작업(변경)계획서`;
+      if (!confirm(`${what}를 삭제할까요?\n\n· 상태: ${(STATUS[st] || STATUS.draft).t}\n· 첨부 파일·기록도 함께 지워지고 되살릴 수 없습니다.`)) return;
+      await SP.deleteDoc(daily ? { kind: 'daily', date, coKey: d.deld } : { kind: 'equip', coKey: p.coKey, eqId: d.dele }, p);
+      U.toast('삭제했습니다'); if (!daily) sel = null; render(); return;
+    }
     if (d.addstaff) { const no = $('nsNo').value.trim(); if (!no) { U.toast('사번을 입력하세요'); return; } await DB.set('staff/' + U.empKey(no), { no, name: $('nsName').value.trim(), title: $('nsTitle').value.trim(), addedAt: Date.now() }); U.toast('추가했습니다 — 초기 비밀번호 0000'); return; }
     if (d.rmstaff) { if (!d.sure) { b.dataset.sure = 1; b.textContent = '한 번 더'; return; } await DB.set('staff/' + d.rmstaff, null); return; }
     if (d.addco) { const n = $('ncName').value.trim(); if (!n) { U.toast('업체명을 입력하세요'); $('ncName').focus(); return; } if (companies[U.coKey(n)]) { U.toast('이미 등록된 업체입니다: ' + n); return; } await DB.set('companies/' + U.coKey(n), { name: n, addedAt: Date.now() }); U.toast('추가했습니다 — 초기 비밀번호 0000'); return; }

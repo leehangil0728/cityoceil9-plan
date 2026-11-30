@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202611301529';
+window.APP_V='202611301539';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -22,7 +22,7 @@ window.APP_V='202611301529';
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시티오 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202611301529">
+<link rel="stylesheet" href="common.css?v=202611301539">
 <style>
 /* VOICE: 협력업체가 휴대폰으로 빠르게 — 종이 양식 순서 그대로, 반복은 버튼 하나로
    IDEA: 명일 안전작업계획서·작업(변경)계획서 결재판
@@ -53,10 +53,10 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;p
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202611301529"></script>
-<script src="common.js?v=202611301529"></script>
-<script src="print.js?v=202611301529"></script>
-<script src="attach.js?v=202611301529"></script>
+<script src="config.js?v=202611301539"></script>
+<script src="common.js?v=202611301539"></script>
+<script src="print.js?v=202611301539"></script>
+<script src="attach.js?v=202611301539"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -216,7 +216,7 @@ function renderEquip() {
     ${inp('sign.chief', '협력회사 소장')}${inp('sign.construct', '공사담당')}${inp('sign.part', '(공종)책임자')}${inp('sign.safety', '안전보건책임자')}${inp('sign.site', '현장소장', 's2')}</div>
     <p class="hint" style="margin:6px 0 0">서명(인)은 인쇄한 종이에 합니다.</p></div>
   ${attCard()}
-  ${status() === 'draft' && !admin ? '<p style="text-align:right"><button class="sm warn" data-deleq="1">이 작업계획서 삭제</button></p>' : ''}${lists()}`;
+  ${lists()}`;
 }
 
 /* ── 제출 내역 ── */
@@ -292,6 +292,8 @@ function renderBar() {
   if ((st === 'draft' || st === 'editing') && !admin) info += ` <span>${lastSaved ? '자동 저장됨 ' + new Date(lastSaved).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) : '입력하면 자동 저장됩니다'}</span>`;
   if (editable() && m.length) info += ` <a data-gomiss="1">필수 ${m.length}개 미작성</a>`;
   b.push('<button class="sm" data-print="1">인쇄</button>', '<button class="sm" data-export="1">양식 내려받기</button>');
+  // 계획서 삭제: 업체는 작업취소 아닌 자기 계획서, 당사는 작업취소 포함 모두
+  if (doc && (doc.form || doc.state) && (admin || st !== 'cancelled')) b.push('<button class="sm warn" data-delplan="1">계획서 삭제</button>');
   if (admin) b.push('<button class="pri" data-hdcsave="1">당사 수정 저장</button>');
   else if (st === 'draft') { if (doc && doc.form) b.push('<button class="warn" data-cancelwork="1">작업취소</button>'); b.push(`<button class="ok" data-confirm="1">확정</button>`); }
   else if (st === 'confirmed') b.push('<button class="warn" data-cancelwork="1">작업취소</button>', '<button class="pri" data-unlockreq="1">수정 요청</button>');
@@ -381,6 +383,17 @@ async function act_(name) {
     if (base === null) await DB.set(P, { coKey: me.key, company: me.name, form, state: { status: 'draft' } });
     await DB.update({ ...(base || {}), [P + '/form']: form, [P + '/state']: { status: 'confirmed', confirmedAt: now, confirmedBy: me.name }, ...log('확정') });
     showMiss = false; U.toast('확정했습니다'); if (tab === 'equip') loadEquipList();
+  }
+  if (name === 'delplan') {
+    const what = tab === 'daily' ? `${date} 명일 안전작업계획서` : '이 작업(변경)계획서';
+    const warn = st === 'draft' ? '' : st === 'cancelled' ? ' 작업취소 기록도 함께 사라집니다.' : ' 이미 확정·승인된 내용도 함께 사라집니다.';
+    if (!(await ask({ title: '계획서 삭제', body: `${what}를 통째로 삭제합니다. 첨부 파일도 함께 지워지고 되살릴 수 없습니다.${warn}`, okText: '삭제', okCls: 'warn' }))) return;
+    cancelSave();
+    await SP.deleteDoc({ kind: tab, date, coKey: me.key, eqId }, doc);
+    U.toast('삭제했습니다');
+    if (admin) { setTimeout(() => { location.href = 'admin.html'; }, 600); return; }
+    if (tab === 'equip') eqId = null;
+    open(); return;
   }
   if (name === 'cancelwork') {
     const r = await ask({ title: '작업취소', body: tab === 'daily' ? `${date} 작업을 취소합니다.` : '이 장비 작업을 취소합니다.', needReason: '예: 우천으로 작업 중지', okText: '작업취소', okCls: 'warn' });
@@ -486,9 +499,8 @@ function bindForm() {
     if (d.copyeq) { const src = SP.MapV.fixK(U.clone(eqList[d.copyeq].form), eqList[d.copyeq].form.from); eqId = DB.key(); showMiss = false; preset = { ...src, from: date, to: date, writeDate: U.iso(new Date()), checks: CHECKS.map(() => '') }; open(); autosave(); U.toast('복사했습니다 — 사용기간과 점검 결과를 확인하세요'); return; }
     if (d.open) { eqId = d.open; showMiss = false; open(); return; }
     if (d.close) { eqId = null; open(); return; }
-    if (d.deleq) { if (!d.sure) { b.dataset.sure = '1'; b.textContent = '한 번 더 누르면 삭제'; return; } await DB.set('equip/' + eqId, null); eqId = null; open(); U.toast('삭제했습니다'); return; }
     if (d.goto) { date = d.goto; tab = 'daily'; open(); return; }
-    const name = ['export', 'print', 'confirm', 'cancelwork', 'unlockreq', 'withdrawunlock', 'submitedit', 'withdrawsubmit', 'withdraw', 'hdcsave', 'reviewdone'].find(k => d[k]);
+    const name = ['export', 'print', 'confirm', 'cancelwork', 'unlockreq', 'withdrawunlock', 'submitedit', 'withdrawsubmit', 'withdraw', 'hdcsave', 'reviewdone', 'delplan'].find(k => d[k]);
     if (name) { b.disabled = true; try { await act_(name); } catch (x) { U.toast('처리 실패: ' + x.message); } b.disabled = false; if (form) render(); }
   });
 }

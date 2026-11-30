@@ -742,5 +742,18 @@ function pwScreen(root, onDone, voluntary) {
   root.querySelector('#pwOut').onclick = async () => { await Auth.logout(); location.reload(); };
 }
 
-window.SP = { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, DONG_HO, hoList, itemRegions, itemFloor, itemHo, DONG_UNITS, loadTemplate, mapImage, dailyCells, dailySheet, equipCells, planPng, exportDaily, exportEquip, loginScreen, pwScreen, headerWho, pageOf, SOS, MapV, placed, convShape };
+/* 계획서 삭제: 계획서 + 승인함 알림 + 첨부(목록·원본) + 업체 제출내역 표시를 한 번에 지움
+   o = { kind: 'daily'|'equip', date, coKey, eqId }, doc = 지우는 계획서(state.pendingId 확인용)
+   업체는 작업취소 아닌 자기 계획서만, 당사는 모두 지울 수 있음(Firebase 규칙) */
+async function deleteDoc(o, doc) {
+  const upd = {};
+  if (o.kind === 'daily') { upd[`plans/${o.date}/${o.coKey}`] = null; upd[`coIndex/${o.coKey}/${o.date}`] = null; }
+  else upd['equip/' + o.eqId] = null;
+  const pid = doc && doc.state && doc.state.pendingId; if (pid) upd['pending/' + pid] = null;
+  const lp = o.kind === 'daily' ? `attach/d/${o.date}/${o.coKey}` : `attach/e/${o.coKey}/${o.eqId}`;
+  try { Object.keys(await DB.get(lp) || {}).forEach(id => { upd[`${lp}/${id}`] = null; upd[`attachData/${o.coKey}/${id}`] = null; }); } catch (e) {}
+  await DB.update(upd);
+}
+
+window.SP = { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, DONG_HO, hoList, itemRegions, itemFloor, itemHo, DONG_UNITS, loadTemplate, mapImage, dailyCells, dailySheet, equipCells, planPng, exportDaily, exportEquip, loginScreen, pwScreen, headerWho, pageOf, SOS, MapV, placed, convShape, deleteDoc };
 })();
