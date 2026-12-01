@@ -222,7 +222,8 @@ const CSS = `#__print{font-family:"Malgun Gothic","맑은 고딕","Apple SD Goth
 #__print .xs{position:absolute;box-sizing:border-box;padding:1pt 3pt;line-height:1.2}
 #__print .ps{position:absolute;box-sizing:border-box}
 #__print table.pt{position:absolute;border-collapse:collapse;table-layout:fixed}
-#__print table.pt td{overflow:hidden;word-break:keep-all;overflow-wrap:anywhere}
+#__print table.pt td{overflow:hidden;word-break:keep-all;overflow-wrap:anywhere;font-size:1px}
+#__print.fitm table.pt td{letter-spacing:.4px}
 #__print .rkp{color:#d00;font-weight:700}
 #__print .pp-sheet{position:relative;width:210mm;height:296.5mm;overflow:hidden;background:#fff;box-sizing:border-box}
 #__print .pp-foot{position:absolute;left:8mm;right:8mm;bottom:2.2mm;font-size:5.5pt;color:#888;text-align:right}
@@ -237,6 +238,24 @@ function stage(html) {
   // (글자 묶음은 칸 폭만큼 늘어나 있으므로 실제 글자 폭을 따로 잼)
   const textW = s => { const r = document.createRange(); r.selectNodeContents(s); return r.getBoundingClientRect().width; };
   box.querySelectorAll('.xc:not(.w):not(.nb)').forEach(el => { const s = el.querySelector('span'); if (!s) return; let n = 0; const cw = el.getBoundingClientRect().width; while (textW(s) > cw - Math.max(8, cw * 0.1) && n++ < 12) { const f = parseFloat(getComputedStyle(s).fontSize); if (f <= 5) break; s.style.fontSize = (f * 0.92) + 'px'; } });
+  // (칸 기본 글자 크기를 1px로 둔 것도 같은 까닭: 글자를 줄여도 칸의 기본 줄 높이 때문에 줄이 늘어나던 것을 막음)
+  // 표 칸 글이 양식에 정한 줄 높이보다 길면 줄이 늘어나 표 전체가 아래로 밀리고, 맨 아래 결재 줄이 쪽 밖으로 잘림(현장 요청)
+  // → 칸마다 정해진 높이 안에 들도록 위아래 여백·글자를 줄임. 인쇄할 때 글자 폭이 조금 달라져도 넘치지 않게 글자를 약간 넓힌 상태로 잼
+  box.classList.add('fitm');
+  box.querySelectorAll('table.pt').forEach(t => {
+    const hs = [...t.rows].map(r => parseFloat(r.style.height) * 96 / 25.4 || 0);
+    t.querySelectorAll('td').forEach(td => {
+      const ri = td.parentElement.rowIndex, want = hs.slice(ri, ri + td.rowSpan).reduce((a, b) => a + b, 0); if (!want) return;
+      const z = td.getBoundingClientRect().height / td.offsetHeight || 1, cs = () => getComputedStyle(td);
+      const tall = () => { const r = document.createRange(); r.selectNodeContents(td); return r.getBoundingClientRect().height / z + parseFloat(cs().paddingTop) + parseFloat(cs().paddingBottom) > want - 1; };
+      if (!tall()) return;
+      if (!(td.innerText || '').trim()) { td.style.paddingTop = td.style.paddingBottom = '0'; td.querySelectorAll('span').forEach(s => { s.style.fontSize = '1px'; }); td.querySelectorAll('div').forEach(d => { d.style.lineHeight = '1'; }); return; }
+      td.style.paddingTop = Math.min(parseFloat(cs().paddingTop), 1.5) + 'px'; td.style.paddingBottom = Math.min(parseFloat(cs().paddingBottom), 1.5) + 'px';
+      const ss = td.querySelectorAll('span'); let n = 0;
+      while (tall() && n++ < 16) ss.forEach(s => { const f = parseFloat(getComputedStyle(s).fontSize); if (f > 5) s.style.fontSize = (f * 0.93) + 'px'; });
+    });
+  });
+  box.classList.remove('fitm');
   // 바꿔 넣은 그림(작업계획도): 그림이 놓인 칸 안으로, 제목·안내 글·범례 상자를 피해서 비율 맞춰 넣음
   box.querySelectorAll('img[data-fit]').forEach(img => {
     const page = img.closest('.pp-page'), pr = page.getBoundingClientRect(), z = pr.width / page.offsetWidth || 1;
