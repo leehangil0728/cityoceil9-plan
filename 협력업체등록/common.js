@@ -246,6 +246,11 @@ const SURVEY = [['terrain', '작업구간 지형 및 지반상태'], ['shape', '
 // SOS 등록 항목(작업시간·조출·작업지휘자·감시단·사용장비·작업대·절단공구·유해위험물질·CCTV·재해유형·작업제외구역·비고)도 작업 1건마다 둠
 const blankItem = () => ({ loc: '', floor: '', ho: '', sub: '', content: '', measure: '', workers: '', leader: '', isNew: false, regions: [],
   tStart: '07:00', tEnd: '16:00', early: '정규', earlyTime: '06:00', director: '', guard: '배치', guardName: '', equipUse: '', platform: '', cutTool: '', hazmat: '미반입', cctv: '미설치', hazardType: '', exclusion: '', remarks: '' });
+// 결재라인 (공종)책임자: 공종을 고르고, 이름을 비우면 그 공종 담당자(건축은 원래 양식 이름 정주현)
+const GONGS = ['토목', '건축', '전기', '설비'];
+const GONG_CHIEF = { 토목: '김원규', 건축: '정주현', 전기: '조민혁', 설비: '' };
+const gongChief = g => GONG_CHIEF[g] || '';
+const gongNames = g => (C.supervisorsHDC || []).filter(s => !g || s.includes('(' + g + ')')).map(s => s.replace(/\(.*\)/, ''));
 const blankDaily = () => ({ workType: '', writer: '', chief: '', items: [blankItem()], staff: [{ role: '소장', name: '', phone: '', duty: '' }], equip: [], sign: { sigong: '', safety: '', site: '' } });
 const blankEquip = from => ({ kinds: [], writeDate: U.iso(new Date()), machine: '', regNo: '', from: from || '', to: from || '', place: '', director: '', signal: '', operator: '', licenseType: '', licenseNo: '', survey: {}, lifts: [{ kind: '', max: '', ok: '' }], method: '', checks: CHECKS.map(() => ''), map: { work: [], signal: [], guide: [], director: [], equip: [], route: [] }, sign: { chief: '', construct: '', part: '', safety: '', site: '' } });
 function normDaily(f) { f = Object.assign(blankDaily(), U.clone(f) || {}); f.items = (f.items || []).map(i => Object.assign(blankItem(), i, { regions: i.regions || [] })); if (!f.items.length) f.items = [blankItem()]; f.staff = f.staff || []; f.equip = f.equip || []; f.sign = Object.assign({ sigong: '', safety: '', site: '' }, f.sign || {}); return f; }
@@ -438,7 +443,8 @@ function dailyCells(form, meta) {
   v.B3 = '현장명 : ' + C.siteName; v.H3 = `작업일 : ${y.slice(2)} 년 ${mo} 월 ${d} 일`;
   v.D4 = meta.company; v.G4 = form.workType; v.J4 = (form.writer || '') + '   (인)'; v.C50 = (form.chief || '') + '   (인)'; v.D50 = '시공 책임자';   // 결재라인: 공사팀장 → 시공 책임자(현장 요청)
   // 결재라인 이름(작성 화면에서 입력). 비우면 양식에 적힌 이름 그대로
-  const sg = form.sign || {}; if (sg.sigong) v.E50 = sg.sigong + '   (인)'; if (sg.safety) v.G50 = sg.safety + '   (인)'; if (sg.site) v.I50 = sg.site + '   (인)';
+  // 공종(토목·건축·전기·설비)을 고르면 ‘(건축) 시공 책임자’처럼 표시하고, 이름을 비우면 그 공종 담당자 이름(설비는 빈칸)
+  const sg = form.sign || {}; if (sg.gong) { v.D50 = `(${sg.gong}) 시공 책임자`; v.E50 = (sg.sigong || gongChief(sg.gong)) + '   (인)'; } else if (sg.sigong) v.E50 = sg.sigong + '   (인)'; if (sg.safety) v.G50 = sg.safety + '   (인)'; if (sg.site) v.I50 = sg.site + '   (인)';
   const fill = (rr, list) => {
     const extra = list.slice(rr.length);
     rr.forEach((r, i) => {
@@ -584,7 +590,7 @@ function equipCells(form, meta) {
   v['17,0'] = form.method;
   form.checks.forEach((x, i) => { v[(17 + i) + ',10'] = (x === '양호' ? '■' : '□') + ' 양호'; v[(17 + i) + ',12'] = (x === '불량' ? '■' : '□') + ' 불량'; });
   const sg = form.sign || {};   // 결재라인(작성 화면에서 입력)
-  v['25,0'] = `협력회사 소장 :  ${sg.chief || meta.chief || ''}  (인)`; v['25,3'] = `공사담당 :  ${sg.construct || ''}  (인)`; v['25,5'] = `(공종)책임자 :  ${sg.part || ''}  (인)`; v['25,7'] = `안전보건책임자 :  ${sg.safety || ''}  (인)`; v['25,10'] = `현장소장 :  ${sg.site || ''}  (인)`;
+  v['25,0'] = `협력회사 소장 :  ${sg.chief || meta.chief || ''}  (인)`; v['25,3'] = `공사담당 :  ${sg.construct || ''}  (인)`; v['25,5'] = `(${sg.gong || '공종'})책임자 :  ${sg.part || (sg.gong ? gongChief(sg.gong) : '')}  (인)`; v['25,7'] = `안전보건책임자 :  ${sg.safety || ''}  (인)`; v['25,10'] = `현장소장 :  ${sg.site || ''}  (인)`;
   return v;
 }
 async function exportEquip(form, meta) {
@@ -755,5 +761,5 @@ async function deleteDoc(o, doc) {
   await DB.update(upd);
 }
 
-window.SP = { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, DONG_HO, hoList, itemRegions, itemFloor, itemHo, DONG_UNITS, loadTemplate, mapImage, dailyCells, dailySheet, equipCells, planPng, exportDaily, exportEquip, loginScreen, pwScreen, headerWho, pageOf, SOS, MapV, placed, convShape, deleteDoc };
+window.SP = { C, U, DB, Auth, STATUS, badge, GONGS, gongChief, gongNames, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, DONG_HO, hoList, itemRegions, itemFloor, itemHo, DONG_UNITS, loadTemplate, mapImage, dailyCells, dailySheet, equipCells, planPng, exportDaily, exportEquip, loginScreen, pwScreen, headerWho, pageOf, SOS, MapV, placed, convShape, deleteDoc };
 })();
