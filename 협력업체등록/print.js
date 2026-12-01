@@ -376,5 +376,27 @@ async function printEquip(form, meta, opt = {}) {
   return go(box, opt.dry);
 }
 
-SP.printDaily = printDaily; SP.printEquip = printEquip; SP.xlsxPage = xlsxPage; SP.pptxPage = pptxPage;
+/* ── 작업(변경)계획서 여러 장 한번에 인쇄(업체 요청): list = [{ form, meta }] → 장마다 A4 1장 ── */
+async function printEquipMany(list, opt = {}) {
+  if (!window.JSZip) throw new Error('인쇄 도구를 불러오지 못했습니다');
+  if (!list.length) throw new Error('인쇄할 계획서가 없습니다');
+  const buf = await SP.loadTemplate('equip.pptx'); let html = '';
+  for (const { form, meta } of list) {
+    const zip = await JSZip.loadAsync(buf), v = SP.equipCells(form, meta), rk = SP.Risk.equip(form, meta.company, meta.date);
+    if (rk.hi.length) v['4,2'] = { html: `${esc(form.machine)} <b class="rkp">■상등급</b>` };
+    const images = {};
+    try { const png = await SP.planPng(form); if (png) images['image6.png'] = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(png); }); } catch (e) { console.warn(e); }
+    html += await pptxPage(zip, 'ppt/slides/slide1.xml', v, { images, onlyImages: ['image6.png'], fitMode: 'max', foot: stamp() + (meta.status ? ' · ' + meta.status : '') });
+  }
+  const box = stage(html);
+  // 장마다 작업계획도를 크게 다시 그림(1장 인쇄와 같게)
+  const pages = [...box.querySelectorAll('.pp-page')];
+  for (let i = 0; i < pages.length && i < list.length; i++) {
+    const im = pages[i].querySelector('img[data-fit]'); if (!im || !(parseFloat(im.style.height) > 0)) continue;
+    try { const png = await SP.planPng(list[i].form, 1800); if (png) im.src = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(png); }); } catch (e) { console.warn('작업계획도 확대 실패', e); }
+  }
+  return go(box, opt.dry);
+}
+
+SP.printDaily = printDaily; SP.printEquip = printEquip; SP.printEquipMany = printEquipMany; SP.xlsxPage = xlsxPage; SP.pptxPage = pptxPage;
 })();

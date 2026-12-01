@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202612011008';
+window.APP_V='202612011028';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -22,7 +22,7 @@ window.APP_V='202612011008';
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시티오 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202612011008">
+<link rel="stylesheet" href="common.css?v=202612011028">
 <style>
 /* VOICE: 협력업체가 휴대폰으로 빠르게 — 종이 양식 순서 그대로, 반복은 버튼 하나로
    IDEA: 명일 안전작업계획서·작업(변경)계획서 결재판
@@ -53,10 +53,10 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;p
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202612011008"></script>
-<script src="common.js?v=202612011008"></script>
-<script src="print.js?v=202612011008"></script>
-<script src="attach.js?v=202612011008"></script>
+<script src="config.js?v=202612011028"></script>
+<script src="common.js?v=202612011028"></script>
+<script src="print.js?v=202612011028"></script>
+<script src="attach.js?v=202612011028"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -187,9 +187,15 @@ const lists = () => `<datalist id="hoList">${[1, 2, 3, 4, 5].map(n => `<option v
 function renderEquip() {
   if (!eqId) {
     const ids = Object.keys(eqList).sort((a, b) => ((eqList[b].form || {}).from || '').localeCompare((eqList[a].form || {}).from || ''));
-    $('form').innerHTML = `<div class="card"><h2>작업(변경)계획서 <small>장비별로 1장</small></h2><div class="list">
-      ${ids.length ? ids.map(id => { const e = eqList[id], f = e.form || {}; return `<div class="it"><span><b>${U.esc(f.machine || '장비명 없음')}</b> ${U.esc(f.regNo || '')} <span class="tag">${U.esc(f.from || '')} ~ ${U.esc(f.to || '')}</span> ${badge(e.state && e.state.status)}${e.form ? Risk.badges(Risk.equip(SP.normEquip(e.form), me.name, date)) : ''}</span><span><button class="sm" data-open="${id}">열기</button>${admin ? '' : ` <button class="sm" data-copyeq="${id}">복사해서 새로</button>`}</span></div>`; }).join('') : '<p class="empty">아직 작성한 작업계획서가 없습니다.</p>'}
+    // 한번에 인쇄: 체크한 계획서를 A4 여러 장으로(처음엔 오늘 이후까지 쓰는, 작업취소 아닌 것을 체크)
+    const td = U.iso(new Date()), canP = e => e.form && (e.form.machine || e.form.from);
+    const defOn = e => canP(e) && (e.state || {}).status !== 'cancelled' && (e.form.to || e.form.from || '') >= td;
+    const nOn = ids.filter(id => defOn(eqList[id])).length;
+    $('form').innerHTML = `<div class="card"><h2>작업(변경)계획서 <small>장비별로 1장</small></h2>
+      ${ids.some(id => canP(eqList[id])) ? `<div class="btns" style="margin:0 0 8px;align-items:center;flex-wrap:wrap"><button class="pri" data-printeqs="1">🖨 체크한 계획서 한번에 인쇄 (<span id="nPrEq">${nOn}</span>장)</button><button class="sm" data-eqchk="all">모두 체크</button><button class="sm" data-eqchk="now">사용 중인 것만</button><button class="sm" data-eqchk="none">모두 해제</button></div>` : ''}<div class="list">
+      ${ids.length ? ids.map(id => { const e = eqList[id], f = e.form || {}; return `<div class="it"><span>${canP(e) ? `<input type="checkbox" class="eqpick" value="${id}" ${defOn(e) ? 'checked' : ''} style="width:18px;height:18px;vertical-align:middle;margin-right:6px"> ` : ''}<b>${U.esc(f.machine || '장비명 없음')}</b> ${U.esc(f.regNo || '')} <span class="tag">${U.esc(f.from || '')} ~ ${U.esc(f.to || '')}</span> ${badge(e.state && e.state.status)}${e.form ? Risk.badges(Risk.equip(SP.normEquip(e.form), me.name, date)) : ''}</span><span><button class="sm" data-open="${id}">열기</button>${admin ? '' : ` <button class="sm" data-copyeq="${id}">복사해서 새로</button>`}</span></div>`; }).join('') : '<p class="empty">아직 작성한 작업계획서가 없습니다.</p>'}
       </div><button class="pri" data-neweq="1" style="margin-top:10px">+ 새 작업계획서${admin ? '(당사 작성)' : ''}</button></div>`;
+    $('form').querySelectorAll('.eqpick').forEach(c => { c.onchange = () => { const n = $('nPrEq'); if (n) n.textContent = $('form').querySelectorAll('.eqpick:checked').length; }; });
     return;
   }
   if (!form) { $('form').innerHTML = '<div class="card"><p class="mut" style="margin:0">작업계획서를 불러오는 중…</p></div>'; return; }   // 서버 자료가 오기 전
@@ -495,6 +501,15 @@ function bindForm() {
     if (d.q === 'recent') return pickRecent();
     if (d.q === 'attach') return Attach.dialog(attOpt(), applyGuess, admin ? admin.name + '(당사)' : me.name);
     if (d.gomiss) return goMissing();
+    if (d.eqchk) { const td = U.iso(new Date()); document.querySelectorAll('.eqpick').forEach(c => { const e = eqList[c.value] || {}, f = e.form || {}; c.checked = d.eqchk === 'all' || (d.eqchk === 'now' && (e.state || {}).status !== 'cancelled' && (f.to || f.from || '') >= td); }); const n = $('nPrEq'); if (n) n.textContent = document.querySelectorAll('.eqpick:checked').length; return; }
+    if (d.printeqs) {
+      const pick = [...document.querySelectorAll('.eqpick:checked')].map(c => c.value).filter(id => eqList[id] && eqList[id].form)
+        .sort((a, b) => (eqList[a].form.from || '').localeCompare(eqList[b].form.from || '') || (eqList[a].form.machine || '').localeCompare(eqList[b].form.machine || ''));
+      if (!pick.length) { U.toast('인쇄할 계획서를 체크하세요'); return; }
+      try { U.toast(`작업(변경)계획서 ${pick.length}장 인쇄 화면을 준비합니다…`);
+        await SP.printEquipMany(pick.map(id => { const e = eqList[id], f = SP.normEquip(e.form); return { form: f, meta: { company: e.company || me.name, date: f.from, chief: '', status: (STATUS[(e.state || {}).status] || STATUS.draft).t } }; }));
+      } catch (e) { U.toast('인쇄 실패: ' + e.message); } return;
+    }
     if (d.neweq) { eqId = DB.key(); showMiss = false; mapMode = 'rect'; preset = blankEquip(date); open(); return; }
     if (d.copyeq) { const src = SP.MapV.fixK(U.clone(eqList[d.copyeq].form), eqList[d.copyeq].form.from); eqId = DB.key(); showMiss = false; preset = { ...src, from: date, to: date, writeDate: U.iso(new Date()), checks: CHECKS.map(() => '') }; open(); autosave(); U.toast('복사했습니다 — 사용기간과 점검 결과를 확인하세요'); return; }
     if (d.open) { eqId = d.open; showMiss = false; open(); return; }
