@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: TV는 계속 켜 두므로 10분마다 확인해서 새 버전이면 스스로 새로고침 */
-window.APP_V='202612010944';
+window.APP_V='202612011008';
 (function(){
   function check(){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -15,7 +15,7 @@ window.APP_V='202612010944';
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시티오 Safety Work Plan · TV 상황판</title>
-<link rel="stylesheet" href="common.css?v=202612010944">
+<link rel="stylesheet" href="common.css?v=202612011008">
 <style>
 /* TV 상황판: 멀리서 보는 보기 전용 화면. 리모컨 없이 자동으로 넘어감(← → 이동, 확인 버튼 = 멈춤/다시) */
 :root{--u:min(1vw,1.78vh);--tv-bg:#0e1626;--tv-card:#17233a;--tv-line:#26344f;--tv-ink:#f2f5fa;--tv-mut:#9aa8c0}
@@ -112,8 +112,8 @@ body.tv .login{color:var(--ink);margin-top:8vh}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202612010944"></script>
-<script src="common.js?v=202612010944"></script>
+<script src="config.js?v=202612011008"></script>
+<script src="common.js?v=202612011008"></script>
 <script>
 {
 const { C, U, DB, Auth, Risk, normDaily, normEquip, MapView, COLORS, equipShapes } = SP;
@@ -126,10 +126,10 @@ const slides = () => SLIDES;
 let today = U.iso(new Date()), tmr = U.addDays(today, 1);
 let companies = {}, equip = {}, pending = {}, P = {}, wx = {}, map = null;
 let cur = 0, curId = 'today', paused = false, t0 = Date.now(), unW = [];
-// 첫 화면 배치도 보기 고르기(당사 화면과 같게): 보기(전체·명일·작업변경) / 업체 켜고 끄기 / 장비 켜고 끄기 — TV에 저장돼 다시 켜도 유지
-const FK = 'swp_tv_filter';
-const F = (() => { try { const x = JSON.parse(localStorage.getItem(FK)) || {}; return { layer: x.layer || 'all', hid: new Set(x.hid || []), hidEq: new Set(x.hidEq || []) }; } catch (e) { return { layer: 'all', hid: new Set(), hidEq: new Set() }; } })();
-const saveF = () => { try { localStorage.setItem(FK, JSON.stringify({ layer: F.layer, hid: [...F.hid], hidEq: [...F.hidEq] })); } catch (e) {} };
+// 첫 화면 배치도 보기 고르기: 보기(전체·명일·작업변경) / 업체·장비는 누르면 ‘그것만’ 보임(여러 개 가능, 아무것도 안 고르면 전부) — TV에 저장돼 다시 켜도 유지
+const FK = 'swp_tv_pick';
+const F = (() => { try { const x = JSON.parse(localStorage.getItem(FK)) || {}; return { layer: x.layer || 'all', co: new Set(x.co || []), eq: new Set(x.eq || []) }; } catch (e) { return { layer: 'all', co: new Set(), eq: new Set() }; } })();
+const saveF = () => { try { localStorage.setItem(FK, JSON.stringify({ layer: F.layer, co: [...F.co], eq: [...F.eq] })); } catch (e) {} };
 const EQC = ['#0f766e', '#9333ea', '#c2410c', '#1d4ed8', '#be123c', '#4d7c0f', '#7c2d12', '#0369a1'];
 
 const STC = { confirmed: ['확정', '#11845b', '#d9f5e8'], draft: ['작성중', '#b36b00', '#fff0d0'], unlockReq: ['승인대기', '#7a3fd1', '#efe3ff'], change: ['승인대기', '#7a3fd1', '#efe3ff'], editing: ['수정 중', '#2f6fde', '#dce9ff'], cancelled: ['작업취소', '#667085', '#e4e7ec'], none: ['미제출', '#d93025', '#ffe1de'] };
@@ -188,9 +188,9 @@ function shell() {
     const b = e.target.closest('[data-layer],[data-hide],[data-hideeq],[data-fall]'); if (!b) return;
     const tg = (s, k) => s.has(k) ? s.delete(k) : s.add(k);
     if (b.dataset.layer) F.layer = b.dataset.layer;
-    else if (b.dataset.hide) tg(F.hid, b.dataset.hide);
-    else if (b.dataset.hideeq) tg(F.hidEq, b.dataset.hideeq);
-    else { F.hid.clear(); F.hidEq.clear(); F.layer = 'all'; }
+    else if (b.dataset.hide) tg(F.co, b.dataset.hide);
+    else if (b.dataset.hideeq) tg(F.eq, b.dataset.hideeq);
+    else { F.co.clear(); F.eq.clear(); F.layer = 'all'; }
     saveF(); t0 = Date.now(); draw();   // 누르면 이 화면을 처음부터 다시 보여 줌(바로 넘어가지 않게)
   };
   DB.watch('companies', v => { companies = v || {}; draw(); });
@@ -256,10 +256,10 @@ function slideToday() {
   const eqColor = id => EQC[eqs.findIndex(([i]) => i === id) % EQC.length];
   const nm = k => coName(k) !== k ? coName(k) : ((eqs.find(([, e]) => e.coKey === k) || [, {}])[1].company || k);
   const fltHtml = `<div class="card2 flt">
-    <div class="fr"><span class="fl2">보기</span><span class="bs">${[['all', '전체'], ['daily', '명일 안전작업계획서'], ['equip', '작업(변경)계획서']].map(([v, l]) => `<button type="button" data-layer="${v}" class="${F.layer === v ? 'on' : ''}">${l}</button>`).join('')}${F.hid.size || F.hidEq.size ? '<button type="button" data-fall="1">모두 보이기</button>' : ''}</span></div>
+    <div class="fr"><span class="fl2">보기</span><span class="bs">${[['all', '전체'], ['daily', '명일 안전작업계획서'], ['equip', '작업(변경)계획서']].map(([v, l]) => `<button type="button" data-layer="${v}" class="${F.layer === v ? 'on' : ''}">${l}</button>`).join('')}${F.co.size || F.eq.size ? '<button type="button" data-fall="1">↺ 모두 보이기</button>' : '<small class="mut2" style="align-self:center">업체·장비를 누르면 그것만 보입니다</small>'}</span></div>
     ${coList.length ? `<div class="fr"><span class="fl2">업체</span><span class="bs">${coList.map(k => { const r = live.find(x => x.k === k), nD = r ? r.items.length : 0, nE = eqs.filter(([, e]) => e.coKey === k).length;
-      return `<button type="button" data-hide="${U.esc(k)}" class="${F.hid.has(k) ? 'off' : ''}"><i style="background:${col[k]}"></i>${U.esc(nm(k))}${r && r.st === 'draft' ? '(작성중)' : ''} <small>${[nD && '작업 ' + nD, nE && '장비 ' + nE].filter(Boolean).join('·')}</small></button>`; }).join('')}</span></div>` : ''}
-    ${eqs.length && showE ? `<div class="fr"><span class="fl2">장비</span><span class="bs">${eqs.map(([id, e]) => `<button type="button" data-hideeq="${U.esc(id)}" class="${F.hidEq.has(id) || F.hid.has(e.coKey) ? 'off' : ''}"><i style="background:${eqColor(id)}"></i>${U.esc(e.form.machine || '장비')} <small>${U.esc((e.company || '').slice(0, 6))}</small></button>`).join('')}</span></div>` : ''}
+      return `<button type="button" data-hide="${U.esc(k)}" class="${F.co.has(k) ? 'on' : ''}"><i style="background:${col[k]}"></i>${U.esc(nm(k))}${r && r.st === 'draft' ? '(작성중)' : ''} <small>${[nD && '작업 ' + nD, nE && '장비 ' + nE].filter(Boolean).join('·')}</small></button>`; }).join('')}</span></div>` : ''}
+    ${eqs.length && showE ? `<div class="fr"><span class="fl2">장비</span><span class="bs">${eqs.filter(([id, e]) => !F.co.size || F.co.has(e.coKey) || F.eq.has(id)).map(([id, e]) => `<button type="button" data-hideeq="${U.esc(id)}" class="${F.eq.has(id) ? 'on' : ''}"><i style="background:${eqColor(id)}"></i>${U.esc(e.form.machine || '장비')} <small>${U.esc((e.company || '').slice(0, 6))}</small></button>`).join('')}</span></div>` : ''}
   </div>`;
   const st = $('stage'), H = st.clientHeight - parseFloat(getComputedStyle(st).paddingTop) * 2, Wd = Math.min(H * SP.MapV.aspect(), st.clientWidth * .6);
   st.innerHTML = `<div class="s1"><div class="mapcol" style="width:${Math.floor(Wd)}px"><div id="tvmap"></div></div><div class="side2">
@@ -272,9 +272,10 @@ function slideToday() {
   map = MapView($('tvmap'));
   const shapes = [];
   Risk.active(null, d).forEach(h => (h.zones || []).forEach(zn => { const z = C.zones.find(z => z.n === zn); if (SP.placed(z)) shapes.push({ t: 'rect', x: z.x, y: z.y, w: z.w, h: z.h, c: '#d93025', cls: 'hizone', lb: '상등급 ' + (h.dt || h.wk || '').trim().slice(0, 10) }); }));
-  if (showD) live.forEach(r => { if (F.hid.has(r.k)) return; r.items.forEach((it, i) => { const rk = r.risks[i]; fit(SP.itemRegions(it, r.f.workType), SP.MapV.kOf(r.f.mapK, d)).forEach(g => shapes.push({ t: 'rect', ...g, c: col[r.k], cls: rk.hi.length ? 'hi' : rk.hr.length ? 'hr' : '', lb: `${r.name.slice(0, 6)}${it.floor ? ' ' + it.floor : ''}${rk.hi.length ? ' 상등급' : ''}`, dash: r.st === 'draft' || g.auto })); }); });
+  // 고른 것만: 업체를 고르면 그 업체 작업·장비만, 장비를 고르면 그 장비만(명일 작업은 업체 고른 것 기준)
+  if (showD) live.forEach(r => { if (F.co.size && !F.co.has(r.k)) return; if (!F.co.size && F.eq.size) return; r.items.forEach((it, i) => { const rk = r.risks[i]; fit(SP.itemRegions(it, r.f.workType), SP.MapV.kOf(r.f.mapK, d)).forEach(g => shapes.push({ t: 'rect', ...g, c: col[r.k], cls: rk.hi.length ? 'hi' : rk.hr.length ? 'hr' : '', lb: `${r.name.slice(0, 6)}${it.floor ? ' ' + it.floor : ''}${rk.hi.length ? ' 상등급' : ''}`, dash: r.st === 'draft' || g.auto })); }); });
   // 장비: 장비마다 고유 색(당사 화면과 같게). 여러 대가 보이면 신호수 등 표시에 장비 이름을 붙여 구분
-  const eqShow = showE ? eqs.filter(([id, e]) => !F.hidEq.has(id) && !F.hid.has(e.coKey)) : [];
+  const eqShow = !showE ? [] : eqs.filter(([id, e]) => F.eq.size ? F.eq.has(id) : (!F.co.size || F.co.has(e.coKey)));
   eqShow.forEach(([id, e]) => { const f = normEquip(e.form), c = eqColor(id), tag = eqShow.length > 1 ? ` (${(f.machine || '장비').slice(0, 8)})` : '';
     fit(equipShapes(f, false), SP.MapV.kOf(f.mapK, f.from)).forEach(s => shapes.push(s.t === 'rect' ? { ...s, c, lb: '장비 ' + (f.machine || ''), dash: true } : s.t === 'pin' ? { ...s, lb: s.lb === f.machine ? s.lb : s.lb + tag } : { ...s, c })); });
   map.render(shapes);
