@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: TV는 계속 켜 두므로 10분마다 확인해서 새 버전이면 스스로 새로고침 */
-window.APP_V='202612010935';
+window.APP_V='202612010938';
 (function(){
   function check(){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -15,7 +15,7 @@ window.APP_V='202612010935';
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시티오 Safety Work Plan · TV 상황판</title>
-<link rel="stylesheet" href="common.css?v=202612010935">
+<link rel="stylesheet" href="common.css?v=202612010938">
 <style>
 /* TV 상황판: 멀리서 보는 보기 전용 화면. 리모컨 없이 자동으로 넘어감(← → 이동, 확인 버튼 = 멈춤/다시) */
 :root{--u:min(1vw,1.78vh);--tv-bg:#0e1626;--tv-card:#17233a;--tv-line:#26344f;--tv-ink:#f2f5fa;--tv-mut:#9aa8c0}
@@ -109,6 +109,11 @@ body.tv .login{color:var(--ink);margin-top:8vh}
 .wi .fl{color:#7fb0ff;font-weight:700}
 .wi .ct{color:var(--tv-mut);font-size:calc(var(--u)*.95);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .wi .wk{white-space:nowrap;color:#c9d6ee;font-weight:700}
+.eqs{flex:none}
+.eqg{display:flex;flex-wrap:wrap;gap:calc(var(--u)*.5)}
+.eqg span{background:#1f2c46;border:1px solid var(--tv-line);border-radius:999px;padding:calc(var(--u)*.15) calc(var(--u)*.8);font-size:calc(var(--u)*1.1)}
+.eqg span b{color:#7fb0ff;margin-left:calc(var(--u)*.2)}
+.eqg span.hi{border-color:var(--red)}
 .foot{position:fixed;right:calc(var(--u)*1.2);bottom:calc(var(--u)*.6);font-size:calc(var(--u)*.85);color:#55637d}
 </style>
 </head>
@@ -117,8 +122,8 @@ body.tv .login{color:var(--ink);margin-top:8vh}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202612010935"></script>
-<script src="common.js?v=202612010935"></script>
+<script src="config.js?v=202612010938"></script>
+<script src="common.js?v=202612010938"></script>
 <script>
 {
 const { C, U, DB, Auth, Risk, normDaily, normEquip, MapView, COLORS, equipShapes } = SP;
@@ -283,7 +288,8 @@ function slideCo(k) {
     <div class="card2 cos"><h3>오늘 작업</h3>${items.slice(0, MAX).map((it, i) => { const rk = risks[i];
       return `<div class="wi"><span class="no" style="background:${col}">${i + 1}</span><div class="tx"><div><span class="fl">${U.esc(loc(it))}</span> <b>${U.esc(it.sub || '')}</b> ${rk.hi.length ? '<span class="rk hi">상등급</span>' : ''}${rk.hr.length ? '<span class="rk hr">고위험</span>' : ''}</div>${it.content ? `<div class="ct">${U.esc(String(it.content).replace(/\s+/g, ' '))}</div>` : ''}</div><span class="wk">${U.esc(it.workers || 0)}명</span></div>`; }).join('')}
       ${items.length > MAX ? `<div class="wi mut2">외 ${items.length - MAX}건</div>` : ''}${!items.length ? `<div class="mut2">${r.st === 'cancelled' ? '작업취소된 계획서입니다' : '명일 안전작업계획서 작업 없음'}</div>` : ''}</div>
-    ${eqs.length ? `<div class="card2"><h3>장비 작업계획서</h3>${eqs.map(([, e], i) => `<div class="wi"><div class="tx"><b>${U.esc(e.form.machine || '장비')}</b> ${U.esc(e.form.spec || '')} ${eqR[i].hi.length ? '<span class="rk hi">상등급</span>' : ''}<div class="ct">${U.esc(e.form.place || '')} · ${U.esc(e.form.from)}~${U.esc(e.form.to)}</div></div></div>`).join('')}</div>` : ''}
+    ${eqs.length ? (() => { const g = {}; eqs.forEach(([, e], i) => { const m = (e.form.machine || '장비').trim(); g[m] = g[m] || { n: 0, hi: false }; g[m].n++; if (eqR[i].hi.length) g[m].hi = true; });   // 장비가 많아도 한두 줄: 장비 이름별 대수
+      return `<div class="card2 eqs"><h3>장비 작업계획서 ${eqs.length}건</h3><div class="eqg">${Object.entries(g).sort((a, b) => b[1].n - a[1].n).map(([m, x]) => `<span${x.hi ? ' class="hi"' : ''}>${U.esc(m)} <b>${x.n}</b></span>`).join('')}</div></div>`; })() : ''}
   </div></div>`;
   map = MapView($('tvmap'));
   const shapes = [];
