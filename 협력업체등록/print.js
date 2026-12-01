@@ -276,6 +276,21 @@ function stage(html) {
     if (box2.r - box2.l > 40 && box2.b - box2.t > 40) Object.assign(img.style, { left: box2.l + 'px', top: box2.t + 'px', width: (box2.r - box2.l) + 'px', height: (box2.b - box2.t) + 'px' });
     img.style.objectFit = 'contain';
   });
+  // 작업(변경)계획서 ‘사전조사’ 제목 줄(현장 요청): 제목은 칸 가운데, ‘※ 해당시 작성’은 줄바꿈 없이 같은 칸 오른쪽 안에(아래 ‘확인’ 칸을 덮지 않게)
+  box.querySelectorAll('.pp-page').forEach(page => {
+    const td = [...page.querySelectorAll('table.pt td')].find(t => (t.innerText || '').replace(/\s/g, '') === '사전조사'); if (!td) return;
+    td.style.textAlign = 'center'; td.querySelectorAll('*').forEach(x => { x.style.textAlign = 'center'; if (getComputedStyle(x).display === 'flex') x.style.alignItems = 'center'; });
+    const note = [...page.querySelectorAll('.ps')].find(el => /해당시\s*작성/.test(el.innerText || '')); if (!note) return;
+    const wrap = note.offsetParent || page, wr = wrap.getBoundingClientRect(), z = wr.width / wrap.offsetWidth || 1;
+    const R = el => { const r = el.getBoundingClientRect(); return { l: (r.left - wr.left) / z, t: (r.top - wr.top) / z, r: (r.right - wr.left) / z, b: (r.bottom - wr.top) / z }; };
+    const c = R(td);
+    Object.assign(note.style, { whiteSpace: 'nowrap', width: 'auto', height: 'auto', padding: '0 2pt', display: 'block', lineHeight: '1.1' });
+    note.querySelectorAll('*').forEach(x => { x.style.whiteSpace = 'nowrap'; x.style.lineHeight = '1.1'; x.style.margin = '0'; x.style.padding = '0'; });
+    const maxW = (c.r - c.l) * 0.3; let n = 0;   // 칸의 오른쪽 30% 안(가운데 제목과 겹치지 않게)
+    while (note.offsetWidth > maxW && n++ < 12) note.querySelectorAll('span, div').forEach(s => { const f = parseFloat(getComputedStyle(s).fontSize); if (f > 5) s.style.fontSize = (f * 0.9) + 'px'; });
+    note.style.left = (c.r - 2 - note.offsetWidth) + 'px';
+    note.style.top = (c.t + (c.b - c.t - note.offsetHeight) / 2) + 'px';
+  });
   // A4 한 장 = 시트. 프린터가 못 찍는 가장자리(약 4~5mm)를 피하려고 사방 7mm 안쪽에 양식을 통째로 줄여 넣고 정가운데에 둠
   const MM = 96 / 25.4, SW = 210 * MM, SH = 296.5 * MM, M = 7 * MM;
   [...box.children].filter(p => p.classList.contains('pp-page')).forEach(p => {
