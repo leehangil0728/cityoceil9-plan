@@ -393,9 +393,7 @@ async function dailyMapPng(form, meta, w = 1400) {
 async function printEquip(form, meta, opt = {}) {
   if (!window.JSZip) throw new Error('인쇄 도구를 불러오지 못했습니다');
   const zip = await JSZip.loadAsync(await SP.loadTemplate('equip.pptx'));
-  const v = SP.equipCells(form, meta);
-  const rk = SP.Risk.equip(form, meta.company, meta.date);
-  if (rk.hi.length) v['4,2'] = { html: `${esc(form.machine)} <b class="rkp">■상등급</b>` };
+  const v = SP.equipCells(form, meta);   // 건설기계명 옆 ‘■상등급’ 표시는 넣지 않음(현장 요청)
   const images = {};
   try { const png = await SP.planPng(form); if (png) images['image6.png'] = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(png); }); } catch (e) { console.warn(e); }
   // 양식 파일에 들어 있는 예시 서명 그림(image3~5)은 빼고 작업계획도(image6)만 씀
@@ -416,8 +414,7 @@ async function printEquipMany(list, opt = {}) {
   if (!list.length) throw new Error('인쇄할 계획서가 없습니다');
   const buf = await SP.loadTemplate('equip.pptx'); let html = '';
   for (const { form, meta } of list) {
-    const zip = await JSZip.loadAsync(buf), v = SP.equipCells(form, meta), rk = SP.Risk.equip(form, meta.company, meta.date);
-    if (rk.hi.length) v['4,2'] = { html: `${esc(form.machine)} <b class="rkp">■상등급</b>` };
+    const zip = await JSZip.loadAsync(buf), v = SP.equipCells(form, meta);   // 건설기계명 옆 ‘■상등급’ 표시 없음(현장 요청)
     const images = {};
     try { const png = await SP.planPng(form); if (png) images['image6.png'] = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(png); }); } catch (e) { console.warn(e); }
     html += await pptxPage(zip, 'ppt/slides/slide1.xml', v, { images, onlyImages: ['image6.png'], fitMode: 'max', foot: stamp() + (meta.status ? ' · ' + meta.status : '') });
