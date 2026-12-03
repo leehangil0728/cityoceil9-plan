@@ -118,6 +118,16 @@ table.t th{color:var(--mut);font-weight:500;font-size:12.5px}
 .modal{position:fixed;inset:0;background:rgba(15,23,42,.45);display:flex;align-items:center;justify-content:center;z-index:20;padding:16px}
 .modal .card{max-width:520px;width:100%;margin:0;max-height:90vh;overflow:auto}
 .list .it{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid var(--line);padding:9px 0;align-items:center;flex-wrap:wrap}
+/* 작업(변경)계획서 날짜별 묶음 */
+.list details.eqd{border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:#fff}
+.list details.eqd>summary{cursor:pointer;padding:11px 12px;font-weight:700;font-size:15px;list-style:none;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.list details.eqd>summary::-webkit-details-marker{display:none}
+.list details.eqd>summary::after{content:'▸ 펼치기';margin-left:auto;font-size:12px;font-weight:400;color:#667085}
+.list details.eqd[open]>summary::after{content:'▾ 접기'}
+.list details.eqd>summary small{font-weight:400;color:#667085}
+.list details.eqd[open]>summary{border-bottom:1px solid var(--line);background:#f7f9fc;border-radius:10px 10px 0 0}
+.list details.eqd .it{padding:9px 12px}
+.list details.eqd .it:last-child{border-bottom:0}
 .empty{color:var(--mut);text-align:center;padding:16px}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 
