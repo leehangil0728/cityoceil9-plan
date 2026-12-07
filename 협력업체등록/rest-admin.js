@@ -111,12 +111,15 @@ function roomsHtml() {
     <div class="g" style="margin-top:10px"><label class="s2">새 휴게실 이름<input id="rNew" placeholder="예: 제4휴게실"></label><span style="align-self:end"><button class="pri" data-radd="1">+ 휴게실 추가</button>${rs.length ? '' : ' <button data-rdef="1">제1~3휴게실 한 번에 만들기</button>'}</span></div>
     <p class="hint" style="margin:6px 0 0">· 이름은 언제든 바꿔도 됩니다(이후 기록부터 새 이름). · 휴게실을 없앨 때는 ‘사용 안 함’으로 바꾸세요 — 그 QR을 찍으면 안내만 나옵니다. · ‘제N휴게실’ 이름은 QR에 중국어·베트남어가 함께 적힙니다.</p></div>
   <div class="card"><h2>QR 인쇄 <small>입실 QR은 입구에, 퇴실 QR은 출구에</small></h2>
-    <p class="mut" style="margin:0 0 8px">사용 중인 휴게실마다 A4 한 장(입실·퇴실 QR + 안내문)을 만듭니다. 예전 구글 시트용 QR은 주소가 달라서 쓸 수 없으니 새로 인쇄해 붙여 주세요.</p>
+    <p class="mut" style="margin:0 0 8px">사용 중인 휴게실마다 입실 QR 한 장, 퇴실 QR 한 장(각각 안내문 포함)을 따로 만듭니다. 인쇄 화면에서 ‘입실만’·‘퇴실만’을 골라 따로 인쇄할 수 있습니다. 예전 구글 시트용 QR은 주소가 달라서 쓸 수 없으니 새로 인쇄해 붙여 주세요.</p>
     <div class="btns" style="justify-content:flex-start"><button class="pri" data-rqr="1" ${rs.some(([, r]) => r.active !== false) ? '' : 'disabled'}>QR 인쇄 화면 열기</button></div></div>`;
 }
+// 입실 QR은 입구, 퇴실 QR은 출구에 따로 붙임(현장 요청) → 한 장에 하나씩, 안내문도 입실·퇴실 따로
 const QR_TYPES = [
-  { type: 'in', color: '#16a34a', lbl: ['입실', '入室', 'VÀO'], hint: ['들어올 때 찍으세요', '进来时请扫码', 'Quét mã khi vào'] },
-  { type: 'out', color: '#2563eb', lbl: ['퇴실', '退室', 'RA'], hint: ['나갈 때 찍으세요', '离开时请扫码', 'Quét mã khi ra'] }];
+  { type: 'in', color: '#16a34a', lbl: ['입실', '入室', 'VÀO'], hint: ['들어올 때 찍으세요', '进来时请扫码', 'Quét mã khi vào'], where: '입구',
+    say: [['ko', '휴게실에 들어올 때 이 QR을 찍어 주세요.'], ['zh', '进入休息室时请扫描此二维码。'], ['vi', 'Vui lòng quét mã QR này khi vào phòng nghỉ.']] },
+  { type: 'out', color: '#2563eb', lbl: ['퇴실', '退室', 'RA'], hint: ['나갈 때 찍으세요', '离开时请扫码', 'Quét mã khi ra'], where: '출구',
+    say: [['ko', '휴게실에서 나갈 때 이 QR을 찍어 주세요.', '퇴실 QR까지 찍어야 휴게시간이 기록됩니다.'], ['zh', '离开休息室时请扫描此二维码。', '扫描退室二维码后才会记录休息时间。'], ['vi', 'Vui lòng quét mã QR này khi rời phòng nghỉ.', 'Phải quét mã RA thì thời gian nghỉ mới được ghi lại.']] }];
 const NOTICE = [
   ['ko', '휴게시간에 대한 불이익은 없습니다.', '보건관리자만 휴게시간 이행 여부', '확인용으로 활용합니다.'],
   ['zh', '休息时间不会给您带来任何不利影响。', '仅供保健管理者确认休息时间落实情况使用。'],
@@ -132,21 +135,30 @@ async function printQr() {
   try { await loadQrLib(); } catch (e) { w.document.body.innerHTML = `<p style="font-family:sans-serif;padding:20px;color:#b42318">${U.esc(e.message)}</p>`; return; }
   const png = text => { const d = document.createElement('div'); new QRCode(d, { text, width: 520, height: 520, correctLevel: QRCode.CorrectLevel.M }); const c = d.querySelector('canvas'); return c ? c.toDataURL('image/png') : d.querySelector('img').src; };
   const esc = U.esc, sub = (a, b) => a ? `<small><span lang="zh">${esc(a)}</span> · <span lang="vi">${esc(b)}</span></small>` : '';
-  const pages = roomList().filter(([, r]) => r.active !== false).map(([c, r]) => { const tr = roomTr(r.name);
-    return `<section class="pg"><h1>${esc(r.name)}${tr ? sub(tr[0], tr[1]) : ''}</h1><div class="pair">${QR_TYPES.map(t => `<div class="box"><div class="lbl" style="background:${t.color}">${esc(t.lbl[0])}${sub(t.lbl[1], t.lbl[2])}</div><img src="${png(qrUrl(c, t.type))}" alt=""><div class="hint">${esc(t.hint[0])}${sub(t.hint[1], t.hint[2])}</div></div>`).join('')}</div>
-      <div class="notice">${NOTICE.map(([l, a, ...rest]) => `<p lang="${l}"><b>${esc(a)}</b><br>${rest.map(esc).join('<br>')}</p>`).join('')}</div><div class="code">${esc(c)} · 시티오 Safety Work Plan 휴게시간 기록</div></section>`; });
+  // 휴게실마다 입실 1장 + 퇴실 1장(A4 한 장에 QR 하나). 위 단추로 입실만·퇴실만 골라 인쇄
+  const pages = roomList().filter(([, r]) => r.active !== false).flatMap(([c, r]) => { const tr = roomTr(r.name);
+    return QR_TYPES.map(t => `<section class="pg t-${t.type}"><h1>${esc(r.name)}${tr ? sub(tr[0], tr[1]) : ''}</h1><div class="box"><div class="lbl" style="background:${t.color}">${esc(t.lbl[0])}${sub(t.lbl[1], t.lbl[2])}</div><img src="${png(qrUrl(c, t.type))}" alt=""><div class="hint">${esc(t.hint[0])}${sub(t.hint[1], t.hint[2])}</div></div>
+      <div class="notice" style="border-color:${t.color}">${t.say.map(([l, a, b]) => `<p lang="${l}" class="say" style="color:${t.color}"><b>${esc(a)}</b>${b ? `<br><b>${esc(b)}</b>` : ''}</p>`).join('')}<hr>${NOTICE.map(([l, a, ...rest]) => `<p lang="${l}"><b>${esc(a)}</b><br>${rest.map(esc).join('<br>')}</p>`).join('')}</div><div class="code">${esc(c)} · ${t.lbl[0]} QR(${t.where}에 부착) · 시티오 Safety Work Plan 휴게시간 기록</div></section>`); });
+  const nRoom = pages.length / 2;
   w.document.open();
   w.document.write(`<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>휴게실 QR 인쇄</title><style>
     @page{size:A4;margin:10mm}body{margin:0;font-family:"Malgun Gothic",sans-serif;color:#1d2433}[lang=zh]{font-family:"Microsoft YaHei",sans-serif}
     .bar{position:sticky;top:0;background:#1f2937;color:#fff;padding:10px 14px;display:flex;gap:10px;align-items:center}.bar button{font-size:16px;padding:8px 18px;border-radius:8px;border:0;background:#2563eb;color:#fff}
-    .pg{page-break-after:always;break-after:page;padding:6mm 4mm;text-align:center}.pg:last-child{page-break-after:auto}
+    .pg{page-break-before:always;break-before:page;padding:6mm 4mm;text-align:center}
     h1{font-size:34px;margin:0 0 6mm}h1 small,.lbl small,.hint small{display:block;font-size:.55em;font-weight:700;margin-top:2px}
-    .pair{display:flex;gap:6mm;justify-content:center}.box{flex:1;max-width:88mm;border:2px solid #1d2433;border-radius:4mm;padding:4mm}
-    .lbl{color:#fff;font-size:30px;font-weight:800;border-radius:3mm;padding:2mm 0;margin-bottom:3mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-    .box img{width:100%;max-width:74mm;image-rendering:pixelated}.hint{font-size:17px;font-weight:700;margin-top:2mm}
-    .notice{margin:7mm auto 0;max-width:180mm;border:2px solid #f59e0b;background:#fff7e6;border-radius:4mm;padding:4mm 6mm;font-size:16px;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact}.notice p{margin:2mm 0}
-    .code{margin-top:4mm;font-size:11px;color:#667085}@media print{.bar{display:none}}</style></head><body>
-    <div class="bar"><b>휴게실 QR ${pages.length}장</b><button onclick="print()">인쇄하기</button><span style="opacity:.8;font-size:13px">A4 세로 · 휴게실마다 한 장</span></div>${pages.join('')}</body></html>`);
+    .pg{padding:2mm 4mm}h1{font-size:30px;margin:0 0 4mm}
+    .box{margin:0 auto;max-width:115mm;border:2px solid #1d2433;border-radius:4mm;padding:3mm}
+    .lbl{color:#fff;font-size:38px;font-weight:800;border-radius:3mm;padding:1mm 0;margin-bottom:2mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .box img{width:100%;max-width:95mm;image-rendering:pixelated}.hint{font-size:20px;font-weight:700;margin-top:2mm}
+    .notice{margin:4mm auto 0;max-width:180mm;border:3px solid;background:#fff;border-radius:4mm;padding:2mm 5mm;font-size:13.5px;line-height:1.4;-webkit-print-color-adjust:exact;print-color-adjust:exact}.notice p{margin:1mm 0}.notice .say{font-size:16px}.notice hr{border:0;border-top:1px dashed #98a2b3;margin:2mm 0}
+    .code{margin-top:2mm;font-size:11px;color:#667085}
+    .bar .pick{background:#475467}.bar .pick.on{background:#16a34a}
+    body.only-in .t-out,body.only-out .t-in{display:none}
+    @media print{.bar{display:none}}</style></head><body>
+    <div class="bar"><b>휴게실 ${nRoom}곳 · 입실 ${nRoom}장 · 퇴실 ${nRoom}장</b>
+      <button class="pick on" data-k="">전부</button><button class="pick" data-k="only-in">입실만</button><button class="pick" data-k="only-out">퇴실만</button>
+      <button onclick="print()">인쇄하기</button><span style="opacity:.8;font-size:13px">A4 세로 · 한 장에 QR 하나(입실은 입구, 퇴실은 출구)</span></div>${pages.join('')}
+    <script>document.querySelectorAll('.pick').forEach(b => b.onclick = () => { document.body.className = b.dataset.k; document.querySelectorAll('.pick').forEach(x => x.classList.toggle('on', x === b)); });<\/script></body></html>`);
   w.document.close();
 }
 
