@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인 */
-window.APP_V='202612090934';
+window.APP_V='202612091006';
 (function(){
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -97,8 +97,8 @@ button.main:disabled{opacity:.5}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202612090934"></script>
-<script src="common.js?v=202612090934"></script>
+<script src="config.js?v=202612091006"></script>
+<script src="common.js?v=202612091006"></script>
 <script>
 /* 저장 위치(Firebase): rest/rooms/{코드} 휴게실 · rest/workers/{uid} 근로자 · rest/last/{uid} 마지막 기록 위치
    rest/log/{입실 날짜}/{uid}/{id} = { room, rn, in, out, st: open|done|missing|fixed, n, co, tr, age, p4 }
@@ -219,6 +219,8 @@ applyLang();
 
 let uid = null, off = 0;
 const TS = () => DB.online ? firebase.database.ServerValue.TIMESTAMP : Date.now();   // 서버 시각으로 저장(휴대폰 시계와 무관)
+/* 결과 화면이 뜨면 Firebase 연결을 끊음(무료 요금제 동시 접속 100개), 다시 등록할 때만 연결 */
+const net = on => { if (!DB.online) return; try { const db = firebase.database(); on ? db.goOnline() : db.goOffline(); } catch (e) {} };
 const now = () => Date.now() + off;
 const kst = t => new Date(t + 9 * 3600000).toISOString();          // 한국 시각 문자열
 const dayOf = t => kst(t).slice(0, 10), hm = t => t ? kst(t).slice(11, 16) : '';
@@ -233,7 +235,7 @@ function result(f, w) {
     $('result').innerHTML = h;
     const a = $('reReg'); if (a) a.onclick = e => { e.preventDefault(); showReg(w); };
   };
-  redraw(); show('result'); scrollTo(0, 0);
+  redraw(); show('result'); scrollTo(0, 0); net(false);
 }
 const fail = (e, w) => result(t => ['error', '×', t.failT, '', '', esc(e && e.message || e) + '<br><br>' + t.failM], w);
 
@@ -255,7 +257,7 @@ $('reg').onsubmit = async ev => {
   if (!(w.birthYear >= y - 90 && w.birthYear <= y - 14)) return err('eBirth');
   if (!/^\d{4}$/.test(w.phone4)) return err('ePhone');
   if (!$('consent').checked) return err('eConsent');
-  $('regBtn').disabled = true;
+  $('regBtn').disabled = true; net(true);
   try { await DB.set('rest/workers/' + uid, { ...w, consentAt: TS(), at: TS(), lang }); saveW(w); await scan(w); }
   catch (e) { err('eSave', e.message); }
   finally { $('regBtn').disabled = false; }

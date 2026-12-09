@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인 */
-window.APP_V='202612090934';
+window.APP_V='202612091006';
 (function(){
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -87,8 +87,8 @@ button.sub{width:100%;margin-top:10px;font-size:16px;font-weight:700;padding:13p
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202612090934"></script>
-<script src="common.js?v=202612090934"></script>
+<script src="config.js?v=202612091006"></script>
+<script src="common.js?v=202612091006"></script>
 <script>
 /* 저장 위치(Firebase)
    health/day/{날짜}        = { wx: none|adv|warn|etc, etc }  ← 당사가 그날 기상특보를 정함(근로자는 고르지 않음)
@@ -226,6 +226,8 @@ const KEY = 'health_worker_v1', UIDK = 'rest_uid_v1';
 const ACT = { work: '작업 투입', indoor: '실내·경작업 전환', rest: '휴식 후 재확인', home: '귀가·병원 진료' };   // 당사 확인 조치(health-admin.js와 같음)
 let uid = null, off = 0, me = null, day = null, rec = null, redraw = null;
 const TS = () => DB.online ? firebase.database.ServerValue.TIMESTAMP : Date.now();
+/* 결과 화면이 뜨면 Firebase 연결을 끊음(무료 요금제 동시 접속 100개 — 출근 시간 500명 대비), 다시 저장·조회할 때만 연결 */
+const net = on => { if (!DB.online) return; try { const db = firebase.database(); on ? db.goOnline() : db.goOffline(); } catch (e) {} };
 const now = () => Date.now() + off;
 const kst = t => new Date(t + 9 * 3600000).toISOString();
 const today = () => kst(now()).slice(0, 10), hm = t => t ? kst(t).slice(11, 16) : '';
@@ -281,6 +283,7 @@ function showReg(prev) {
   () => { $('reg').onsubmit = onReg; const b = $('regBack'); if (b) b.onclick = () => today_(); });
 }
 async function onReg(ev) {
+  net(true);
   ev.preventDefault(); keepInputs();
   const w = { company: clean(form.company, 40), trade: clean(form.trade, 30), name: clean(form.name, 20), birth: String(form.birth || '').trim(), phone4: String(form.phone4 || '').trim(), dis: clean(form.dis, 40) };
   const err = k => { const e = $('regErr'); e.textContent = L()[k]; e.classList.remove('hidden'); };
@@ -297,6 +300,7 @@ async function onReg(ev) {
 
 /* ── 2) 오늘 자가진단 ── */
 async function today_(edit) {
+  net(true);
   $('loading').classList.remove('hidden'); $('view').classList.add('hidden');
   const d = today();
   [day, rec] = await Promise.all([DB.get('health/day/' + d), DB.get(`health/log/${d}/${uid}`)]);
@@ -333,12 +337,13 @@ function showResult(r, d) {
       <div class="msg" style="text-align:center;font-weight:700">${esc(t.show)}</div>
       ${r.chk ? `<p class="note">${esc(t.locked)}</p>` : `<button type="button" class="sub" id="redo">${esc(t.redo)}</button>`}
       <button type="button" class="sub" id="proxy">${esc(t.proxy)}</button>`; },
-  () => { const a = $('redo'); if (a) a.onclick = () => today_(true); $('proxy').onclick = () => team(); });
+  () => { const a = $('redo'); if (a) a.onclick = () => today_(true); $('proxy').onclick = () => team(); net(false); });
 }
 
 /* ── 3) 팀장 대리 입력: 휴대폰 없는 팀원을 이 휴대폰에 등록해 두고 매일 대신 답함(한국어 화면) ── */
 let teamList = {}, teamLog = {};
 async function team() {
+  net(true);
   const d = today();
   teamList = await DB.get('health/team/' + uid) || {};
   teamLog = {}; await Promise.all(Object.keys(teamList).map(async k => { teamLog[k] = await DB.get(`health/log/${d}/${uid}_${k}`); }));
@@ -383,6 +388,7 @@ function memberReg(k) {
   });
 }
 function memberDaily(k) {
+  net(true);
   const w = teamList[k], r = teamLog[k]; ans = r && r.a ? Object.fromEntries(DAILY.map(q => [q, r.a[q]])) : {};
   show(() => { const kl = QT.ko, yn = DAILY.map(q => { const [a, b] = kl[q].split('|'); return `<div class="q" data-q="${q}"><div class="t"><b>${QS.indexOf(q) + 1}.</b>${esc(a)}${b ? `<small>${esc(b)}</small>` : ''}</div><div class="yn"><button type="button" class="y ${ans[q] === true ? 'on' : ''}" data-yn="${q}|1">예</button><button type="button" class="n ${ans[q] === false ? 'on' : ''}" data-yn="${q}|0">아니오</button></div></div>`; }).join('');
     return `<div class="card"><h1>${esc(w.name)} 님 오늘 자가진단</h1><p class="sub">문항을 읽어 주고 <b>본인 답</b>을 누르세요.</p>${wxHtml()}${yn}
@@ -403,7 +409,7 @@ function memberResult(k) {
   show(() => `<div class="res ${lv}"><div class="ic">${lv === 'chk' ? '!' : '✓'}</div><div class="tt">${esc(T0.lvT[lv])}</div><div class="dt">${esc(T0.at(today(), hm(r.at)))} · 대리 입력</div><div class="nm">${esc(r.co)} · ${esc(r.n)} 님</div></div>
     ${r.chk ? `<div class="msg adm">${T0.adm(esc(ACT[r.chk.act] || r.chk.act || ''), esc(r.chk.by || ''))}${r.chk.memo ? '<br>' + esc(r.chk.memo) : ''}</div>` : ''}
     <div class="msg">${T0.lvM[lv]}</div>${r.chk ? `<p class="note">${esc(T0.locked)}</p>` : '<button type="button" class="sub" id="mRedo">답을 고치기</button>'}<button type="button" class="main" id="mBack">팀원 목록</button>`,
-  () => { const a = $('mRedo'); if (a) a.onclick = () => memberDaily(k); $('mBack').onclick = () => team(); });
+  () => { const a = $('mRedo'); if (a) a.onclick = () => memberDaily(k); $('mBack').onclick = () => team(); net(false); });
 }
 
 /* ── 시작 ── */
