@@ -163,6 +163,50 @@
       }
     },
 
+    "health": {
+      "day": {
+        "$d": {
+          ".read": "auth != null",
+          ".write": "auth != null && auth.token.email != null && auth.token.email.endsWith('@hdc.sos9.app') && root.child('staff').child(auth.token.email.replace('@hdc.sos9.app', '')).exists() && root.child('users').child(auth.uid).child('mustChange').val() === false",
+          ".validate": "$d.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
+        }
+      },
+      "workers": {
+        ".read": "auth != null && auth.token.email != null && auth.token.email.endsWith('@hdc.sos9.app') && root.child('staff').child(auth.token.email.replace('@hdc.sos9.app', '')).exists()",
+        ".write": "auth != null && auth.token.email != null && auth.token.email.endsWith('@hdc.sos9.app') && root.child('staff').child(auth.token.email.replace('@hdc.sos9.app', '')).exists() && root.child('users').child(auth.uid).child('mustChange').val() === false",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "!newData.exists() || (newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 20 && newData.child('company').isString() && newData.child('company').val().length <= 40 && newData.child('trade').isString() && newData.child('trade').val().length <= 30 && newData.child('birth').isString() && newData.child('birth').val().matches(/^[0-9]{6}$/) && newData.child('phone4').isString() && newData.child('phone4').val().matches(/^[0-9]{4}$/) && (!newData.child('dis').exists() || newData.child('dis').val().length <= 40))"
+        }
+      },
+      "team": {
+        ".read": "auth != null && auth.token.email != null && auth.token.email.endsWith('@hdc.sos9.app') && root.child('staff').child(auth.token.email.replace('@hdc.sos9.app', '')).exists()",
+        ".write": "auth != null && auth.token.email != null && auth.token.email.endsWith('@hdc.sos9.app') && root.child('staff').child(auth.token.email.replace('@hdc.sos9.app', '')).exists() && root.child('users').child(auth.uid).child('mustChange').val() === false",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid",
+          "$k": {
+            ".validate": "!newData.exists() || (newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 20 && newData.child('birth').isString() && newData.child('birth').val().matches(/^[0-9]{6}$/) && newData.child('company').isString() && newData.child('company').val().length <= 40)"
+          }
+        }
+      },
+      "log": {
+        ".read": "auth != null && auth.token.email != null && auth.token.email.endsWith('@hdc.sos9.app') && root.child('staff').child(auth.token.email.replace('@hdc.sos9.app', '')).exists()",
+        ".write": "auth != null && auth.token.email != null && auth.token.email.endsWith('@hdc.sos9.app') && root.child('staff').child(auth.token.email.replace('@hdc.sos9.app', '')).exists() && root.child('users').child(auth.uid).child('mustChange').val() === false",
+        "$date": {
+          ".validate": "$date.matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)",
+          "$id": {
+            ".read": "auth != null && ($id === auth.uid || $id.beginsWith(auth.uid + '_'))",
+            ".write": "auth != null && ($id === auth.uid || $id.beginsWith(auth.uid + '_')) && newData.exists() && !data.child('chk').exists() && !newData.child('chk').exists() && newData.child('at').val() === now && newData.child('n').isString() && newData.child('n').val().length >= 1 && newData.child('n').val().length <= 20 && newData.child('co').isString() && newData.child('co').val().length <= 40 && newData.child('a').hasChildren(['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9']) && (newData.child('lv').val() === 'ok' || newData.child('lv').val() === 'sens' || newData.child('lv').val() === 'chk')",
+            "chk": {
+              ".write": "auth != null && auth.token.email != null && auth.token.email.endsWith('@hdc.sos9.app') && root.child('staff').child(auth.token.email.replace('@hdc.sos9.app', '')).exists() && root.child('users').child(auth.uid).child('mustChange').val() === false"
+            }
+          }
+        }
+      }
+    },
+
     "attach": {
       "d": {
         "$date": {

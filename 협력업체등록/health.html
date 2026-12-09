@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<script>/* 새 버전 확인 */
+window.APP_V='202612090934';
+(function(){
+  fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
+    if(!j||!j.v||j.v===window.APP_V) return;
+    var k='swp_reload_'+j.v; if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1');
+    return fetch(location.href,{cache:'reload'}).then(function(){location.reload();},function(){location.reload();});
+  }).catch(function(){});
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>작업 전 건강상태 자가진단 · 시티오 Safety Work Plan</title>
+<style>
+/* 근로자가 QR을 찍으면 열리는 화면: 처음 한 번 등록(인적사항·평소 건강 상태) → 매일 4문항만 답하고 제출
+   첨부4 「작업 전 건강상태 자가진단표」 9문항을 그대로 씀. 한국어·中文·Tiếng Việt·English·Русский */
+*{box-sizing:border-box}
+body{margin:0;font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo","Microsoft YaHei","PingFang SC",sans-serif;background:#f2f4f7;color:#1d2433}
+.wrap{max-width:460px;margin:0 auto;padding:14px 14px 40px}
+.brand{text-align:center;font-size:13px;color:#667085;font-weight:700}
+.langs{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:10px 0 4px}
+.langs button{border:1.5px solid #cfd5df;background:#fff;color:#1d2433;border-radius:999px;padding:7px 12px;font-size:15px;font-weight:700;min-height:40px}
+.langs button.on{background:#1d2433;color:#fff;border-color:#1d2433}
+.card{background:#fff;border-radius:16px;padding:20px 16px;margin-top:14px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.hidden{display:none!important}
+h1{font-size:22px;margin:0 0 6px}
+h2{font-size:17px;margin:22px 0 4px}
+p.sub{margin:0 0 14px;color:#5b6475;font-size:15px;line-height:1.5}
+label.f{display:block;font-weight:600;font-size:15px;margin:14px 0 6px}
+input[type=text],input[type=tel]{width:100%;font-size:18px;padding:13px 12px;border:1.5px solid #cfd5df;border-radius:10px;background:#fff}
+input:focus{outline:none;border-color:#2563eb}
+.wxbar{margin:0 0 12px;padding:10px 12px;border-radius:10px;font-weight:700;font-size:15px;background:#f6f8fb}
+.wxbar.adv{background:#fff4e0;color:#b54708}.wxbar.warn{background:#fdecea;color:#b42318}
+.q{border-top:1px solid #eef0f4;padding:14px 0 12px}
+.q:first-of-type{border-top:0}
+.q .t{font-size:16px;line-height:1.5;margin-bottom:10px}
+.q .t b{color:#667085;margin-right:4px}
+.q .t small{display:block;color:#667085;font-size:13.5px}
+.yn{display:flex;gap:8px}
+.yn button{flex:1;font-size:18px;font-weight:800;padding:13px 6px;border-radius:12px;border:2px solid #cfd5df;background:#fff;color:#1d2433}
+.yn button.on.y{background:#f59e0b;border-color:#f59e0b;color:#fff}
+.yn button.on.n{background:#16a34a;border-color:#16a34a;color:#fff}
+.q.miss .t{color:#dc2626}
+.fixsum{margin:6px 0 4px;padding:10px 12px;border-radius:10px;background:#f6f8fb;font-size:14.5px;line-height:1.5}
+.fixsum a{color:#2563eb;font-weight:700}
+.consent{margin-top:18px;background:#f6f8fb;border-radius:10px;padding:12px;font-size:13px;color:#4a5264;line-height:1.55}
+.consent label{display:flex;gap:8px;align-items:flex-start;margin:10px 0 0;font-size:15px;color:#1d2433}
+.consent input{width:22px;height:22px;flex:none;margin-top:1px}
+button.main{width:100%;margin-top:20px;font-size:19px;font-weight:700;padding:16px;border:0;border-radius:12px;background:#2563eb;color:#fff}
+button.main:disabled{opacity:.5}
+button.sub{width:100%;margin-top:10px;font-size:16px;font-weight:700;padding:13px;border:1.5px solid #cfd5df;border-radius:12px;background:#fff;color:#1d2433}
+.err{color:#dc2626;font-weight:600;margin-top:12px;font-size:15px}
+.center{text-align:center}
+.spinner{width:44px;height:44px;border:4px solid #dbe2ec;border-top-color:#2563eb;border-radius:50%;margin:16px auto;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.res{border-radius:16px;padding:26px 16px 20px;color:#fff;text-align:center}
+.res.ok{background:#16a34a}.res.sens{background:#d97706}.res.chk{background:#dc2626}.res.err{background:#667085}
+.res .ic{font-size:54px;line-height:1;font-weight:800}
+.res .tt{font-size:28px;font-weight:800;margin:8px 0 4px}
+.res .dt{font-size:20px;font-weight:700;opacity:.95}
+.res .nm{font-size:17px;margin-top:6px;opacity:.95}
+.msg{margin-top:14px;font-size:16px;line-height:1.6;background:#f6f8fb;border-radius:10px;padding:12px}
+.msg.adm{background:#e6effc;color:#0b3d91}
+.who{margin-top:18px;font-size:14px;color:#5b6475;text-align:center;line-height:1.7}
+.who a{color:#2563eb}
+.note{margin-top:14px;font-size:13px;color:#5b6475;text-align:center;line-height:1.5}
+.team{list-style:none;padding:0;margin:8px 0 0}
+.team li{display:flex;align-items:center;gap:8px;padding:12px 0;border-top:1px solid #eef0f4}
+.team li b{flex:1;font-size:16px}
+.team .st{font-size:13px;font-weight:700;border-radius:999px;padding:4px 10px}
+.st.ok{background:#e4f4ec;color:#11845b}.st.sens{background:#fff4e0;color:#b54708}.st.chk{background:#fdecea;color:#b42318}.st.no{background:#f2f4f7;color:#667085}
+.team button{font-size:15px;font-weight:700;padding:9px 12px;border-radius:10px;border:1.5px solid #cfd5df;background:#fff}
+</style>
+</head>
+<body>
+<div class="wrap" id="app">
+  <div class="brand" data-i="brand"></div>
+  <div class="langs" id="langs"></div>
+  <div id="loading" class="card center"><div class="spinner"></div><p class="sub" style="margin:0" data-i="loading"></p></div>
+  <div id="view" class="hidden"></div>
+  <p class="note" data-i="note"></p>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="config.js?v=202612090934"></script>
+<script src="common.js?v=202612090934"></script>
+<script>
+/* 저장 위치(Firebase)
+   health/day/{날짜}        = { wx: none|adv|warn|etc, etc }  ← 당사가 그날 기상특보를 정함(근로자는 고르지 않음)
+   health/workers/{uid}     = 근로자 등록 정보 { name, birth(YYMMDD), company, trade, phone4, dis(개인지병), fx:{q3,q4,q7,q8,q9}, consentAt }
+   health/team/{uid}/{k}    = 팀장이 대신 입력하는 팀원(휴대폰 없는 사람) 등록 정보
+   health/log/{날짜}/{id}   = 그날 자가진단 1건 { n, b, co, tr, p4, dis, a:{q1..q9: true(예)|false}, lv: ok|sens|chk, wx, at(서버 시각), lang, px(대리 입력자), chk(당사 확인) }
+     id = 본인 uid, 대리 입력은 uid_팀원키.  근로자는 자기 것만 쓰고 읽음, 당사 확인(chk)이 붙으면 고칠 수 없음(규칙)
+   근로자는 로그인 없이 쓰므로 이 휴대폰을 ‘익명 계정’으로 구분(휴게실 QR과 같은 방식) */
+
+/* ── 문항: 첨부4 그대로. daily = 매일 답함, 나머지는 등록 때 한 번(바뀌면 고침) ──
+   판정: 매일 문항에 ‘예’ → chk(관리자 확인 후 작업) · 평소 문항에만 ‘예’ → sens(한랭 민감군) · 모두 ‘아니오’ → ok */
+const QS = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9'];
+const DAILY = ['q1', 'q2', 'q5', 'q6'], FIXED = ['q3', 'q4', 'q7', 'q8', 'q9'];
+const QT = {
+  ko: { q1: '오늘 아침 체온이 평소보다 낮거나, 심한 오한을 느꼈다.', q2: '최근(지난 3일 이내) 감기, 독감, 발열 등 감염 증상이 있었다.', q3: '고혈압, 심장질환(협심증, 부정맥 등), 뇌혈관질환 등의 병력이 있다.', q4: '당뇨병, 갑상선 기능 저하, 레이노병(혈관 수축 질환) 등을 앓고 있다.', q5: '최근 수면 부족(6시간 이하) 또는 과도한 피로감을 느낀다.', q6: '작업 중 현기증, 실신, 극심한 손발 저림 또는 감각 이상을 경험한 적이 있다.', q7: '신규 배치자이거나, 올 겨울 첫 저온작업에 투입된다.', q8: '현재 복용 중인 약물이 체온조절에 영향을 줄 수 있다.|(항고혈압제, 갑상선호르몬제 등)', q9: '과거에 저체온증, 동상 등 한랭질환을 경험한 적이 있다.' },
+  zh: { q1: '今天早上体温比平时低，或感到严重发冷。', q2: '最近（3天内）有感冒、流感、发烧等感染症状。', q3: '有高血压、心脏病（心绞痛、心律不齐等）、脑血管疾病等病史。', q4: '患有糖尿病、甲状腺功能减退、雷诺病（血管收缩疾病）等。', q5: '最近睡眠不足（6小时以下）或感到过度疲劳。', q6: '工作中曾出现头晕、昏厥、手脚严重发麻或感觉异常。', q7: '是新配置人员，或今年冬天第一次从事低温作业。', q8: '目前服用的药物可能影响体温调节。|（降压药、甲状腺激素药等）', q9: '过去曾患过低体温症、冻伤等寒冷疾病。' },
+  vi: { q1: 'Sáng nay thân nhiệt thấp hơn bình thường hoặc bị ớn lạnh nặng.', q2: 'Gần đây (trong 3 ngày qua) có triệu chứng nhiễm trùng như cảm lạnh, cúm, sốt.', q3: 'Có tiền sử tăng huyết áp, bệnh tim (đau thắt ngực, rối loạn nhịp tim...), bệnh mạch máu não.', q4: 'Đang mắc bệnh tiểu đường, suy giáp, bệnh Raynaud (bệnh co mạch máu)...', q5: 'Gần đây thiếu ngủ (6 tiếng trở xuống) hoặc cảm thấy quá mệt mỏi.', q6: 'Đã từng bị chóng mặt, ngất, tê tay chân nặng hoặc rối loạn cảm giác khi làm việc.', q7: 'Là người mới được bố trí, hoặc lần đầu làm việc nơi lạnh trong mùa đông năm nay.', q8: 'Thuốc đang dùng có thể ảnh hưởng đến điều hòa thân nhiệt.|(thuốc hạ huyết áp, hormone tuyến giáp...)', q9: 'Trước đây từng bị hạ thân nhiệt, tê cóng hoặc bệnh do lạnh.' },
+  en: { q1: 'This morning my body temperature felt lower than usual, or I had severe chills.', q2: 'In the last 3 days I have had signs of infection such as a cold, flu or fever.', q3: 'I have a history of high blood pressure, heart disease (angina, arrhythmia, etc.) or cerebrovascular disease.', q4: 'I have diabetes, an underactive thyroid, Raynaud\'s disease (blood-vessel constriction) or similar.', q5: 'Recently I have slept too little (6 hours or less) or feel excessively tired.', q6: 'I have had dizziness, fainting, severe numbness of hands or feet, or abnormal sensation while working.', q7: 'I am newly assigned, or this is my first cold-weather work this winter.', q8: 'Medicine I take now may affect body temperature control.|(blood pressure medicine, thyroid hormone, etc.)', q9: 'I have had a cold-related illness such as hypothermia or frostbite before.' },
+  ru: { q1: 'Сегодня утром температура тела была ниже обычного или был сильный озноб.', q2: 'За последние 3 дня были признаки инфекции: простуда, грипп, температура.', q3: 'Есть в анамнезе гипертония, болезни сердца (стенокардия, аритмия и т. п.) или сосудов головного мозга.', q4: 'Есть диабет, сниженная функция щитовидной железы, болезнь Рейно (сужение сосудов) и т. п.', q5: 'В последнее время недосыпаю (6 часов и меньше) или чувствую сильную усталость.', q6: 'Во время работы бывали головокружение, обморок, сильное онемение рук и ног или нарушение чувствительности.', q7: 'Я недавно назначен(а) или впервые этой зимой работаю на холоде.', q8: 'Принимаемые лекарства могут влиять на терморегуляцию.|(от давления, гормоны щитовидной железы и т. п.)', q9: 'Ранее были переохлаждение, обморожение или другие болезни от холода.' },
+};
+
+/* ── 화면 글: 언어별 ── */
+const T = {
+  ko: { label: '한국어', brand: '시티오 Safety Work Plan · 작업 전 건강상태 자가진단', loading: '불러오는 중입니다...',
+    regTitle: '처음 한 번 등록', regSub: '인적사항과 평소 건강 상태를 한 번만 입력하면 됩니다.<br>다음부터는 QR을 찍고 <b>오늘 상태 4문항</b>만 답하면 됩니다.',
+    company: '소속(협력업체명)', trade: '공종', tradePh: '예: 철근, 형틀, 전기', name: '이름', birth: '생년월일 (6자리)', birthPh: '예: 750315', phone4: '휴대폰 번호 뒷자리 4자리', phone4Ph: '동명이인 구분용',
+    dis: '개인지병 (없으면 비워 두세요)', disPh: '예: 고혈압, 당뇨', fixTitle: '평소 건강 상태', fixSub: '처음 한 번만 답합니다. 바뀌면 언제든 고칠 수 있습니다.',
+    yes: '예', no: '아니오',
+    cTitle: '개인정보 수집·이용 동의', cItems: '수집 항목: 소속, 공종, 이름, 생년월일, 휴대폰 뒷자리 4자리, 자가진단 응답과 제출 시각', cPurpose: '목적: 한랭질환 예방을 위한 작업 전 건강상태 확인', cKeep: '보유 기간: 한파 대비 기간(2월 말) 종료 후 3개월 이내 파기',
+    cSens: '<b>민감정보(건강정보)</b>: 개인지병과 건강 문항 응답은 보건·안전관리자만 보며 다른 목적으로 쓰지 않습니다.', cAgree: '개인정보 수집·이용에 동의합니다', cAgree2: '민감정보(건강정보) 처리에 따로 동의합니다',
+    regBtn: '등록하고 오늘 자가진단 하기', saveFix: '저장', back: '돌아가기',
+    eCompany: '소속을 입력해 주세요.', eTrade: '공종을 입력해 주세요.', eName: '이름을 입력해 주세요.', eBirth: '생년월일 6자리를 숫자로 입력해 주세요. (예: 750315)', ePhone: '휴대폰 번호 뒷자리 4자리를 숫자로 입력해 주세요.', eAns: '모든 문항에 ‘예’ 또는 ‘아니오’를 눌러 주세요.', eConsent: '두 가지 동의를 모두 체크해야 등록할 수 있습니다.', eSave: '저장하지 못했습니다: ',
+    todayTitle: '오늘 작업 전 자가진단', todaySub: '오늘 몸 상태를 솔직하게 답해 주세요. 답에 따른 불이익은 없습니다.',
+    wx: '오늘 기상특보', wxN: { none: '특이사항 없음', adv: '한파주의보', warn: '한파경보', etc: '기타' }, wxUnset: '아직 안내 전',
+    fixSum: n => n ? `평소 건강 상태: <b>‘예’ ${n}개</b> (한랭 민감군)` : '평소 건강 상태: 모두 ‘아니오’', editFix: '바뀌었으면 고치기', submit: '제출하기',
+    lvT: { ok: '작업 가능', sens: '작업 가능 · 한랭 민감군', chk: '관리자 확인 후 작업' },
+    lvM: { ok: '따뜻한 옷과 방한장구를 착용하고, 매 시간 따뜻한 쉼터에서 쉬어 주세요.<br>몸이 떨리거나 손발 감각이 둔해지면 바로 작업을 멈추고 알려 주세요.',
+      sens: '평소 건강 상태 때문에 추위에 더 약할 수 있습니다.<br>따뜻한 옷·방한장구를 꼭 착용하고 쉬는 시간을 지켜 주세요. 몸이 떨리거나 어지러우면 바로 알려 주세요.',
+      chk: '<b>작업을 시작하기 전에 이 화면을 팀장 또는 현장 관리자에게 보여 주세요.</b><br>몸 상태를 확인한 뒤 작업 여부를 정합니다.' },
+    sensWx: '오늘은 한파특보가 발효 중입니다. 추운 시간대 옥외작업은 관리자 지시에 따라 주세요.',
+    show: '이 화면을 TBM 때 팀장에게 보여 주세요.', at: (d, t) => `${d} ${t} 제출`, redo: '답을 고치기', locked: '관리자가 확인한 기록이라 고칠 수 없습니다.',
+    adm: (a, by) => `관리자 확인: <b>${a}</b>${by ? ' (' + by + ')' : ''}`, who: n => `${n} 님`, reReg: '본인이 아니거나 정보가 바뀌었나요? 다시 등록', proxy: '휴대폰 없는 팀원 대신 입력 (팀장용)',
+    note: '보건관리자·안전관리자만 한랭질환 예방 목적으로 확인합니다.', failT: '저장되지 않았습니다', failM: '잠시 후 QR을 다시 찍어 주세요.' },
+  zh: { label: '中文', brand: '시티오 Safety Work Plan · 作业前健康状态自我检查', loading: '正在加载…',
+    regTitle: '首次登记', regSub: '个人信息和平时健康状况只需填写一次。<br>以后扫描二维码，只回答<b>今天状态4个问题</b>即可。',
+    company: '所属（协力公司名称）', trade: '工种', tradePh: '例：钢筋、模板、电气', name: '姓名', birth: '出生日期（6位）', birthPh: '例：750315（年月日）', phone4: '手机号码后4位', phone4Ph: '用于区分同名者',
+    dis: '个人疾病（没有请留空）', disPh: '例：高血压、糖尿病', fixTitle: '平时健康状况', fixSub: '只需首次回答。有变化可随时修改。',
+    yes: '是', no: '否',
+    cTitle: '个人信息收集及使用同意', cItems: '收集项目：所属、工种、姓名、出生日期、手机后4位、自我检查回答及提交时间', cPurpose: '目的：为预防寒冷疾病，作业前确认健康状态', cKeep: '保存期限：防寒期（2月底）结束后3个月内销毁',
+    cSens: '<b>敏感信息（健康信息）</b>：个人疾病和健康问题的回答仅由保健·安全管理者查看，不用于其他目的。', cAgree: '我同意收集和使用个人信息', cAgree2: '我另行同意处理敏感信息（健康信息）',
+    regBtn: '登记并进行今天的自我检查', saveFix: '保存', back: '返回',
+    eCompany: '请输入所属公司。', eTrade: '请输入工种。', eName: '请输入姓名。', eBirth: '请输入6位数字出生日期。（例：750315）', ePhone: '请输入手机号码后4位数字。', eAns: '请对所有问题选择“是”或“否”。', eConsent: '需勾选两项同意才能登记。', eSave: '保存失败：',
+    todayTitle: '今天作业前自我检查', todaySub: '请如实回答今天的身体状况。回答不会给您带来任何不利影响。',
+    wx: '今日气象特报', wxN: { none: '无特殊情况', adv: '寒潮注意报', warn: '寒潮警报', etc: '其他' }, wxUnset: '尚未通知',
+    fixSum: n => n ? `平时健康状况：<b>“是” ${n}项</b>（寒冷敏感人群）` : '平时健康状况：全部“否”', editFix: '有变化请修改', submit: '提交',
+    lvT: { ok: '可以作业', sens: '可以作业 · 寒冷敏感人群', chk: '经管理者确认后作业' },
+    lvM: { ok: '请穿保暖衣物和防寒用品，每小时在温暖的休息处休息。<br>如身体发抖或手脚感觉迟钝，请立即停止作业并告知。',
+      sens: '由于平时的健康状况，您可能更怕冷。<br>请务必穿保暖衣物和防寒用品，并遵守休息时间。如发抖或头晕请立即告知。',
+      chk: '<b>开始作业前，请把此画面给班长或现场管理者看。</b><br>确认身体状况后决定是否作业。' },
+    sensWx: '今天寒潮特报生效中。寒冷时段的室外作业请听从管理者指示。',
+    show: 'TBM时请把此画面给班长看。', at: (d, t) => `${d} ${t} 已提交`, redo: '修改回答', locked: '管理者已确认的记录不能修改。',
+    adm: (a, by) => `管理者确认：<b>${a}</b>${by ? '（' + by + '）' : ''}`, who: n => n, reReg: '不是本人或信息有变？重新登记', proxy: '代替没有手机的组员填写（班长用）',
+    note: '仅保健·安全管理者为预防寒冷疾病而查看。', failT: '未能保存', failM: '请稍后重新扫描二维码。' },
+  vi: { label: 'Tiếng Việt', brand: '시티오 Safety Work Plan · Tự kiểm tra sức khỏe trước khi làm việc', loading: 'Đang tải...',
+    regTitle: 'Đăng ký lần đầu', regSub: 'Thông tin cá nhân và tình trạng sức khỏe thường ngày chỉ cần nhập một lần.<br>Từ lần sau, quét mã QR và chỉ trả lời <b>4 câu về hôm nay</b>.',
+    company: 'Đơn vị (tên công ty)', trade: 'Loại công việc', tradePh: 'VD: cốt thép, cốp pha, điện', name: 'Họ tên', birth: 'Ngày sinh (6 chữ số)', birthPh: 'VD: 750315 (năm-tháng-ngày)', phone4: '4 số cuối điện thoại', phone4Ph: 'Để phân biệt người trùng tên',
+    dis: 'Bệnh cá nhân (không có thì để trống)', disPh: 'VD: tăng huyết áp, tiểu đường', fixTitle: 'Sức khỏe thường ngày', fixSub: 'Chỉ trả lời lần đầu. Có thay đổi thì sửa bất cứ lúc nào.',
+    yes: 'Có', no: 'Không',
+    cTitle: 'Đồng ý thu thập và sử dụng thông tin cá nhân', cItems: 'Thông tin thu thập: đơn vị, loại công việc, họ tên, ngày sinh, 4 số cuối điện thoại, câu trả lời và thời gian nộp', cPurpose: 'Mục đích: kiểm tra sức khỏe trước khi làm việc để phòng bệnh do lạnh', cKeep: 'Thời gian lưu: hủy trong vòng 3 tháng sau khi hết đợt phòng lạnh (cuối tháng 2)',
+    cSens: '<b>Thông tin nhạy cảm (sức khỏe)</b>: bệnh cá nhân và câu trả lời chỉ cán bộ y tế·an toàn xem, không dùng cho mục đích khác.', cAgree: 'Tôi đồng ý thu thập và sử dụng thông tin cá nhân', cAgree2: 'Tôi đồng ý riêng về xử lý thông tin nhạy cảm (sức khỏe)',
+    regBtn: 'Đăng ký và tự kiểm tra hôm nay', saveFix: 'Lưu', back: 'Quay lại',
+    eCompany: 'Vui lòng nhập đơn vị.', eTrade: 'Vui lòng nhập loại công việc.', eName: 'Vui lòng nhập họ tên.', eBirth: 'Vui lòng nhập ngày sinh 6 chữ số. (VD: 750315)', ePhone: 'Vui lòng nhập 4 số cuối điện thoại.', eAns: 'Vui lòng chọn “Có” hoặc “Không” cho tất cả câu hỏi.', eConsent: 'Cần đánh dấu cả hai mục đồng ý để đăng ký.', eSave: 'Không lưu được: ',
+    todayTitle: 'Tự kiểm tra hôm nay', todaySub: 'Hãy trả lời trung thực về tình trạng hôm nay. Câu trả lời không gây bất lợi cho bạn.',
+    wx: 'Cảnh báo thời tiết hôm nay', wxN: { none: 'Không có gì đặc biệt', adv: 'Chú ý rét đậm', warn: 'Cảnh báo rét hại', etc: 'Khác' }, wxUnset: 'Chưa thông báo',
+    fixSum: n => n ? `Sức khỏe thường ngày: <b>${n} câu “Có”</b> (nhóm nhạy cảm với lạnh)` : 'Sức khỏe thường ngày: tất cả “Không”', editFix: 'Có thay đổi thì sửa', submit: 'Nộp',
+    lvT: { ok: 'Được làm việc', sens: 'Được làm việc · Nhạy cảm với lạnh', chk: 'Làm việc sau khi quản lý xác nhận' },
+    lvM: { ok: 'Hãy mặc ấm, dùng đồ chống rét và nghỉ ở nơi ấm mỗi giờ.<br>Nếu run người hoặc tay chân tê, hãy dừng việc và báo ngay.',
+      sens: 'Do tình trạng sức khỏe, bạn có thể chịu lạnh kém hơn.<br>Hãy mặc ấm, dùng đồ chống rét và nghỉ đúng giờ. Nếu run hoặc chóng mặt, hãy báo ngay.',
+      chk: '<b>Trước khi bắt đầu làm việc, hãy cho tổ trưởng hoặc quản lý xem màn hình này.</b><br>Sau khi kiểm tra sức khỏe sẽ quyết định có làm việc hay không.' },
+    sensWx: 'Hôm nay đang có cảnh báo rét. Làm việc ngoài trời lúc lạnh nhất phải theo chỉ thị của quản lý.',
+    show: 'Hãy cho tổ trưởng xem màn hình này lúc TBM.', at: (d, t) => `Đã nộp ${d} ${t}`, redo: 'Sửa câu trả lời', locked: 'Bản ghi đã được quản lý xác nhận nên không sửa được.',
+    adm: (a, by) => `Quản lý xác nhận: <b>${a}</b>${by ? ' (' + by + ')' : ''}`, who: n => n, reReg: 'Không phải bạn hoặc thông tin thay đổi? Đăng ký lại', proxy: 'Nhập thay cho tổ viên không có điện thoại (tổ trưởng)',
+    note: 'Chỉ cán bộ y tế·an toàn xem để phòng bệnh do lạnh.', failT: 'Chưa lưu được', failM: 'Vui lòng quét lại mã QR sau ít phút.' },
+  en: { label: 'English', brand: '시티오 Safety Work Plan · Pre-work health self-check', loading: 'Loading...',
+    regTitle: 'First-time registration', regSub: 'Enter your details and usual health once.<br>After that, scan the QR and answer just <b>4 questions about today</b>.',
+    company: 'Company (subcontractor)', trade: 'Trade', tradePh: 'e.g. rebar, formwork, electrical', name: 'Name', birth: 'Date of birth (6 digits)', birthPh: 'e.g. 750315 (YYMMDD)', phone4: 'Last 4 digits of your phone number', phone4Ph: 'To tell apart people with the same name',
+    dis: 'Medical conditions (leave blank if none)', disPh: 'e.g. high blood pressure, diabetes', fixTitle: 'Your usual health', fixSub: 'Answer once. You can change it any time.',
+    yes: 'Yes', no: 'No',
+    cTitle: 'Consent to collection and use of personal information', cItems: 'Items: company, trade, name, date of birth, last 4 phone digits, your answers and time of submission', cPurpose: 'Purpose: checking health before work to prevent cold-related illness', cKeep: 'Kept until: destroyed within 3 months after the cold season ends (end of February)',
+    cSens: '<b>Sensitive (health) information</b>: your conditions and answers are seen only by the health and safety managers and used for nothing else.', cAgree: 'I agree to the collection and use of personal information', cAgree2: 'I separately agree to the processing of sensitive (health) information',
+    regBtn: 'Register and do today\'s check', saveFix: 'Save', back: 'Back',
+    eCompany: 'Please enter your company.', eTrade: 'Please enter your trade.', eName: 'Please enter your name.', eBirth: 'Please enter your 6-digit date of birth. (e.g. 750315)', ePhone: 'Please enter the last 4 digits of your phone number.', eAns: 'Please answer Yes or No to every question.', eConsent: 'You must tick both consents to register.', eSave: 'Could not save: ',
+    todayTitle: 'Today\'s pre-work check', todaySub: 'Please answer honestly about how you feel today. Your answers will never be held against you.',
+    wx: 'Today\'s weather warning', wxN: { none: 'None', adv: 'Cold wave advisory', warn: 'Cold wave warning', etc: 'Other' }, wxUnset: 'Not announced yet',
+    fixSum: n => n ? `Usual health: <b>${n} “Yes”</b> (sensitive to cold)` : 'Usual health: all “No”', editFix: 'Change if it changed', submit: 'Submit',
+    lvT: { ok: 'OK to work', sens: 'OK to work · Sensitive to cold', chk: 'Work only after manager check' },
+    lvM: { ok: 'Wear warm clothes and cold-weather gear, and rest in a warm shelter every hour.<br>If you start shivering or your hands or feet go numb, stop work and tell someone right away.',
+      sens: 'Because of your usual health you may be more affected by cold.<br>Be sure to wear warm clothes and gear and take your breaks. Tell someone at once if you shiver or feel dizzy.',
+      chk: '<b>Before starting work, show this screen to your team leader or the site manager.</b><br>They will check how you are and decide whether you can work.' },
+    sensWx: 'A cold wave warning is in effect today. Follow the manager\'s instructions for outdoor work in the coldest hours.',
+    show: 'Show this screen to your team leader at the TBM.', at: (d, t) => `Submitted ${d} ${t}`, redo: 'Change my answers', locked: 'A manager has checked this record, so it cannot be changed.',
+    adm: (a, by) => `Manager check: <b>${a}</b>${by ? ' (' + by + ')' : ''}`, who: n => n, reReg: 'Not you, or your details changed? Register again', proxy: 'Enter for a team member without a phone (team leader)',
+    note: 'Only the health and safety managers see this, to prevent cold-related illness.', failT: 'Not saved', failM: 'Please scan the QR again in a moment.' },
+  ru: { label: 'Русский', brand: '시티오 Safety Work Plan · Самопроверка здоровья перед работой', loading: 'Загрузка...',
+    regTitle: 'Первая регистрация', regSub: 'Данные о себе и обычном здоровье вводятся один раз.<br>Дальше сканируйте QR и отвечайте только на <b>4 вопроса о сегодняшнем дне</b>.',
+    company: 'Компания (субподрядчик)', trade: 'Вид работ', tradePh: 'напр.: арматура, опалубка, электрика', name: 'Имя и фамилия', birth: 'Дата рождения (6 цифр)', birthPh: 'напр.: 750315 (ГГММДД)', phone4: 'Последние 4 цифры телефона', phone4Ph: 'Чтобы различать людей с одинаковым именем',
+    dis: 'Хронические болезни (если нет — оставьте пустым)', disPh: 'напр.: гипертония, диабет', fixTitle: 'Обычное состояние здоровья', fixSub: 'Отвечаете один раз. Если изменится — можно исправить.',
+    yes: 'Да', no: 'Нет',
+    cTitle: 'Согласие на сбор и использование персональных данных', cItems: 'Данные: компания, вид работ, имя, дата рождения, последние 4 цифры телефона, ответы и время отправки', cPurpose: 'Цель: проверка здоровья перед работой для профилактики болезней от холода', cKeep: 'Срок хранения: удаляются в течение 3 месяцев после окончания холодного сезона (конец февраля)',
+    cSens: '<b>Чувствительные данные (здоровье)</b>: болезни и ответы видят только специалисты по охране здоровья и безопасности, для других целей не используются.', cAgree: 'Я согласен(на) на сбор и использование персональных данных', cAgree2: 'Я отдельно согласен(на) на обработку данных о здоровье',
+    regBtn: 'Зарегистрироваться и пройти проверку', saveFix: 'Сохранить', back: 'Назад',
+    eCompany: 'Введите компанию.', eTrade: 'Введите вид работ.', eName: 'Введите имя.', eBirth: 'Введите дату рождения из 6 цифр. (напр.: 750315)', ePhone: 'Введите последние 4 цифры телефона.', eAns: 'Ответьте «Да» или «Нет» на все вопросы.', eConsent: 'Для регистрации отметьте оба согласия.', eSave: 'Не удалось сохранить: ',
+    todayTitle: 'Проверка перед работой сегодня', todaySub: 'Честно ответьте о самочувствии сегодня. Ответы никак не повлияют на вас негативно.',
+    wx: 'Погодное предупреждение сегодня', wxN: { none: 'Нет', adv: 'Внимание: сильный холод', warn: 'Предупреждение: сильный мороз', etc: 'Другое' }, wxUnset: 'Ещё не объявлено',
+    fixSum: n => n ? `Обычное здоровье: <b>«Да» — ${n}</b> (чувствительны к холоду)` : 'Обычное здоровье: все «Нет»', editFix: 'Исправить, если изменилось', submit: 'Отправить',
+    lvT: { ok: 'Можно работать', sens: 'Можно работать · Чувствительны к холоду', chk: 'Работать после проверки руководителем' },
+    lvM: { ok: 'Наденьте тёплую одежду и средства защиты от холода, каждый час отдыхайте в тёплом месте.<br>Если начнётся дрожь или онемеют руки и ноги — сразу прекратите работу и сообщите.',
+      sens: 'Из-за состояния здоровья холод может действовать на вас сильнее.<br>Обязательно одевайтесь тепло и соблюдайте перерывы. При дрожи или головокружении сразу сообщите.',
+      chk: '<b>Перед началом работы покажите этот экран бригадиру или руководителю на объекте.</b><br>После проверки самочувствия решат, можно ли работать.' },
+    sensWx: 'Сегодня действует предупреждение о холоде. Работы на улице в самое холодное время — только по указанию руководителя.',
+    show: 'Покажите этот экран бригадиру на TBM.', at: (d, t) => `Отправлено ${d} ${t}`, redo: 'Изменить ответы', locked: 'Запись проверена руководителем, изменить нельзя.',
+    adm: (a, by) => `Проверка руководителя: <b>${a}</b>${by ? ' (' + by + ')' : ''}`, who: n => n, reReg: 'Это не вы или данные изменились? Зарегистрироваться заново', proxy: 'Ввести за члена бригады без телефона (бригадир)',
+    note: 'Данные видят только специалисты по охране здоровья и безопасности — для профилактики болезней от холода.', failT: 'Не сохранено', failM: 'Отсканируйте QR ещё раз чуть позже.' },
+};
+const LANGS = ['ko', 'zh', 'vi', 'en', 'ru'], LK = 'rest_lang_v1';   // 언어는 휴게실 QR과 같이 기억
+let lang = (() => { try { const s = localStorage.getItem(LK); if (T[s]) return s; } catch (e) {}
+  const n = (navigator.languages || [navigator.language || '']).map(x => String(x).slice(0, 2).toLowerCase()).find(x => T[x]); return n || 'ko'; })();
+const L = () => T[lang], Q = () => QT[lang];
+const qHtml = (k, i) => { const [a, b] = Q()[k].split('|'); return `<b>${i}.</b>${SP.U.esc(a)}${b ? `<small>${SP.U.esc(b)}</small>` : ''}`; };
+
+(async () => {
+const { C, U, DB, Auth } = SP;
+const $ = id => document.getElementById(id), esc = U.esc;
+const KEY = 'health_worker_v1', UIDK = 'rest_uid_v1';
+const ACT = { work: '작업 투입', indoor: '실내·경작업 전환', rest: '휴식 후 재확인', home: '귀가·병원 진료' };   // 당사 확인 조치(health-admin.js와 같음)
+let uid = null, off = 0, me = null, day = null, rec = null, redraw = null;
+const TS = () => DB.online ? firebase.database.ServerValue.TIMESTAMP : Date.now();
+const now = () => Date.now() + off;
+const kst = t => new Date(t + 9 * 3600000).toISOString();
+const today = () => kst(now()).slice(0, 10), hm = t => t ? kst(t).slice(11, 16) : '';
+const loadW = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch (e) { return null; } };
+const saveW = w => { try { localStorage.setItem(KEY, JSON.stringify(w)); } catch (e) {} };
+const clean = (v, n) => String(v || '').trim().replace(/^[=+\-@]+/, '').replace(/\s+/g, ' ').slice(0, n);
+const levelOf = a => DAILY.some(k => a[k] === true) ? 'chk' : FIXED.some(k => a[k] === true) ? 'sens' : 'ok';
+const nYes = (a, ks) => ks.filter(k => a && a[k] === true).length;
+
+function show(html, after) {
+  $('loading').classList.add('hidden'); const v = $('view'); v.classList.remove('hidden');
+  redraw = () => { v.innerHTML = html(); if (after) after(); }; redraw(); scrollTo(0, 0);
+}
+function applyLang() {
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang;
+  document.querySelectorAll('[data-i]').forEach(e => { e.innerHTML = L()[e.dataset.i]; });
+  $('langs').innerHTML = LANGS.map(k => `<button type="button" data-lang="${k}" class="${k === lang ? 'on' : ''}" lang="${k}">${T[k].label}</button>`).join('');
+}
+$('langs').onclick = e => { const b = e.target.closest('[data-lang]'); if (!b) return; keepInputs(); lang = b.dataset.lang; try { localStorage.setItem(LK, lang); } catch (x) {} applyLang(); if (redraw) redraw(); };
+applyLang();
+
+/* 예/아니오 단추 — 답은 ans 에 모음(언어를 바꿔도 유지) */
+let ans = {}, form = {};
+const ynHtml = (ks, start) => ks.map(k => `<div class="q" data-q="${k}"><div class="t">${qHtml(k, QS.indexOf(k) + 1)}</div><div class="yn"><button type="button" class="y ${ans[k] === true ? 'on' : ''}" data-yn="${k}|1">${esc(L().yes)}</button><button type="button" class="n ${ans[k] === false ? 'on' : ''}" data-yn="${k}|0">${esc(L().no)}</button></div></div>`).join('');
+$('view').addEventListener('click', e => {
+  const b = e.target.closest('[data-yn]'); if (!b) return;
+  const [k, v] = b.dataset.yn.split('|'); ans[k] = v === '1';
+  const q = b.closest('.q'); q.classList.remove('miss'); q.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+});
+const FIELDS = ['company', 'trade', 'name', 'birth', 'phone4', 'dis'];
+function keepInputs() { FIELDS.forEach(k => { const e = $('f_' + k); if (e) form[k] = e.value; }); ['c1', 'c2'].forEach(k => { const e = $(k); if (e) form[k] = e.checked; }); }
+const missing = ks => { const m = ks.filter(k => typeof ans[k] !== 'boolean'); m.forEach(k => { const q = document.querySelector(`.q[data-q="${k}"]`); if (q) q.classList.add('miss'); }); if (m.length) { const q = document.querySelector(`.q[data-q="${m[0]}"]`); if (q) q.scrollIntoView({ block: 'center', behavior: 'smooth' }); } return m.length; };
+const wxHtml = () => { const w = day && day.wx; const cls = w === 'adv' ? 'adv' : w === 'warn' ? 'warn' : ''; return `<div class="wxbar ${cls}">${esc(L().wx)}: ${w ? esc(L().wxN[w] || w) + (w === 'etc' && day.etc ? ' (' + esc(day.etc) + ')' : '') : `<span style="font-weight:500;color:#667085">${esc(L().wxUnset)}</span>`}</div>`; };
+
+/* ── 1) 처음 등록(또는 다시 등록) ── */
+function showReg(prev) {
+  prev = prev || {}; form = { company: prev.company, trade: prev.trade, name: prev.name, birth: prev.birth, phone4: prev.phone4, dis: prev.dis };
+  ans = { ...(prev.fx || {}) };
+  // 휴게실 QR에 등록한 적이 있으면 업체·공종·이름·뒷자리를 미리 채움
+  if (!form.name) { try { const r = JSON.parse(localStorage.getItem('rest_worker_v1')); if (r) Object.assign(form, { company: r.company, trade: r.trade, name: r.name, phone4: r.phone4 }); } catch (e) {} }
+  show(() => { const t = L(), inp = (k, type, extra) => `<label class="f" for="f_${k}">${esc(t[k])}</label><input type="${type}" id="f_${k}" value="${esc(form[k] || '')}" ${extra || ''}>`;
+    return `<form class="card" id="reg" autocomplete="on"><h1>${esc(t.regTitle)}</h1><p class="sub">${t.regSub}</p>
+      ${inp('company', 'text', 'maxlength="40" list="coList"')}<datalist id="coList">${(C.companies || []).map(c => `<option value="${esc(c)}">`).join('')}</datalist>
+      ${inp('trade', 'text', `maxlength="30" placeholder="${esc(t.tradePh)}"`)}${inp('name', 'text', 'maxlength="20"')}
+      ${inp('birth', 'tel', `inputmode="numeric" maxlength="6" placeholder="${esc(t.birthPh)}"`)}${inp('phone4', 'tel', `inputmode="numeric" maxlength="4" placeholder="${esc(t.phone4Ph)}"`)}
+      ${inp('dis', 'text', `maxlength="40" placeholder="${esc(t.disPh)}"`)}
+      <h2>${esc(t.fixTitle)}</h2><p class="sub" style="margin:0 0 4px">${esc(t.fixSub)}</p>${ynHtml(FIXED)}
+      <div class="consent"><b>${esc(t.cTitle)}</b><br>· ${esc(t.cItems)}<br>· ${esc(t.cPurpose)}<br>· ${esc(t.cKeep)}<br>· ${t.cSens}
+        <label><input type="checkbox" id="c1" ${form.c1 ? 'checked' : ''}> <span>${esc(t.cAgree)}</span></label>
+        <label><input type="checkbox" id="c2" ${form.c2 ? 'checked' : ''}> <span>${esc(t.cAgree2)}</span></label></div>
+      <div id="regErr" class="err hidden"></div><button type="submit" class="main" id="regBtn">${esc(t.regBtn)}</button>
+      ${me ? `<button type="button" class="sub" id="regBack">${esc(t.back)}</button>` : ''}</form>`; },
+  () => { $('reg').onsubmit = onReg; const b = $('regBack'); if (b) b.onclick = () => today_(); });
+}
+async function onReg(ev) {
+  ev.preventDefault(); keepInputs();
+  const w = { company: clean(form.company, 40), trade: clean(form.trade, 30), name: clean(form.name, 20), birth: String(form.birth || '').trim(), phone4: String(form.phone4 || '').trim(), dis: clean(form.dis, 40) };
+  const err = k => { const e = $('regErr'); e.textContent = L()[k]; e.classList.remove('hidden'); };
+  if (!w.company) return err('eCompany'); if (!w.trade) return err('eTrade'); if (!w.name) return err('eName');
+  if (!/^\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$/.test(w.birth)) return err('eBirth');
+  if (!/^\d{4}$/.test(w.phone4)) return err('ePhone');
+  if (missing(FIXED)) return err('eAns');
+  if (!form.c1 || !form.c2) return err('eConsent');
+  w.fx = Object.fromEntries(FIXED.map(k => [k, ans[k]]));
+  $('regBtn').disabled = true;
+  try { await DB.set('health/workers/' + uid, { ...w, consentAt: TS(), at: TS(), lang }); me = w; saveW(w); ans = {}; await today_(); }
+  catch (e) { $('regBtn').disabled = false; const x = $('regErr'); x.textContent = L().eSave + e.message; x.classList.remove('hidden'); }
+}
+
+/* ── 2) 오늘 자가진단 ── */
+async function today_(edit) {
+  $('loading').classList.remove('hidden'); $('view').classList.add('hidden');
+  const d = today();
+  [day, rec] = await Promise.all([DB.get('health/day/' + d), DB.get(`health/log/${d}/${uid}`)]);
+  if (rec && !edit) return showResult(rec, d);
+  ans = rec && rec.a ? Object.fromEntries(DAILY.map(k => [k, rec.a[k]])) : {};
+  show(() => { const t = L(), n = nYes(me.fx, FIXED);
+    return `<div class="card"><h1>${esc(t.todayTitle)}</h1><p class="sub">${esc(t.todaySub)}</p>${wxHtml()}
+      ${ynHtml(DAILY)}
+      <div class="fixsum">${t.fixSum(n)} · <a href="#" id="editFix">${esc(t.editFix)}</a></div>
+      <div id="tErr" class="err hidden"></div><button type="button" class="main" id="sendBtn">${esc(t.submit)}</button>
+      <div class="who">${esc(me.company)} · ${esc(t.who(me.name))}<br><a href="#" id="reReg">${esc(t.reReg)}</a></div></div>`; },
+  () => {
+    $('editFix').onclick = e => { e.preventDefault(); showReg(me); };
+    $('reReg').onclick = e => { e.preventDefault(); showReg(me); };
+    $('sendBtn').onclick = async () => {
+      if (missing(DAILY)) { const x = $('tErr'); x.textContent = L().eAns; x.classList.remove('hidden'); return; }
+      $('sendBtn').disabled = true;
+      try { const r = await submit(uid, me, ans, d); showResult(r, d); }
+      catch (e) { $('sendBtn').disabled = false; const x = $('tErr'); x.textContent = L().eSave + e.message; x.classList.remove('hidden'); }
+    };
+  });
+}
+async function submit(id, w, daily, d, px) {
+  const a = { ...Object.fromEntries(FIXED.map(k => [k, !!(w.fx && w.fx[k])])), ...Object.fromEntries(DAILY.map(k => [k, !!daily[k]])) };
+  const r = { n: w.name, b: w.birth, co: w.company, tr: w.trade, p4: w.phone4 || '', dis: w.dis || '', a, lv: levelOf(a), wx: (day && day.wx) || '', at: TS(), lang };
+  if (px) r.px = px;
+  const p = `health/log/${d}/${id}`; await DB.set(p, r); return await DB.get(p) || { ...r, at: now() };
+}
+function showResult(r, d) {
+  show(() => { const t = L(), lv = r.lv || levelOf(r.a || {}), ic = lv === 'chk' ? '!' : '✓', hot = (day && (day.wx === 'adv' || day.wx === 'warn'));
+    const ch = r.chk ? `<div class="msg adm">${t.adm(esc(ACT[r.chk.act] || r.chk.act || ''), esc(r.chk.by || ''))}${r.chk.memo ? '<br>' + esc(r.chk.memo) : ''}</div>` : '';
+    return `<div class="res ${lv}"><div class="ic">${ic}</div><div class="tt">${esc(t.lvT[lv])}</div><div class="dt">${esc(t.at(d, hm(r.at)))}</div><div class="nm">${esc(r.co)} · ${esc(t.who(r.n))}</div></div>
+      ${ch}<div class="msg">${t.lvM[lv]}${lv !== 'ok' && hot ? '<br><b>' + esc(t.sensWx) + '</b>' : ''}</div>
+      <div class="msg" style="text-align:center;font-weight:700">${esc(t.show)}</div>
+      ${r.chk ? `<p class="note">${esc(t.locked)}</p>` : `<button type="button" class="sub" id="redo">${esc(t.redo)}</button>`}
+      <button type="button" class="sub" id="proxy">${esc(t.proxy)}</button>`; },
+  () => { const a = $('redo'); if (a) a.onclick = () => today_(true); $('proxy').onclick = () => team(); });
+}
+
+/* ── 3) 팀장 대리 입력: 휴대폰 없는 팀원을 이 휴대폰에 등록해 두고 매일 대신 답함(한국어 화면) ── */
+let teamList = {}, teamLog = {};
+async function team() {
+  const d = today();
+  teamList = await DB.get('health/team/' + uid) || {};
+  teamLog = {}; await Promise.all(Object.keys(teamList).map(async k => { teamLog[k] = await DB.get(`health/log/${d}/${uid}_${k}`); }));
+  show(() => { const LV = { ok: '작업 가능', sens: '민감군', chk: '확인 필요' };
+    const rows = Object.entries(teamList).sort((a, b) => (a[1].name || '').localeCompare(b[1].name || '', 'ko')).map(([k, w]) => { const r = teamLog[k];
+      return `<li><b>${esc(w.name)} <span style="font-weight:500;color:#667085;font-size:13px">${esc(w.trade)}</span></b>${r ? `<span class="st ${r.lv}">${LV[r.lv]}</span>` : '<span class="st no">미제출</span>'}<button type="button" data-tm="${k}">${r ? '보기' : '진단'}</button></li>`; }).join('');
+    return `<div class="card"><h1>팀원 대신 입력</h1><p class="sub">휴대폰이 없는 팀원에게 <b>문항을 읽어 주고</b> 본인 답을 그대로 누르세요. 처음 한 번 팀원을 등록하면 다음부터는 이름만 누르면 됩니다.</p>${wxHtml()}
+      <ul class="team">${rows || '<li style="color:#667085">등록한 팀원이 없습니다.</li>'}</ul>
+      <button type="button" class="main" id="tmAdd">+ 팀원 등록</button><button type="button" class="sub" id="tmBack">내 결과로 돌아가기</button></div>`; },
+  () => {
+    $('tmAdd').onclick = () => memberReg(); $('tmBack').onclick = () => today_();
+    $('view').querySelectorAll('[data-tm]').forEach(b => b.onclick = () => { const k = b.dataset.tm; teamLog[k] ? memberResult(k) : memberDaily(k); });
+  });
+}
+function memberReg(k) {
+  const w = k ? teamList[k] : { company: me.company, trade: me.trade };
+  form = { ...w }; ans = { ...((w && w.fx) || {}) };
+  show(() => { const inp = (f, l, type, extra) => `<label class="f" for="f_${f}">${l}</label><input type="${type}" id="f_${f}" value="${esc(form[f] || '')}" ${extra || ''}>`;
+    const kl = QT.ko, yn = FIXED.map(q => { const [a, b] = kl[q].split('|'); return `<div class="q" data-q="${q}"><div class="t"><b>${QS.indexOf(q) + 1}.</b>${esc(a)}${b ? `<small>${esc(b)}</small>` : ''}</div><div class="yn"><button type="button" class="y ${ans[q] === true ? 'on' : ''}" data-yn="${q}|1">예</button><button type="button" class="n ${ans[q] === false ? 'on' : ''}" data-yn="${q}|0">아니오</button></div></div>`; }).join('');
+    return `<form class="card" id="mReg"><h1>팀원 등록</h1>${inp('company', '소속', 'text', 'maxlength="40"')}${inp('trade', '공종', 'text', 'maxlength="30"')}${inp('name', '이름', 'text', 'maxlength="20"')}
+      ${inp('birth', '생년월일 (6자리)', 'tel', 'inputmode="numeric" maxlength="6" placeholder="예: 750315"')}${inp('phone4', '휴대폰 뒷자리 4자리 (없으면 비워 두세요)', 'tel', 'inputmode="numeric" maxlength="4"')}
+      ${inp('dis', '개인지병 (없으면 비워 두세요)', 'text', 'maxlength="40" placeholder="예: 고혈압, 당뇨"')}
+      <h2>평소 건강 상태</h2>${yn}
+      <div class="consent"><b>개인정보·민감정보(건강정보) 수집·이용 동의</b><br>· 수집 항목·목적·보유 기간은 본인 등록과 같습니다(한랭질환 예방, 2월 말 시즌 종료 후 3개월 이내 파기).
+        <label><input type="checkbox" id="c1"> <span>팀원에게 위 내용을 설명했고, <b>팀원 본인이 두 가지 모두 동의</b>했습니다</span></label></div>
+      <div id="regErr" class="err hidden"></div><button type="submit" class="main">저장</button><button type="button" class="sub" id="mBack">돌아가기</button></form>`; },
+  () => {
+    $('mBack').onclick = () => team();
+    $('mReg').onsubmit = async ev => {
+      ev.preventDefault(); keepInputs();
+      const x = { company: clean(form.company, 40), trade: clean(form.trade, 30), name: clean(form.name, 20), birth: String(form.birth || '').trim(), phone4: String(form.phone4 || '').trim(), dis: clean(form.dis, 40) };
+      const err = m => { const e = $('regErr'); e.textContent = m; e.classList.remove('hidden'); };
+      if (!x.company || !x.trade || !x.name) return err('소속·공종·이름을 입력해 주세요.');
+      if (!/^\d{6}$/.test(x.birth)) return err('생년월일 6자리를 숫자로 입력해 주세요.');
+      if (x.phone4 && !/^\d{4}$/.test(x.phone4)) return err('휴대폰 뒷자리는 숫자 4자리로 입력하거나 비워 두세요.');
+      if (missing(FIXED)) return err('모든 문항에 ‘예’ 또는 ‘아니오’를 눌러 주세요.');
+      if (!form.c1) return err('팀원 본인의 동의를 받아야 등록할 수 있습니다.');
+      x.fx = Object.fromEntries(FIXED.map(q => [q, ans[q]]));
+      const id = k || ('m' + Date.now().toString(36));
+      try { await DB.set(`health/team/${uid}/${id}`, { ...x, consentAt: TS(), by: me.name }); teamList[id] = x; memberDaily(id); } catch (e) { err('저장하지 못했습니다: ' + e.message); }
+    };
+  });
+}
+function memberDaily(k) {
+  const w = teamList[k], r = teamLog[k]; ans = r && r.a ? Object.fromEntries(DAILY.map(q => [q, r.a[q]])) : {};
+  show(() => { const kl = QT.ko, yn = DAILY.map(q => { const [a, b] = kl[q].split('|'); return `<div class="q" data-q="${q}"><div class="t"><b>${QS.indexOf(q) + 1}.</b>${esc(a)}${b ? `<small>${esc(b)}</small>` : ''}</div><div class="yn"><button type="button" class="y ${ans[q] === true ? 'on' : ''}" data-yn="${q}|1">예</button><button type="button" class="n ${ans[q] === false ? 'on' : ''}" data-yn="${q}|0">아니오</button></div></div>`; }).join('');
+    return `<div class="card"><h1>${esc(w.name)} 님 오늘 자가진단</h1><p class="sub">문항을 읽어 주고 <b>본인 답</b>을 누르세요.</p>${wxHtml()}${yn}
+      <div class="fixsum">평소 건강 상태: ${nYes(w.fx, FIXED) ? `<b>‘예’ ${nYes(w.fx, FIXED)}개</b> (한랭 민감군)` : '모두 ‘아니오’'} · <a href="#" id="mEdit">고치기</a></div>
+      <div id="tErr" class="err hidden"></div><button type="button" class="main" id="mSend">제출하기</button><button type="button" class="sub" id="mBack">돌아가기</button></div>`; },
+  () => {
+    $('mEdit').onclick = e => { e.preventDefault(); memberReg(k); }; $('mBack').onclick = () => team();
+    $('mSend').onclick = async () => {
+      if (missing(DAILY)) { const x = $('tErr'); x.textContent = '모든 문항에 답해 주세요.'; x.classList.remove('hidden'); return; }
+      $('mSend').disabled = true;
+      try { teamLog[k] = await submit(`${uid}_${k}`, w, ans, today(), me.name); memberResult(k); }
+      catch (e) { $('mSend').disabled = false; const x = $('tErr'); x.textContent = '저장하지 못했습니다: ' + e.message; x.classList.remove('hidden'); }
+    };
+  });
+}
+function memberResult(k) {
+  const r = teamLog[k], lv = r.lv, T0 = T.ko;
+  show(() => `<div class="res ${lv}"><div class="ic">${lv === 'chk' ? '!' : '✓'}</div><div class="tt">${esc(T0.lvT[lv])}</div><div class="dt">${esc(T0.at(today(), hm(r.at)))} · 대리 입력</div><div class="nm">${esc(r.co)} · ${esc(r.n)} 님</div></div>
+    ${r.chk ? `<div class="msg adm">${T0.adm(esc(ACT[r.chk.act] || r.chk.act || ''), esc(r.chk.by || ''))}${r.chk.memo ? '<br>' + esc(r.chk.memo) : ''}</div>` : ''}
+    <div class="msg">${T0.lvM[lv]}</div>${r.chk ? `<p class="note">${esc(T0.locked)}</p>` : '<button type="button" class="sub" id="mRedo">답을 고치기</button>'}<button type="button" class="main" id="mBack">팀원 목록</button>`,
+  () => { const a = $('mRedo'); if (a) a.onclick = () => memberDaily(k); $('mBack').onclick = () => team(); });
+}
+
+/* ── 시작 ── */
+try {
+  await Auth.init();
+  if (DB.online) {
+    const fa = firebase.auth();
+    if (!fa.currentUser) await fa.signInAnonymously();   // 이 휴대폰 = 익명 계정 하나(휴게실 QR과 같은 계정)
+    uid = fa.currentUser.uid;
+    off = (await firebase.database().ref('.info/serverTimeOffset').once('value')).val() || 0;
+  } else {   // 시험 모드(이 PC)
+    uid = localStorage.getItem(UIDK) || ('w' + Date.now().toString(36)); localStorage.setItem(UIDK, uid);
+  }
+  const saved = await DB.get('health/workers/' + uid);
+  if (saved && saved.name) { me = saved; saveW(saved); await today_(); } else showReg(loadW());
+} catch (e) {
+  show(() => `<div class="res err"><div class="ic">×</div><div class="tt">${esc(L().failT)}</div></div><div class="msg">${esc(e && e.message || e)}<br><br>${esc(L().failM)}</div>`);
+}
+})();
+</script>
+</body>
+</html>

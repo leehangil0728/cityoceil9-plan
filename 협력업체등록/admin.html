@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202612071104';
+window.APP_V='202612090934';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -22,7 +22,7 @@ window.APP_V='202612071104';
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시티오 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202612071104">
+<link rel="stylesheet" href="common.css?v=202612090934">
 <style>
 /* VOICE: 당사 안전관리자의 아침 점검판 — 누가 냈고 무엇이 확정·승인대기인지, 어디가 위험한지 한눈에
    IDEA: 현장 상황판(배치도 + 업체별 상태 표 + 승인함)
@@ -77,12 +77,13 @@ a.btn{display:inline-flex;align-items:center;gap:4px;padding:8px 14px;border:1px
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202612071104"></script>
-<script src="common.js?v=202612071104"></script>
-<script src="print.js?v=202612071104"></script>
-<script src="attach.js?v=202612071104"></script>
-<script src="rest-admin.js?v=202612071104"></script>
-<script src="isafety-admin.js?v=202612071104"></script>
+<script src="config.js?v=202612090934"></script>
+<script src="common.js?v=202612090934"></script>
+<script src="print.js?v=202612090934"></script>
+<script src="attach.js?v=202612090934"></script>
+<script src="rest-admin.js?v=202612090934"></script>
+<script src="health-admin.js?v=202612090934"></script>
+<script src="isafety-admin.js?v=202612090934"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, CHECKS, SURVEY, normDaily, normEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -97,7 +98,7 @@ let viewK = null, mapLost = 0;   // viewK: null(그 날짜 것) | 'base' | 전�
 const dK = f => SP.MapV.kOf(f.mapK, date), eK = f => SP.MapV.kOf(f.mapK, f.from);
 const fitTo = (sh, from) => sh.map(s => { if (s.t === 'line' && !(s.pts || []).length) return s; const r = SP.convShape(s, from, SP.MapV.k); if (!r) mapLost++; return r; }).filter(Boolean);
 { const Q = new URLSearchParams(location.search);   // 직접 작성 화면에서 돌아올 때: ?tab=reg&kind=equip&date=…
-  if (['day', 'reg', 'chk', 'chg', 'isafety', 'hi', 'rest', 'map', 'acct'].includes(Q.get('tab'))) tab = Q.get('tab');
+  if (['day', 'reg', 'chk', 'chg', 'isafety', 'hi', 'rest', 'health', 'map', 'acct'].includes(Q.get('tab'))) tab = Q.get('tab');
   if (/^\d{4}-\d{2}-\d{2}$/.test(Q.get('date') || '')) date = Q.get('date');
   if (Q.get('kind') === 'equip') regKind = 'equip';
   if (Q.get('sel')) sel = Q.get('sel');
@@ -172,14 +173,14 @@ function wxHtml() {
 function render() {
   if (!map) return;
   const n = Object.keys(pending).length, ni = ISafetyAdmin.badgeCount();
-  $('tabs').innerHTML = [['day', '일일 현황'], ['reg', '등록'], ['chk', '계획서 확인'], ['chg', '승인함' + (n ? `<span class="cnt">${n}</span>` : '')], ['isafety', 'PTW·작업계획서' + (ni ? `<span class="cnt" style="background:var(--red)">${ni}</span>` : '')], ['hi', '상등급 점검일지'], ['rest', '휴게관리'], ['map', '배치도 관리'], ['acct', '계정 관리']].map(([k, l]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('');
-  root.querySelector('main').classList.toggle('wide', tab === 'chk' || tab === 'acct' || tab === 'map' || tab === 'rest' || tab === 'isafety');   // 계획서 확인·계정 관리는 배치도 없이 넓게
+  $('tabs').innerHTML = [['day', '일일 현황'], ['reg', '등록'], ['chk', '계획서 확인'], ['chg', '승인함' + (n ? `<span class="cnt">${n}</span>` : '')], ['isafety', 'PTW·작업계획서' + (ni ? `<span class="cnt" style="background:var(--red)">${ni}</span>` : '')], ['hi', '상등급 점검일지'], ['rest', '휴게관리'], ['health', '건강 자가진단'], ['map', '배치도 관리'], ['acct', '계정 관리']].map(([k, l]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('');
+  root.querySelector('main').classList.toggle('wide', tab === 'chk' || tab === 'acct' || tab === 'map' || tab === 'rest' || tab === 'health' || tab === 'isafety');   // 계획서 확인·계정 관리는 배치도 없이 넓게
   $('daybar').innerHTML = ['day', 'reg', 'chk', 'hi', 'isafety'].includes(tab) ?`<button class="sm" data-d="-1" aria-label="전날">‹</button><input type="date" id="dDate" value="${date}"><button class="sm" data-d="1" aria-label="다음날">›</button><span class="mut">(${U.dow(date)})</span><button class="sm" data-d="0">내일</button>` : '';
   const dd = $('dDate'); if (dd) dd.onchange = e => { if (e.target.value) { date = e.target.value; sel = null; watchDay(); render(); } };
   $('filter').innerHTML = '';
   if (tab !== 'day') { const hl = document.querySelector('#map .hs-layer'); if (hl) hl.remove(); }   // 동·호 누르기는 일일 현황에서만
   mapLost = 0;
-  ({ day: renderDay, reg: renderReg, chk: renderChk, chg: renderChg, isafety: renderISafety, hi: renderHi, rest: renderRest, map: renderMapAdm, acct: renderAcct })[tab]();
+  ({ day: renderDay, reg: renderReg, chk: renderChk, chg: renderChg, isafety: renderISafety, hi: renderHi, rest: renderRest, health: renderHealth, map: renderMapAdm, acct: renderAcct })[tab]();
   // 배치도 고르기(그 날짜에 전경사진이 있을 때) · 다른 배치도에 그려서 못 옮긴 표시 안내
   const pk = SP.MapV.keyFor(date), ck = SP.MapV.k;
   $('mapKind').innerHTML = ['day', 'reg', 'chg', 'hi'].includes(tab) && (pk || ck !== 'base') ? `<span class="hint" style="margin:0;align-self:center">배치도:</span><button type="button" class="${ck !== 'base' ? 'on' : ''}" data-viewk="photo">전경사진</button><button type="button" class="${ck === 'base' ? 'on' : ''}" data-viewk="base">동 배치도</button>` : '';
@@ -595,6 +596,8 @@ function renderISafety() { map.render([]); $('legend').innerHTML = ''; $('mapTit
 
 /* ── 휴게관리: 근로자 휴게실 입·퇴실 QR 기록(rest-admin.js) ── */
 function renderRest() { map.render([]); $('legend').innerHTML = ''; $('mapTitle').textContent = ''; RestAdmin.render($('main'), { me, rerender: render, isOn: () => tab === 'rest' }); }
+/* ── 건강 자가진단: 근로자 작업 전 건강상태 자가진단 QR 제출(health-admin.js) ── */
+function renderHealth() { map.render([]); $('legend').innerHTML = ''; $('mapTitle').textContent = ''; HealthAdmin.render($('main'), { me, rerender: render, isOn: () => tab === 'health' }); }
 
 /* ── 계정 관리 ── */
 function renderAcct() {
@@ -661,6 +664,7 @@ async function uploadMap() {
 }
 async function onChange(e) {
   if (tab === 'rest' && await RestAdmin.change(e)) return;
+  if (tab === 'health') { try { if (await HealthAdmin.change(e)) return; } catch (x) { U.toast('처리 실패: ' + x.message); return; } }
   if (tab === 'isafety' && ISafetyAdmin.change(e)) return;
   const t = e.target;
   if (t.id === 'hiFile' && t.files[0]) {
@@ -693,6 +697,7 @@ async function onChange2(e) {
 async function onClick(e) {
   if (tab === 'isafety' && ISafetyAdmin.click(e, isCtx())) return;
   if (tab === 'rest') { try { if (await RestAdmin.click(e)) return; } catch (x) { U.toast('처리 실패: ' + x.message); return; } }
+  if (tab === 'health') { try { if (await HealthAdmin.click(e)) return; } catch (x) { U.toast('처리 실패: ' + x.message); return; } }
   const b = e.target.closest('button,[data-goreg],[data-goeq],tr[data-sel],tr[data-hisel],tr[data-ckdate],a[data-unz],.th'); if (!b) return; const d = b.dataset;
   try {
     if (d.regkind) { regKind = d.regkind; sel = null; render(); return; }
