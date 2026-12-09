@@ -53,8 +53,9 @@ function list() {
 
 function render(main, ctx) {
   me = ctx.me; rerender = ctx.rerender;
-  const sub = `<div class="chips" style="margin-bottom:10px">${[['day', '일일 현황'], ['range', '기간 내려받기'], ['qr', 'QR · 관리']].map(([k, l]) => `<button type="button" data-hview="${k}" class="${view === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const sub = `<div class="chips" style="margin-bottom:10px">${[['day', '근로자 자가진단'], ['cold', '업체 한파 체크리스트'], ['range', '기간 내려받기'], ['qr', 'QR · 관리']].map(([k, l]) => `<button type="button" data-hview="${k}" class="${view === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
   if (view === 'qr') { main.innerHTML = sub + qrHtml(); return; }
+  if (view === 'cold') { main.innerHTML = sub + coldHtml(); return; }
   if (view === 'range') { main.innerHTML = sub + rangeHtml(); return; }
   if (loadedD !== date && !loading) load();
   const all = Object.values(recs), cos = [...new Set(all.map(r => r.co).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
@@ -185,7 +186,98 @@ async function printQr() {
   w.document.close();
 }
 
+/* ── 업체 한파 체크리스트(첨부3, cold.html) ──
+   cold/{날짜}/{업체키}/{id: web|휴대폰 uid} = { co, by, pos, stage, temp, hum, c:{항목: true|false}, memo, via, at } */
+let cDate = today(), cRecs = {}, cCos = null, cLoaded = '', cLoading = false, cSel = null;
+async function cLoad(force) {
+  if (!force && cLoaded === cDate) return;
+  cLoading = true; rerender();
+  try { const [r, c] = await Promise.all([DB.get('cold/' + cDate), cCos ? cCos : DB.get('companies')]); cRecs = r || {}; cCos = c || {}; cLoaded = cDate; }
+  catch (e) { U.toast('불러오지 못했습니다: ' + e.message); }
+  cLoading = false; rerender();
+}
+const cMiss = r => COLD.keys(r.stage).filter(k => !(r.c || {})[k]);
+function cRows() {   // 업체마다 그날 낸 것(여러 개면 모두), 안 낸 업체는 한 줄
+  const rows = [];
+  const keys = new Set([...Object.keys(cCos || {}), ...Object.keys(cRecs)]);
+  [...keys].forEach(k => { const es = Object.entries(cRecs[k] || {}).map(([id, r]) => ({ ...r, id, k })).sort((a, b) => (b.at || 0) - (a.at || 0));
+    const name = ((cCos || {})[k] || {}).name || (es[0] || {}).co || k;
+    if (es.length) es.forEach(r => rows.push({ ...r, name })); else rows.push({ k, name, none: true }); });
+  return rows.sort((a, b) => (a.none ? 1 : 0) - (b.none ? 1 : 0) || a.name.localeCompare(b.name, 'ko') || (b.at || 0) - (a.at || 0));
+}
+function coldHtml() {
+  if (cLoaded !== cDate && !cLoading) cLoad();
+  const rows = cRows(), sent = new Set(rows.filter(r => !r.none).map(r => r.k)), nCo = Object.keys(cCos || {}).length;
+  const part = rows.filter(r => !r.none && cMiss(r).length).length;
+  const sel = rows.find(r => !r.none && `${r.k}|${r.id}` === cSel);
+  return `<div class="card"><h2>업체 한파 단계별 대응요령 체크리스트 <small>첨부3 · 협력업체가 플랫폼(‘한파 체크리스트’ 탭) 또는 QR로 하루 한 번 작성</small></h2>
+    <div class="g"><label>날짜<input type="date" id="cDate" value="${cDate}"></label></div>
+    <div class="chips sm" style="margin-top:8px"><button type="button" data-cd="${today()}" class="${cDate === today() ? 'on' : ''}">오늘</button><button type="button" data-cd="${U.addDays(today(), -1)}" class="${cDate === U.addDays(today(), -1) ? 'on' : ''}">어제</button></div>
+    <div class="btns" style="justify-content:flex-start"><button class="pri" data-cload="1">새로고침</button><button data-cprint="all">첨부3 양식으로 인쇄 (${rows.filter(r => !r.none).length}건)</button><button data-ccsv="1">기간 내려받기(CSV) — ‘기간 내려받기’의 날짜 사용</button><button data-cqr="1">체크리스트 QR 인쇄</button></div>
+    <p class="hint" style="margin:6px 0 0">· 관심 단계 6개는 늘 점검, 한파주의보·경보는 그날 업체가 고른 단계의 6개를 점검합니다. · 업체 기본값은 이 화면 ‘근로자 자가진단’에서 정한 그날 기상특보입니다. · QR 작성은 플랫폼에 등록된 업체명과 같을 때만 저장됩니다.</p></div>
+  <div class="kpis"><div class="kpi"><b>${sent.size}/${nCo}곳</b>제출 업체</div><div class="kpi"><b style="color:${nCo - sent.size ? 'var(--red)' : ''}">${Math.max(0, nCo - sent.size)}곳</b>미제출</div><div class="kpi"><b style="color:${part ? '#b54708' : ''}">${part}건</b>미이행 항목 있음</div></div>
+  ${cLoading ? '<div class="card"><p class="mut">불러오는 중…</p></div>' : ''}
+  <div class="card"><h2>${cDate} (${U.dow(cDate)}) <small>줄을 누르면 항목별 확인</small></h2><div style="overflow-x:auto"><table class="t" style="min-width:820px"><thead><tr><th>업체</th><th>제출</th><th>작성자</th><th>방법</th><th>특보 단계</th><th>온도/습도</th><th>이행</th><th>미이행 항목</th></tr></thead><tbody>
+    ${rows.map(r => { if (r.none) return `<tr><td><b>${U.esc(r.name)}</b></td><td colspan="7"><b style="color:var(--red)">미제출</b></td></tr>`;
+      const m = cMiss(r), all = COLD.keys(r.stage).length, key = `${r.k}|${r.id}`;
+      return `<tr class="click ${cSel === key ? 'sel' : ''}" data-csel="${U.esc(key)}"><td><b>${U.esc(r.name)}</b></td><td>${hm(r.at)}</td><td>${U.esc(r.by)}${r.pos ? ` <span class="mut sm">${U.esc(r.pos)}</span>` : ''}</td><td class="sm">${r.via === 'web' ? '플랫폼' : 'QR'}</td><td>${U.esc(COLD.WX[r.stage] || r.stage)}</td><td>${r.temp}℃${r.hum != null ? ' / ' + r.hum + '%' : ''}</td><td><b style="color:${m.length ? '#b54708' : '#11845b'}">${all - m.length}/${all}</b></td><td class="sm">${m.map(k => `[${COLD.stageOf(k)}] ${U.esc(COLD.label(k))}`).join('<br>')}</td></tr>`; }).join('') || `<tr><td colspan="8" class="empty">${cLoading ? '' : '등록된 업체가 없습니다.'}</td></tr>`}</tbody></table></div></div>
+  ${sel ? `<div class="card" id="cDetail"><h2>${U.esc(sel.name)} <small>${cDate} ${hm(sel.at)} · ${U.esc(sel.by)}${sel.pos ? ' (' + U.esc(sel.pos) + ')' : ''} · ${sel.via === 'web' ? '플랫폼' : 'QR'} 작성</small></h2>
+    <p style="margin:0 0 8px">한파특보: <b>${U.esc(COLD.WX[sel.stage])}</b> · 온도 ${sel.temp}℃${sel.hum != null ? ' · 습도 ' + sel.hum + '%' : ''}${sel.memo ? ` · 메모: ${U.esc(sel.memo)}` : ''}</p>
+    <table class="t"><thead><tr><th style="width:80px">단계</th><th>항목</th><th style="width:70px">이행</th></tr></thead><tbody>${COLD.keys(sel.stage).map(k => { const y = (sel.c || {})[k]; return `<tr style="${y ? '' : 'background:#fff7ed'}"><td class="sm">${COLD.stageOf(k)}</td><td>${U.esc(COLD.label(k))}</td><td><b style="color:${y ? '#11845b' : '#b54708'}">${y ? '✓' : '미이행'}</b></td></tr>`; }).join('')}</tbody></table>
+    <div class="btns" style="justify-content:flex-start"><button data-cprint="${U.esc(cSel)}">이 업체 첨부3 인쇄</button></div></div>` : ''}`;
+}
+function coldPrint(list) {
+  if (!list.length) { U.toast('인쇄할 제출 기록이 없습니다'); return; }
+  const w = window.open('', '_blank'); if (!w) { U.toast('팝업이 막혔습니다 — 이 사이트의 팝업을 허용해 주세요'); return; }
+  const e = U.esc, d = cDate.split('-'), box = on => on ? '■' : '□';
+  const page = r => `<section class="pg"><div class="hd"><span>첨부3. 한파 단계별 대응요령 체크리스트</span><small>${e(r.name)}</small></div>
+    <table><tr><th>작업일시</th><td>${d[0]}년 ${+d[1]}월 ${+d[2]}일 ${hm(r.at)}</td><th>온도/습도</th><td>${r.temp}℃${r.hum != null ? ' / ' + r.hum + '%' : ''}</td></tr>
+      <tr><th>한파특보<br>해당여부</th><td colspan="3">( ${r.stage === 'none' ? '✔' : ' '} ) 해당없음 &nbsp; / &nbsp; ( ${r.stage === 'adv' ? '✔' : ' '} ) 한파주의보 &nbsp; / &nbsp; ( ${r.stage === 'warn' ? '✔' : ' '} ) 한파경보</td></tr></table>
+    <table class="ck">${COLD.STAGES.map(s => { const on = s.k === 'base' || s.k === r.stage; return `<tr><th class="st ${s.k}">${s.t.replace('한파', '한파<br>')}<br>${box(on)}</th><td>${s.items.map(([k, t]) => `<div>${box(on && (r.c || {})[k])} ${e(t)}</div>`).join('')}</td></tr>`; }).join('')}</table>
+    <div class="ft">작성: ${e(r.by)}${r.pos ? ' (' + e(r.pos) + ')' : ''} · ${r.via === 'web' ? '협력업체 플랫폼' : 'QR'} 전자 제출${r.memo ? ' · 메모: ' + e(r.memo) : ''}</div></section>`;
+  w.document.write(`<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>한파 체크리스트 ${cDate}</title><style>
+    @page{size:A4;margin:12mm}body{margin:0;font-family:"Malgun Gothic",sans-serif;color:#111}
+    .bar{position:sticky;top:0;background:#1f2937;color:#fff;padding:10px 14px}.bar button{font-size:16px;padding:8px 18px;border-radius:8px;border:0;background:#2563eb;color:#fff}
+    .pg{break-after:page;page-break-after:always;padding:2mm}.pg:last-child{break-after:auto}
+    .hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #333;padding-bottom:3mm;margin-bottom:5mm}.hd span{font-size:21px;font-weight:700}.hd small{font-size:13px}
+    table{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:4mm}th,td{border:1px solid #555;padding:2.6mm 3mm;vertical-align:middle}th{background:#f1efe6;width:24mm;font-weight:600}
+    .ck td div{padding:1.4mm 0;line-height:1.45}.st{text-align:center;font-size:14px;-webkit-print-color-adjust:exact;print-color-adjust:exact}.st.adv{background:#fde7c8}.st.warn{background:#fbd5d1}
+    .ft{font-size:11px;color:#444}@media print{.bar{display:none}}</style></head><body><div class="bar"><button onclick="print()">인쇄하기</button> <span style="opacity:.8;font-size:13px;margin-left:8px">${cDate} · ${list.length}건 · A4 세로 한 업체 한 장</span></div>${list.map(page).join('')}</body></html>`);
+  w.document.close();
+}
+async function coldCsv() {
+  U.toast('불러오는 중…');
+  const ds = days(from, to), got = await Promise.all(ds.map(d => DB.get('cold/' + d))), cos = cCos || await DB.get('companies') || {};
+  const ALL = COLD.STAGES.flatMap(s => s.items.map(i => i[0]));
+  const rows = [['날짜', '업체', '제출시각', '작성자', '직책', '방법', '한파특보', '온도', '습도', '이행', '점검 항목 수', ...ALL.map(k => `[${COLD.stageOf(k)}] ${COLD.label(k)}`), '메모']];
+  ds.forEach((d, i) => Object.entries(got[i] || {}).forEach(([k, es]) => Object.values(es || {}).forEach(r => { const act = COLD.keys(r.stage), m = cMiss(r);
+    rows.push([d, (cos[k] || {}).name || r.co, hm(r.at), r.by, r.pos || '', r.via === 'web' ? '플랫폼' : 'QR', COLD.WX[r.stage] || r.stage, r.temp, r.hum == null ? '' : r.hum, act.length - m.length, act.length, ...ALL.map(x => act.includes(x) ? ((r.c || {})[x] ? '○' : '×') : '-'), r.memo || '']); })));
+  save(rows, `한파체크리스트_${from}~${to}.csv`);
+}
+async function printColdQr() {
+  const w = window.open('', '_blank'); if (!w) { U.toast('팝업이 막혔습니다 — 이 사이트의 팝업을 허용해 주세요'); return; }
+  w.document.write('<p style="font-family:sans-serif;padding:20px">QR을 만드는 중…</p>');
+  try { await loadQrLib(); } catch (x) { w.document.body.innerHTML = `<p style="font-family:sans-serif;padding:20px;color:#b42318">${U.esc(x.message)}</p>`; return; }
+  const url = new URL('cold.html', location.href).href, d = document.createElement('div'); new QRCode(d, { text: url, width: 520, height: 520, correctLevel: QRCode.CorrectLevel.M });
+  const c = d.querySelector('canvas'), png = c ? c.toDataURL('image/png') : d.querySelector('img').src;
+  w.document.open();
+  w.document.write(`<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>한파 체크리스트 QR</title><style>@page{size:A4;margin:12mm}body{margin:0;font-family:"Malgun Gothic",sans-serif;text-align:center;color:#1d2433}
+    .bar{background:#1f2937;color:#fff;padding:10px;text-align:left}.bar button{font-size:16px;padding:8px 18px;border-radius:8px;border:0;background:#2563eb;color:#fff}
+    h1{font-size:30px;margin:10mm 0 2mm}h2{font-size:18px;color:#475467;margin:0 0 6mm;font-weight:600}img{width:110mm;border:2px solid #1d2433;border-radius:4mm;padding:3mm;image-rendering:pixelated}
+    .say{margin:6mm auto 0;max-width:170mm;border:3px solid #2563eb;border-radius:4mm;padding:4mm 6mm;font-size:16px;line-height:1.6;text-align:left}@media print{.bar{display:none}}</style></head><body>
+    <div class="bar"><button onclick="print()">인쇄하기</button></div><h1>한파 단계별 대응요령 체크리스트</h1><h2>협력업체 작성용 · 첨부3 · 하루 한 번</h2><img src="${png}" alt="">
+    <div class="say"><b>협력업체 현장 책임자는 매일 작업 시작 전 QR을 찍고 체크리스트를 제출해 주세요.</b><br>· 처음 한 번 업체명(플랫폼 등록 이름 그대로)과 작성자만 입력하면 됩니다.<br>· 협력업체 플랫폼에 로그인해 ‘한파 체크리스트’ 탭에서 써도 같습니다.<br>· 하지 못한 조치는 비워 두고 메모에 사유를 적어 주세요.</div></body></html>`);
+  w.document.close();
+}
+
 async function click(e) {
+  { const b0 = e.target.closest('button,tr[data-csel]'); const d0 = b0 ? b0.dataset : {};
+    if (d0.cd) { cDate = d0.cd; cSel = null; cLoad(true); return true; }
+    if (d0.cload) { cCos = null; await cLoad(true); return true; }
+    if (d0.csel) { cSel = cSel === d0.csel ? null : d0.csel; rerender(); if (cSel) { const x = document.getElementById('cDetail'); if (x) x.scrollIntoView({ block: 'start', behavior: 'smooth' }); } return true; }
+    if (d0.cprint) { const rows = cRows().filter(r => !r.none); coldPrint(d0.cprint === 'all' ? rows : rows.filter(r => `${r.k}|${r.id}` === d0.cprint)); return true; }
+    if (d0.ccsv) { await coldCsv(); return true; }
+    if (d0.cqr) { await printColdQr(); return true; } }
   const b = e.target.closest('button,tr[data-hsel],tr[data-hco],.kpi[data-hlv]'); if (!b) return false; const d = b.dataset;
   if (d.hview) { view = d.hview; rerender(); return true; }
   if (d.hd) { date = d.hd; sel = null; load(true); return true; }
@@ -208,6 +300,7 @@ async function click(e) {
 }
 async function change(e) {
   const t = e.target;
+  if (t.id === 'cDate') { if (t.value) { cDate = t.value; cSel = null; cLoad(true); } return true; }
   if (t.id === 'hDate') { if (t.value) { date = t.value; sel = null; load(true); } return true; }
   if (t.id === 'hWx') { const v = t.value; await DB.set('health/day/' + date, v ? { wx: v, etc: v === 'etc' ? ((dayInfo && dayInfo.etc) || '') : null, by: me.name || '', at: Date.now() } : null); dayInfo = v ? { ...(dayInfo || {}), wx: v } : null; U.toast(v ? `${date} 기상특보: ${WX[v]}` : '기상특보를 지웠습니다'); rerender(); return true; }
   if (t.id === 'hWxEtc') { await DB.set(`health/day/${date}/etc`, t.value.trim().slice(0, 30) || null); dayInfo = { ...(dayInfo || {}), etc: t.value.trim() }; return true; }

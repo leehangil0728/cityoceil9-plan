@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202612091006';
+window.APP_V='202612091054';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -22,7 +22,7 @@ window.APP_V='202612091006';
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시티오 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202612091006">
+<link rel="stylesheet" href="common.css?v=202612091054">
 <style>
 /* VOICE: 당사 안전관리자의 아침 점검판 — 누가 냈고 무엇이 확정·승인대기인지, 어디가 위험한지 한눈에
    IDEA: 현장 상황판(배치도 + 업체별 상태 표 + 승인함)
@@ -77,13 +77,14 @@ a.btn{display:inline-flex;align-items:center;gap:4px;padding:8px 14px;border:1px
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202612091006"></script>
-<script src="common.js?v=202612091006"></script>
-<script src="print.js?v=202612091006"></script>
-<script src="attach.js?v=202612091006"></script>
-<script src="rest-admin.js?v=202612091006"></script>
-<script src="health-admin.js?v=202612091006"></script>
-<script src="isafety-admin.js?v=202612091006"></script>
+<script src="config.js?v=202612091054"></script>
+<script src="common.js?v=202612091054"></script>
+<script src="print.js?v=202612091054"></script>
+<script src="attach.js?v=202612091054"></script>
+<script src="rest-admin.js?v=202612091054"></script>
+<script src="cold-items.js?v=202612091054"></script>
+<script src="health-admin.js?v=202612091054"></script>
+<script src="isafety-admin.js?v=202612091054"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, CHECKS, SURVEY, normDaily, normEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -173,7 +174,7 @@ function wxHtml() {
 function render() {
   if (!map) return;
   const n = Object.keys(pending).length, ni = ISafetyAdmin.badgeCount();
-  $('tabs').innerHTML = [['day', '일일 현황'], ['reg', '등록'], ['chk', '계획서 확인'], ['chg', '승인함' + (n ? `<span class="cnt">${n}</span>` : '')], ['isafety', 'PTW·작업계획서' + (ni ? `<span class="cnt" style="background:var(--red)">${ni}</span>` : '')], ['hi', '상등급 점검일지'], ['rest', '휴게관리'], ['health', '건강 자가진단'], ['map', '배치도 관리'], ['acct', '계정 관리']].map(([k, l]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('');
+  $('tabs').innerHTML = [['day', '일일 현황'], ['reg', '등록'], ['chk', '계획서 확인'], ['chg', '승인함' + (n ? `<span class="cnt">${n}</span>` : '')], ['isafety', 'PTW·작업계획서' + (ni ? `<span class="cnt" style="background:var(--red)">${ni}</span>` : '')], ['hi', '상등급 점검일지'], ['rest', '휴게관리'], ['health', '한파·건강'], ['map', '배치도 관리'], ['acct', '계정 관리']].map(([k, l]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('');
   root.querySelector('main').classList.toggle('wide', tab === 'chk' || tab === 'acct' || tab === 'map' || tab === 'rest' || tab === 'health' || tab === 'isafety');   // 계획서 확인·계정 관리는 배치도 없이 넓게
   $('daybar').innerHTML = ['day', 'reg', 'chk', 'hi', 'isafety'].includes(tab) ?`<button class="sm" data-d="-1" aria-label="전날">‹</button><input type="date" id="dDate" value="${date}"><button class="sm" data-d="1" aria-label="다음날">›</button><span class="mut">(${U.dow(date)})</span><button class="sm" data-d="0">내일</button>` : '';
   const dd = $('dDate'); if (dd) dd.onchange = e => { if (e.target.value) { date = e.target.value; sel = null; watchDay(); render(); } };

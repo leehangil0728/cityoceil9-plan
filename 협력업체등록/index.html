@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202612091006';
+window.APP_V='202612091054';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -22,7 +22,7 @@ window.APP_V='202612091006';
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시티오 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202612091006">
+<link rel="stylesheet" href="common.css?v=202612091054">
 <style>
 /* VOICE: 협력업체가 휴대폰으로 빠르게 — 종이 양식 순서 그대로, 반복은 버튼 하나로
    IDEA: 명일 안전작업계획서·작업(변경)계획서 결재판
@@ -53,10 +53,10 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;p
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202612091006"></script>
-<script src="common.js?v=202612091006"></script>
-<script src="print.js?v=202612091006"></script>
-<script src="attach.js?v=202612091006"></script>
+<script src="config.js?v=202612091054"></script>
+<script src="common.js?v=202612091054"></script>
+<script src="print.js?v=202612091054"></script>
+<script src="attach.js?v=202612091054"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -75,12 +75,12 @@ function shell() {
     document.title = `${C.appName} · 당사 직접 수정 · ${me.name}`;
   } else { SP.headerWho(me); $('subT').textContent = '협력업체 · ' + me.name; document.title = C.appName + ' · ' + me.name; }
   root.innerHTML = `${admin ? `<div class="adminbar">당사 직접 수정 — ${U.esc(me.name)} · 고친 뒤 아래 ‘당사 수정 저장’을 누르면 기록이 남습니다</div>` : ''}
-    <nav class="tabs"><button data-tab="daily">명일 안전작업계획서</button><button data-tab="equip">작업(변경)계획서</button>${admin ? '' : '<button data-tab="hist">제출 내역</button>'}</nav>
+    <nav class="tabs"><button data-tab="daily">명일 안전작업계획서</button><button data-tab="equip">작업(변경)계획서</button>${admin ? '' : '<button data-tab="hist">제출 내역</button><button data-tab="cold">한파 체크리스트</button>'}</nav>
     <div class="daybar" id="daybar"></div>
     <main><section id="form"></section><aside class="side"><div class="card"><h2>배치도 <small id="mapTitle"></small></h2><div class="chips sm mapk" id="mapKind"></div><div id="map"></div><div class="maptools" id="tools"></div><p class="hint" id="hint"></p><div id="attRef"></div></div></aside></main>
     <div class="bar" id="bar"></div>`;
   map = MapView($('map'), { onChange: () => { autosave(); render(); } });
-  root.querySelector('.tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; act = null; showMiss = false; open(); } };
+  root.querySelector('.tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b && b.dataset.tab === 'cold') { flushSave(); location.href = 'cold.html'; return; } if (b) { tab = b.dataset.tab; act = null; showMiss = false; open(); } };
   bindForm();
   if (!admin) DB.watch('prefs/' + me.key + '/fav', v => { favs = v || {}; });
   Risk.watch(() => { if (form) render(); });

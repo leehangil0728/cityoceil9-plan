@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<script>/* 새 버전 확인 */
+window.APP_V='202612091054';
+(function(){
+  fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
+    if(!j||!j.v||j.v===window.APP_V) return;
+    var k='swp_reload_'+j.v; if(sessionStorage.getItem(k)) return; sessionStorage.setItem(k,'1');
+    return fetch(location.href,{cache:'reload'}).then(function(){location.reload();},function(){location.reload();});
+  }).catch(function(){});
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한파 단계별 대응요령 체크리스트 · 시티오 Safety Work Plan</title>
+<style>
+/* 첨부3 「한파 단계별 대응요령 체크리스트」 — 협력업체가 하루 한 번 작성
+   ① 협력업체 플랫폼에 로그인한 상태로 열면 그 업체로 바로 작성(플랫폼 ‘한파 체크리스트’ 탭)
+   ② 로그인 없이 QR로 열면 업체명·작성자를 처음 한 번 입력(이 휴대폰에 기억) */
+*{box-sizing:border-box}
+body{margin:0;font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif;background:#f2f4f7;color:#1d2433}
+.wrap{max-width:560px;margin:0 auto;padding:14px 14px 40px}
+.brand{text-align:center;font-size:13px;color:#667085;font-weight:700}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;color:#475467;margin-top:6px}
+.top a{color:#2563eb;font-weight:700;text-decoration:none}
+.card{background:#fff;border-radius:16px;padding:18px 16px;margin-top:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.hidden{display:none!important}
+h1{font-size:21px;margin:0 0 6px}
+p.sub{margin:0 0 12px;color:#5b6475;font-size:14.5px;line-height:1.5}
+label.f{display:block;font-weight:600;font-size:15px;margin:12px 0 6px}
+input[type=text],input[type=tel],input[type=date],input[type=number]{width:100%;font-size:17px;padding:12px;border:1.5px solid #cfd5df;border-radius:10px;background:#fff}
+input:focus{outline:none;border-color:#2563eb}
+.row{display:flex;gap:10px}.row>div{flex:1}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;font-size:16px;font-weight:800;padding:12px 4px;border-radius:12px;border:2px solid #cfd5df;background:#fff;color:#1d2433}
+.seg button.on[data-wx=none]{background:#1d2433;border-color:#1d2433;color:#fff}
+.seg button.on[data-wx=adv]{background:#d97706;border-color:#d97706;color:#fff}
+.seg button.on[data-wx=warn]{background:#dc2626;border-color:#dc2626;color:#fff}
+.hint{font-size:13px;color:#667085;margin:6px 0 0;line-height:1.5}
+.stage{margin-top:16px;border:1.5px solid #e4e7ec;border-radius:12px;overflow:hidden}
+.stage h2{margin:0;font-size:16px;padding:10px 12px;background:#f6f8fb;display:flex;justify-content:space-between;align-items:center}
+.stage h2 small{font-size:12.5px;color:#667085;font-weight:600}
+.stage.adv h2{background:#fff4e0;color:#b54708}.stage.warn h2{background:#fdecea;color:#b42318}
+.stage.off{opacity:.45}.stage.off .it{pointer-events:none}
+.it{display:flex;gap:10px;align-items:flex-start;padding:12px;border-top:1px solid #eef0f4;font-size:15.5px;line-height:1.45;cursor:pointer}
+.it .bx{flex:none;width:28px;height:28px;border:2px solid #98a2b3;border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:800;color:#fff;margin-top:-1px}
+.it.on .bx{background:#16a34a;border-color:#16a34a}
+.allbtn{border:0;background:none;color:#2563eb;font-weight:700;font-size:13px;padding:0}
+textarea{width:100%;font-size:15px;padding:10px;border:1.5px solid #cfd5df;border-radius:10px;min-height:64px;font-family:inherit}
+button.main{width:100%;margin-top:18px;font-size:19px;font-weight:700;padding:16px;border:0;border-radius:12px;background:#2563eb;color:#fff}
+button.main:disabled{opacity:.5}
+button.sub{width:100%;margin-top:10px;font-size:16px;font-weight:700;padding:13px;border:1.5px solid #cfd5df;border-radius:12px;background:#fff;color:#1d2433}
+.err{color:#dc2626;font-weight:600;margin-top:12px;font-size:15px}
+.center{text-align:center}
+.spinner{width:44px;height:44px;border:4px solid #dbe2ec;border-top-color:#2563eb;border-radius:50%;margin:16px auto;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.res{border-radius:16px;padding:22px 16px 18px;color:#fff;text-align:center}
+.res.ok{background:#16a34a}.res.part{background:#d97706}.res.err{background:#667085}
+.res .ic{font-size:48px;line-height:1;font-weight:800}.res .tt{font-size:25px;font-weight:800;margin:8px 0 4px}.res .dt{font-size:16px;opacity:.95}
+.miss{margin-top:12px;background:#fff7ed;border-radius:10px;padding:12px;font-size:14.5px;line-height:1.55}
+.miss b{color:#b54708}
+.note{margin-top:14px;font-size:13px;color:#5b6475;text-align:center;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">시티오 Safety Work Plan · 한파 단계별 대응요령 체크리스트</div>
+  <div class="top" id="top"></div>
+  <div id="loading" class="card center"><div class="spinner"></div><p class="sub" style="margin:0">불러오는 중입니다...</p></div>
+  <div id="view" class="hidden"></div>
+  <p class="note">협력업체가 하루 한 번 작성합니다 · 당사 안전·보건관리자가 확인합니다</p>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+<script src="config.js?v=202612091054"></script>
+<script src="common.js?v=202612091054"></script>
+<script src="cold-items.js?v=202612091054"></script>
+<script>
+/* 저장 위치: cold/{날짜}/{업체키}/{id} = { by, pos, stage, temp, hum, c:{항목키: true|false}, memo, at(서버 시각), via: web|qr, co }
+   id = 'web'(업체 계정으로 로그인해 작성) 또는 휴대폰 익명 계정 uid(QR) — 같은 날 다시 내면 고쳐 씀
+   QR 작성은 ‘등록된 업체명’일 때만 저장됨(규칙이 companies/{업체키}를 확인) */
+(async () => {
+const { C, U, DB, Auth } = SP, S = window.COLD;
+const $ = id => document.getElementById(id), esc = U.esc;
+const KEY = 'cold_writer_v1', SITE = { lat: 37.457, lon: 126.643 };
+let uid = null, off = 0, mode = 'qr', me = null, who = null, cur = null, f = null, redraw = null;
+const TS = () => DB.online ? firebase.database.ServerValue.TIMESTAMP : Date.now();
+const net = on => { if (!DB.online || mode !== 'qr') return; try { const db = firebase.database(); on ? db.goOnline() : db.goOffline(); } catch (e) {} };   // QR은 결과 화면에서 연결을 끊음(동시 접속 100개)
+const now = () => Date.now() + off;
+const kst = t => new Date(t + 9 * 3600000).toISOString();
+const today = () => kst(now()).slice(0, 10), hm = t => t ? kst(t).slice(11, 16) : '';
+const loadW = () => { try { return JSON.parse(localStorage.getItem(KEY)) || null; } catch (e) { return null; } };
+const clean = (v, n) => String(v || '').trim().replace(/^[=+\-@]+/, '').replace(/\s+/g, ' ').slice(0, n);
+const path = () => `cold/${f.date}/${who.coKey}/${mode === 'web' ? 'web' : uid}`;
+function show(html, after) { $('loading').classList.add('hidden'); const v = $('view'); v.classList.remove('hidden'); redraw = () => { v.innerHTML = html(); if (after) after(); }; redraw(); scrollTo(0, 0); }
+function topBar() {
+  $('top').innerHTML = mode === 'web' ? `<span>${esc(who.co)} · 플랫폼 로그인</span><a href="index.html">← 계획서 화면</a>`
+    : who ? `<span>${esc(who.co)} · ${esc(who.by)}</span><a href="#" id="chgW">작성자 바꾸기</a>` : '';
+  const a = $('chgW'); if (a) a.onclick = e => { e.preventDefault(); writer(who); };
+}
+
+/* ── QR: 업체명·작성자(처음 한 번) ── */
+function writer(prev) {
+  prev = prev || {};
+  show(() => `<form class="card" id="wf"><h1>작성자 등록</h1><p class="sub">처음 한 번만 입력하면 이 휴대폰에 기억됩니다.<br>업체명은 <b>협력업체 플랫폼에 등록된 이름 그대로</b> 써 주세요.</p>
+    <label class="f" for="w_co">협력업체명</label><input type="text" id="w_co" list="coList" maxlength="40" value="${esc(prev.co || '')}"><datalist id="coList">${(C.companies || []).map(c => `<option value="${esc(c)}">`).join('')}</datalist>
+    <label class="f" for="w_by">작성자 이름</label><input type="text" id="w_by" maxlength="20" value="${esc(prev.by || '')}">
+    <label class="f" for="w_pos">직책 (선택)</label><input type="text" id="w_pos" maxlength="20" placeholder="예: 현장소장, 안전관리자, 반장" value="${esc(prev.pos || '')}">
+    <div id="wErr" class="err hidden"></div><button type="submit" class="main">다음</button></form>`,
+  () => { $('wf').onsubmit = async e => {
+    e.preventDefault(); const co = clean($('w_co').value, 40), by = clean($('w_by').value, 20), pos = clean($('w_pos').value, 20);
+    const err = m => { const x = $('wErr'); x.textContent = m; x.classList.remove('hidden'); };
+    if (!co) return err('협력업체명을 입력해 주세요.'); if (!by) return err('작성자 이름을 입력해 주세요.');
+    who = { co, coKey: U.coKey(co), by, pos }; try { localStorage.setItem(KEY, JSON.stringify(who)); } catch (x) {}
+    topBar(); await form();
+  }; });
+}
+
+/* ── 체크리스트 ── */
+async function form(d) {
+  net(true);
+  $('loading').classList.remove('hidden'); $('view').classList.add('hidden');
+  const date = d || today();
+  f = { date }; const [saved, day] = await Promise.all([DB.get(path()), DB.get('health/day/' + date)]);
+  cur = saved;
+  const wx0 = day && ['none', 'adv', 'warn'].includes(day.wx) ? day.wx : 'none';
+  const by0 = mode === 'web' ? (localStorage.getItem('cold_web_by_' + who.coKey) || '') : who.by;
+  f = saved ? { date, stage: saved.stage, temp: saved.temp, hum: saved.hum == null ? '' : saved.hum, c: { ...(saved.c || {}) }, memo: saved.memo || '', by: saved.by } : { date, stage: wx0, temp: '', hum: '', c: {}, memo: '', by: by0 };
+  f.wxNote = day && day.wx ? `당사 안내: ${S.WX[day.wx] || (day.wx === 'etc' ? '기타' : day.wx)}` : '당사 안내 전';
+  if (!saved && date === today()) loadWx();
+  render();
+}
+async function loadWx() {   // 지금 현장 기온·습도(Open-Meteo) — 고칠 수 있음
+  try { const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${SITE.lat}&longitude=${SITE.lon}&current=temperature_2m,relative_humidity_2m&timezone=Asia%2FSeoul`); const j = await r.json();
+    if (f.temp === '' && j.current) { f.temp = Math.round(j.current.temperature_2m * 10) / 10; f.hum = Math.round(j.current.relative_humidity_2m); f.auto = true; render(); } } catch (e) {}
+}
+function keep() { const g = id => $(id) ? $(id).value : undefined; if ($('c_temp')) { f.temp = g('c_temp'); f.hum = g('c_hum'); f.memo = g('c_memo'); } if ($('c_by')) f.by = g('c_by'); }
+function render() {
+  show(() => { const act = new Set(S.keys(f.stage));
+    return `<div class="card"><h1>한파 단계별 대응요령 체크리스트</h1><p class="sub">오늘 한 조치에 체크하세요. 하지 못한 항목은 비워 두고 아래 메모에 사유를 적어 주세요.</p>
+      <div class="row"><div><label class="f" for="c_date">작업일</label><input type="date" id="c_date" value="${f.date}" max="${today()}"></div>${mode === 'web' ? `<div><label class="f" for="c_by">작성자</label><input type="text" id="c_by" maxlength="20" value="${esc(f.by || '')}" placeholder="이름"></div>` : ''}</div>
+      <div class="row"><div><label class="f" for="c_temp">온도 (℃)</label><input type="number" id="c_temp" step="0.1" inputmode="decimal" value="${esc(f.temp)}"></div><div><label class="f" for="c_hum">습도 (%)</label><input type="number" id="c_hum" inputmode="numeric" value="${esc(f.hum)}"></div></div>
+      ${f.auto ? '<p class="hint">· 온도·습도는 지금 현장 날씨로 채웠습니다. 현장에서 잰 값이 있으면 고쳐 주세요.</p>' : ''}
+      <label class="f">한파특보 해당여부 <span style="font-weight:500;color:#667085;font-size:13px">(${esc(f.wxNote)})</span></label>
+      <div class="seg">${Object.entries(S.WX).map(([k, t]) => `<button type="button" data-wx="${k}" class="${f.stage === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+      ${S.STAGES.map(s => { const on = s.k === 'base' || s.k === f.stage, n = s.items.filter(([k]) => f.c[k]).length;
+        return `<div class="stage ${s.k} ${on ? '' : 'off'}"><h2>${s.t}${s.k === 'base' ? ' <small>늘 점검</small>' : on ? ` <small>${n}/${s.items.length} · <button type="button" class="allbtn" data-all="${s.k}">모두 체크</button></small>` : ' <small>오늘 해당 없음</small>'}</h2>
+          ${s.items.map(([k, t]) => `<div class="it ${on && f.c[k] ? 'on' : ''}" data-it="${k}"><span class="bx">${on && f.c[k] ? '✓' : ''}</span><span>${esc(t)}</span></div>`).join('')}</div>`; }).join('')}
+      <label class="f" for="c_memo">메모 (선택)</label><textarea id="c_memo" maxlength="300" placeholder="예: 휴게공간 난방기 수리 중 — 12/10 완료 예정">${esc(f.memo)}</textarea>
+      <div id="cErr" class="err hidden"></div><button type="button" class="main" id="cSend">${cur ? '고쳐서 다시 제출' : '제출하기'}</button></div>`; },
+  () => {
+    $('view').querySelectorAll('[data-wx]').forEach(b => b.onclick = () => { keep(); f.stage = b.dataset.wx; render(); });
+    $('view').querySelectorAll('[data-it]').forEach(el => el.onclick = () => { const k = el.dataset.it; f.c[k] = !f.c[k]; el.classList.toggle('on', f.c[k]); el.querySelector('.bx').textContent = f.c[k] ? '✓' : ''; });
+    $('view').querySelectorAll('[data-all]').forEach(b => b.onclick = e => { e.stopPropagation(); keep(); S.STAGES.find(s => s.k === b.dataset.all).items.forEach(([k]) => f.c[k] = true); render(); });
+    $('c_date').onchange = e => { if (e.target.value) form(e.target.value); };
+    $('cSend').onclick = submit;
+  });
+}
+async function submit() {
+  keep();
+  const err = m => { const x = $('cErr'); x.textContent = m; x.classList.remove('hidden'); };
+  const t = f.temp === '' ? null : Number(f.temp), h = f.hum === '' ? null : Number(f.hum);
+  if (t == null || !isFinite(t) || t < -40 || t > 40) return err('온도를 입력해 주세요. (예: -5.2)');
+  if (h != null && (!isFinite(h) || h < 0 || h > 100)) return err('습도는 0~100 사이 숫자로 입력해 주세요.');
+  const by = mode === 'web' ? clean(f.by, 20) : who.by;
+  if (!by) return err('작성자 이름을 입력해 주세요.');
+  if (mode === 'web') try { localStorage.setItem('cold_web_by_' + who.coKey, by); } catch (x) {}
+  const keys = S.keys(f.stage), c = Object.fromEntries(keys.map(k => [k, !!f.c[k]]));
+  const rec = { co: who.co, by, pos: who.pos || '', stage: f.stage, temp: t, hum: h, c, memo: clean(f.memo, 300), via: mode, at: TS() };
+  $('cSend').disabled = true;
+  try { await DB.set(path(), rec); cur = await DB.get(path()) || { ...rec, at: now() }; done(); }
+  catch (e) { $('cSend').disabled = false; err(/permission|PERMISSION/i.test(e.message) ? '저장할 수 없습니다 — 업체명이 플랫폼에 등록된 이름과 같은지 확인해 주세요(위 ‘작성자 바꾸기’).' : '저장하지 못했습니다: ' + e.message); }
+}
+function done() {
+  const keys = S.keys(cur.stage), miss = keys.filter(k => !(cur.c || {})[k]), ok = !miss.length;
+  show(() => `<div class="res ${ok ? 'ok' : 'part'}"><div class="ic">${ok ? '✓' : '!'}</div><div class="tt">${ok ? '제출 완료' : `제출 완료 · 미이행 ${miss.length}개`}</div>
+      <div class="dt">${f.date} ${hm(cur.at)} · ${esc(S.WX[cur.stage])} · ${cur.temp}℃${cur.hum != null ? ' / ' + cur.hum + '%' : ''}</div><div class="dt">${esc(cur.co)} · ${esc(cur.by)}</div></div>
+    ${miss.length ? `<div class="miss"><b>체크하지 않은 항목</b><br>${miss.map(k => `· [${S.stageOf(k)}] ${esc(S.label(k))}`).join('<br>')}${cur.memo ? `<br><br>메모: ${esc(cur.memo)}` : ''}</div>` : ''}
+    <button type="button" class="sub" id="again">고치기</button>`,
+  () => { $('again').onclick = () => form(f.date); net(false); });
+}
+
+/* ── 시작 ── */
+try {
+  await Auth.init();
+  const r = await Auth.resume();
+  if (r && r.kind === 'co' && !r.mustChange) {   // 협력업체 플랫폼에 로그인한 상태
+    mode = 'web'; me = r; who = { co: r.name, coKey: r.key, by: '', pos: '' };
+  } else {
+    if (DB.online) { const fa = firebase.auth(); if (!fa.currentUser) await fa.signInAnonymously(); uid = fa.currentUser.uid; off = (await firebase.database().ref('.info/serverTimeOffset').once('value')).val() || 0; }
+    else { uid = localStorage.getItem('rest_uid_v1') || ('w' + Date.now().toString(36)); localStorage.setItem('rest_uid_v1', uid); }
+    who = loadW();
+  }
+  topBar();
+  if (!who) writer(); else await form();
+} catch (e) {
+  show(() => `<div class="res err"><div class="ic">×</div><div class="tt">열지 못했습니다</div></div><div class="miss">${esc(e && e.message || e)}<br><br>잠시 후 다시 열어 주세요.</div>`);
+}
+})();
+</script>
+</body>
+</html>
