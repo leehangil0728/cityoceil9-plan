@@ -49,12 +49,23 @@ async function xlsxPage(zip, sheetPath, values, opt = {}) {
   const colW = {}; ch(c1(W, 'cols'), 'col').forEach(c => { for (let i = +c.getAttribute('min'); i <= Math.min(+c.getAttribute('max'), 200); i++) colW[i] = c.getAttribute('hidden') === '1' ? 0 : +at(c, 'width', defW); });
   const num = ref => ref.replace(/\d+/g, '').split('').reduce((n, x) => n * 26 + x.charCodeAt(0) - 64, 0), rown = ref => +ref.replace(/\D+/g, '');
   const L = n => { let s = ''; while (n) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = (n - m - 1) / 26; } return s; };
-  const rows = {}, cells = {};
+  const tx = s => s && opt.text ? opt.text(s) : s;   // 양식 고정 글 바꾸기(SP.FormText)
+  let rows = {}, cells = {};
   ch(c1(W, 'sheetData'), 'row').forEach(r => {
     const rn = +r.getAttribute('r'); rows[rn] = { ht: r.getAttribute('hidden') === '1' ? 0 : +at(r, 'ht', defH), s: r.getAttribute('s') };
     ch(r, 'c').forEach(c => { const t = c.getAttribute('t'), v = c1(c, 'v'); let txt = ''; if (t === 's' && v) txt = strs[+v.textContent] || ''; else if (t === 'inlineStr') txt = deep(c, 't').map(x => x.textContent).join(''); else if (v) txt = v.textContent; cells[c.getAttribute('r')] = { s: c.getAttribute('s'), txt }; });
   });
-  const merges = deep(W, 'mergeCell').map(m => { const [a, b] = m.getAttribute('ref').split(':'); return { r1: rown(a), c1: num(a), r2: rown(b || a), c2: num(b || a) }; });
+  let merges = deep(W, 'mergeCell').map(m => { const [a, b] = m.getAttribute('ref').split(':'); return { r1: rown(a), c1: num(a), r2: rown(b || a), c2: num(b || a) }; });
+  // 줄 늘이고 줄이기(opt.rowsOut[i] = 출력 i+1번째 줄이 본뜰 원본 줄): 줄 모양·칸 합치기를 그대로 복사, 여러 줄 합친 칸은 해당 출력 줄 전체로
+  let o2r = null;
+  if (opt.rowsOut) {
+    const map = opt.rowsOut, nr = {}, nc = {}, nm = [];
+    map.forEach((s, i) => { if (rows[s]) nr[i + 1] = rows[s]; });
+    Object.entries(cells).forEach(([ref, c]) => { const s = rown(ref), col = ref.replace(/\d+/g, ''); map.forEach((x, i) => { if (x === s) nc[col + (i + 1)] = c; }); });
+    merges.forEach(m => { const outs = []; map.forEach((x, i) => { if (x >= m.r1 && x <= m.r2) outs.push(i + 1); }); if (!outs.length) return; if (m.r1 === m.r2) outs.forEach(o => nm.push({ ...m, r1: o, r2: o })); else nm.push({ ...m, r1: Math.min(...outs), r2: Math.max(...outs) }); });
+    rows = nr; cells = nc; merges = nm;
+    o2r = s => { const i = map.findIndex(x => x >= s); return i < 0 ? map.length + 1 : i + 1; };   // 원본 줄 → 출력 줄(글상자 위치용)
+  }
   // 쓰는 범위: 글자·병합이 있는 칸
   let r2 = 1, cA = 999, cB = 1;
   const touch = (r, c) => { r2 = Math.max(r2, r); cA = Math.min(cA, c); cB = Math.max(cB, c); };
@@ -83,7 +94,7 @@ async function xlsxPage(zip, sheetPath, values, opt = {}) {
       const m = mAt[r + ':' + c], x = xfOf(r, c), ref = L(c) + r;
       const xr = m ? xfOf(r, m.c2) : x, xb = m ? xfOf(m.r2, c) : x;
       let hh = 0; for (let i = r; i <= (m ? m.r2 : r); i++) hh += rh(i);
-      const val = values[ref] !== undefined ? values[ref] : (cells[ref] || {}).txt || '';
+      const val = values[ref] !== undefined ? values[ref] : tx((cells[ref] || {}).txt || '');
       const isNum = typeof val === 'number' || (/^-?\d+(\.\d+)?$/.test(String(val)) && !(values[ref] !== undefined && typeof values[ref] === 'string'));
       // 테두리 없는 칸(현장명·작업일처럼 옆 빈칸으로 글이 이어지는 칸)은 원래 정렬 그대로 두고 글자도 줄이지 않음
       const nb = !(x.bd.left || xr.bd.right);   // 좌우 테두리가 없으면 글이 옆으로 이어지는 칸
@@ -109,7 +120,7 @@ async function xlsxPage(zip, sheetPath, values, opt = {}) {
     if (dx) {
       const colX = (c, off) => { let x = 0; for (let i = cA; i < c + 1; i++) x += wpt(i); return (x + off / EMU_PT) * k; };   // c: 0부터
       const rowY = (r, off) => { let y = 0; for (let i = 1; i < r + 1; i++) y += rh(i); return (y + off / EMU_PT) * k; };
-      const pos = a => { const f = c1(a, 'from'), t = c1(a, 'to'), g = (e, n) => +(c1(e, n) || { textContent: 0 }).textContent;
+      const pos = a => { const f = c1(a, 'from'), t = c1(a, 'to'), g0 = (e, n) => +(c1(e, n) || { textContent: 0 }).textContent, g = (e, n) => n === 'row' && o2r ? o2r(g0(e, n) + 1) - 1 : g0(e, n);
         const x = colX(g(f, 'col'), g(f, 'colOff')), y = rowY(g(f, 'row'), g(f, 'rowOff'));
         if (t) return { x, y, w: colX(g(t, 'col'), g(t, 'colOff')) - x, h: rowY(g(t, 'row'), g(t, 'rowOff')) - y };
         const e = c1(a, 'ext'); return { x, y, w: +at(e, 'cx', 0) / EMU_PT * k, h: +at(e, 'cy', 0) / EMU_PT * k }; };
@@ -118,7 +129,7 @@ async function xlsxPage(zip, sheetPath, values, opt = {}) {
         const p = pos(a), sp = c1(a, 'sp'), cx = c1(a, 'cxnSp');
         if (cx) { const fl = deep(cx, 'xfrm')[0], fh = at(fl, 'flipH', '0') === '1', fv = at(fl, 'flipV', '0') === '1'; shapes += `<svg class="xs" style="left:${p.x}pt;top:${p.y}pt;width:${Math.max(p.w, 1)}pt;height:${Math.max(p.h, 1)}pt" viewBox="0 0 ${Math.max(p.w, 1)} ${Math.max(p.h, 1)}" preserveAspectRatio="none"><line x1="${fh ? p.w : 0}" y1="${fv ? p.h : 0}" x2="${fh ? 0 : p.w}" y2="${fv ? 0 : p.h}" stroke="#000" stroke-width=".8"/></svg>`; return; }
         if (!sp) return;
-        const paras = deep(sp, 'p').map(pp => ({ t: deep(pp, 't').map(t => t.textContent).join(''), sz: +at(deep(pp, 'rPr')[0] || deep(pp, 'endParaRPr')[0], 'sz', 1000) / 100, b: at(deep(pp, 'rPr')[0], 'b', '0') === '1', al: at(c1(pp, 'pPr'), 'algn', 'l') }));
+        const paras = deep(sp, 'p').map(pp => ({ t: tx(deep(pp, 't').map(t => t.textContent).join('')), sz: +at(deep(pp, 'rPr')[0] || deep(pp, 'endParaRPr')[0], 'sz', 1000) / 100, b: at(deep(pp, 'rPr')[0], 'b', '0') === '1', al: at(c1(pp, 'pPr'), 'algn', 'l') }));
         const ln = deep(sp, 'ln')[0], noLn = !ln || c1(ln, 'noFill'), geom = at(deep(sp, 'prstGeom')[0], 'prst', 'rect');
         const fill = c1(c1(sp, 'spPr'), 'solidFill') ? '#fff' : 'transparent';
         if (!paras.some(x => x.t) && noLn) return;
@@ -350,16 +361,13 @@ async function printDaily(form, meta, opt = {}) {
   if (!window.JSZip) throw new Error('인쇄 도구를 불러오지 못했습니다');
   const zip = await JSZip.loadAsync(await SP.loadTemplate('daily.xlsx'));
   const { path } = await SP.dailySheet(zip);
-  const { v, rows } = SP.dailyCells(form, meta);
-  // 상등급·고위험 표시(인쇄물에도 빨간 글씨로)
-  Object.entries(rows).forEach(([r, it]) => {
-    const rk = SP.Risk.item(it, meta.company, meta.date), tags = [];
-    if (rk.hi.length) tags.push('■상등급'); if (rk.hr.length) tags.push('▲고위험(' + rk.hr.join('·') + ')');
-    if (tags.length) v['D' + r] = { html: `<b class="rkp">${tags.join(' ')}</b><br>${esc(v['D' + r])}` };
-  });
+  // 상주 책임자 줄은 적은 만큼, 투입 장비는 5줄 넘으면 늘림 · 작업내용의 상등급·고위험 표시는 넣지 않음(현장 요청 2026-12-10)
+  const { v, layout } = SP.dailyCells(form, meta, { grow: true });
+  await SP.FormText.ready();
+  const text = s => SP.FormText.get(s, opt.textMap);   // 제목·비고·비상연락처 등 고정 글(당사 ‘양식 문구’ 탭)
   // 현장 요청: 모든 글자 가운데 정렬, 협력회사책임자(B)·안전보건책임자(F) 열과
   // 투입 장비의 YES/NO 체크 칸(E 작업계획서·F 장비관련 서류·G 비파괴 검사)을 넓혀 글자가 칸에 붙지 않게
-  let html = await xlsxPage(zip, path, v, { center: true, widen: { B: 1.18, E: 1.3, F: 1.3, G: 1.3 }, foot: stamp() + (meta.status ? ' · ' + meta.status : '') });
+  let html = await xlsxPage(zip, path, v, { center: true, widen: { B: 1.18, E: 1.3, F: 1.3, G: 1.3 }, rowsOut: layout, text, foot: stamp() + (meta.status ? ' · ' + meta.status : '') });
   // 2쪽: 배치도 작업 구간
   // 현장 요청으로 기본은 배치도 쪽 없이 양식 1장만(opt.withMap === true 일 때만 2쪽 배치도)
   if (opt.withMap === true && form.items.some(i => (i.regions || []).length)) {

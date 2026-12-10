@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202612091054';
+window.APP_V='202612101818';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -22,7 +22,7 @@ window.APP_V='202612091054';
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시티오 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202612091054">
+<link rel="stylesheet" href="common.css?v=202612101818">
 <style>
 /* VOICE: 협력업체가 휴대폰으로 빠르게 — 종이 양식 순서 그대로, 반복은 버튼 하나로
    IDEA: 명일 안전작업계획서·작업(변경)계획서 결재판
@@ -53,10 +53,10 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;p
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202612091054"></script>
-<script src="common.js?v=202612091054"></script>
-<script src="print.js?v=202612091054"></script>
-<script src="attach.js?v=202612091054"></script>
+<script src="config.js?v=202612101818"></script>
+<script src="common.js?v=202612101818"></script>
+<script src="print.js?v=202612101818"></script>
+<script src="attach.js?v=202612101818"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -140,7 +140,7 @@ function renderDaily() {
   const risks = f.items.map(itemRisk), hiAll = [...new Map(risks.flatMap(r => r.hi).map(h => [h.hz, h])).values()];
   $('form').innerHTML = notice() + quick(admin ? '' : `<button data-q="recent">↺ 최근 작성 불러오기</button><button data-q="fav">★ 자주 쓰는 작업 추가</button>`) +
   (hiAll.length ? `<div class="notice hi"><b>위험성평가 상등급 작업</b> — 이 작업은 I-Safety 위험성평가에서 ‘상’ 등급입니다. 안전관리대책에 아래 대책을 반영하세요.${hiAll.map(h => `<div style="margin-top:6px"><b>· ${U.esc(h.dt || h.wk)}</b>: ${U.esc(h.hz)}<div class="mut" style="white-space:pre-wrap;color:#8f1d15">${U.esc(h.cm || '')}</div></div>`).join('')}</div>` : '') + `
-  <div class="card"><h2>기본 정보 <small>명일 안전작업 계획서(협력회사) · ${U.esc(me.name)}</small></h2><div class="g">
+  <div class="card"><h2>기본 정보 <small>명일 안전작업계획서 ·${U.esc(me.name)}</small></h2><div class="g">
     <label class="s2">공종<select data-p="workType" class="${mc('workType')}" ${dis()}><option value="">선택</option>${C.workTypes.map(w => `<option ${w === f.workType ? 'selected' : ''}>${U.esc(w)}</option>`).join('')}</select></label>
     ${inp('writer', '작성자')}${inp('chief', '책임자')}</div></div>
   <div class="card"><h2>작업내용 <small>인원 합계 ${tot}명 · 고위험 작업은 PTW도 작성</small></h2>
@@ -170,7 +170,7 @@ function renderDaily() {
       ${[['plan', '작업계획서'], ['docs', '장비관련 서류'], ['ndt', '비파괴 검사']].map(([k, l]) => `<label class="s2">${l}${chips(`equip.${i}.${k}`, ['YES', 'NO'], 'NO')}</label>`).join('')}
       <span class="s2" style="align-self:end;text-align:right">${ed ? `<button class="sm warn" data-delequip="${i}">장비 삭제</button>` : ''}</span></div></div>`).join('')}
     ${ed ? '<button data-add="equip">+ 장비 추가</button>' : ''}
-    <p class="hint">장비 제출 서류: 건설기계 등록증 · 장비보험 · 장비기사 면허·기초안전교육 · 사업자등록증 · 임대차계약서 · 운전원 상해보험 · 비파괴 관련 서류</p></div>
+    <p class="hint">장비 제출 서류: 건설기계 등록증 · 장비보험(대인:무한, 대물:2억이상) · 장비기사 면허·기초안전교육 · 사업자등록증 · 임대차계약서 · 비파괴 관련 서류</p></div>
   <div class="card"><h2>결재라인 <small>인쇄·내려받기 양식 맨 아래 칸에 들어갑니다</small></h2><div class="g">
     <label>협력회사책임자<input value="${U.esc(f.chief)}" disabled title="기본 정보의 ‘책임자’"></label>${gongSel()}${inp('sign.sigong', '시공 책임자', '', `list="gongList" placeholder="비우면 ${f.sign.gong ? (SP.gongChief(f.sign.gong) || '빈칸') : '정주현'}"`)}${inp('sign.safety', '안전보건책임자', '', 'placeholder="비우면 정헌재"')}${inp('sign.site', '현장소장', '', 'placeholder="비우면 이재호"')}</div>
     <p class="hint" style="margin:6px 0 0">협력회사책임자는 위 ‘기본 정보’의 책임자가 들어갑니다. 서명(인)은 인쇄한 종이에 합니다.</p></div>

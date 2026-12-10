@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인 */
-window.APP_V='202612091054';
+window.APP_V='202612101818';
 (function(){
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -87,8 +87,8 @@ button.sub{width:100%;margin-top:10px;font-size:16px;font-weight:700;padding:13p
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202612091054"></script>
-<script src="common.js?v=202612091054"></script>
+<script src="config.js?v=202612101818"></script>
+<script src="common.js?v=202612101818"></script>
 <script>
 /* 저장 위치(Firebase)
    health/day/{날짜}        = { wx: none|adv|warn|etc, etc }  ← 당사가 그날 기상특보를 정함(근로자는 고르지 않음)

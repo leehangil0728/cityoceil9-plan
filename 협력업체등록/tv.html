@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: TV는 계속 켜 두므로 10분마다 확인해서 새 버전이면 스스로 새로고침 */
-window.APP_V='202612091054';
+window.APP_V='202612101818';
 (function(){
   function check(){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -15,7 +15,7 @@ window.APP_V='202612091054';
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시티오 Safety Work Plan · TV 상황판</title>
-<link rel="stylesheet" href="common.css?v=202612091054">
+<link rel="stylesheet" href="common.css?v=202612101818">
 <style>
 /* TV 상황판: 멀리서 보는 보기 전용 화면. 리모컨 없이 자동으로 넘어감(← → 이동, 확인 버튼 = 멈춤/다시) */
 :root{--u:min(1vw,1.78vh);--tv-bg:#0e1626;--tv-card:#17233a;--tv-line:#26344f;--tv-ink:#f2f5fa;--tv-mut:#9aa8c0}
@@ -112,8 +112,8 @@ body.tv .login{color:var(--ink);margin-top:8vh}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202612091054"></script>
-<script src="common.js?v=202612091054"></script>
+<script src="config.js?v=202612101818"></script>
+<script src="common.js?v=202612101818"></script>
 <script>
 {
 const { C, U, DB, Auth, Risk, normDaily, normEquip, MapView, COLORS, equipShapes } = SP;
