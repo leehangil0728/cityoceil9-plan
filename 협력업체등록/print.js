@@ -48,7 +48,7 @@ function dmlColor(el, th) {   // el: 색을 담은 요소(solidFill 등)
     else if (m.localName === 'satMod') { const q = hsl(a); q[1] = Math.min(1, q[1] * x); a = rgbOf(q); } else if (m.localName === 'alpha') alpha = x; });
   return { c: rgb2(a), a: alpha };
 }
-function drawShape(n, b, th, k, tx) {
+function drawShape(n, b, th, k, tx, o = {}) {
   const spPr = c1(n, 'spPr') || c1(n, 'grpSpPr'), xf = c1(spPr, 'xfrm'), off = c1(xf, 'off'), ext = c1(xf, 'ext');
   if (n.localName === 'grpSp') {   // 묶음: 안쪽 도형 위치를 묶음 상자에 맞춰 옮김
     const co = c1(xf, 'chOff'), ce = c1(xf, 'chExt'), ox = +at(co, 'x', 0), oy = +at(co, 'y', 0), cw = +at(ce, 'cx', 1) || 1, chh = +at(ce, 'cy', 1) || 1;
@@ -82,13 +82,13 @@ function drawShape(n, b, th, k, tx) {
   // 글
   const body = c1(n, 'txBody'); let text = '';
   if (body && deep(body, 't').some(t => t.textContent.trim())) {
-    const bp = c1(body, 'bodyPr'), ins = (a, d) => (+at(bp, a, d)) / EMU_PT * k, anc = { ctr: 'center', b: 'flex-end' }[at(bp, 'anchor', 't')] || 'flex-start', nowrap = at(bp, 'wrap', 'square') === 'none';
+    const bp = c1(body, 'bodyPr'), ins = (a, d) => o.center ? 0 : (+at(bp, a, d)) / EMU_PT * k, anc = o.center ? 'center' : { ctr: 'center', b: 'flex-end' }[at(bp, 'anchor', 't')] || 'flex-start', nowrap = at(bp, 'wrap', 'square') === 'none';
     const fcol = (() => { const fr = c1(st, 'fontRef'); return fr ? dmlColor(fr, th) : null; })();
     const def = deep(c1(body, 'lstStyle'), 'defRPr')[0];
     const runCss = pr => { const sz = +at(pr, 'sz', 0) || +at(def, 'sz', 0) || 1100, cl = pr && c1(pr, 'solidFill') ? dmlColor(c1(pr, 'solidFill'), th) : fcol, ea = at(c1(pr, 'ea'), 'typeface', '') || at(c1(pr, 'latin'), 'typeface', '');
       return `font-size:${(sz / 100 * k).toFixed(2)}pt;${at(pr, 'b', '0') === '1' ? 'font-weight:700;' : ''}${at(pr, 'i', '0') === '1' ? 'font-style:italic;' : ''}${cl && cl.c.toLowerCase() !== '#000000' ? 'color:' + cl.c + ';' : ''}${ea && !/^\+/.test(ea) ? `font-family:"${ea}","Malgun Gothic","맑은 고딕",sans-serif;` : ''}`; };
     const paras = ch(body, 'p').map(pp => {
-      const runs = ch(pp, 'r'), raw = runs.map(r => deep(r, 't').map(t => t.textContent).join('')).join(''), now = tx(raw), al = { ctr: 'center', r: 'right', just: 'justify' }[at(c1(pp, 'pPr'), 'algn', 'l')] || 'left';
+      const runs = ch(pp, 'r'), raw = runs.map(r => deep(r, 't').map(t => t.textContent).join('')).join(''), now = tx(raw), al = o.center ? 'center' : { ctr: 'center', r: 'right', just: 'justify' }[at(c1(pp, 'pPr'), 'algn', 'l')] || 'left';
       const inner = !raw ? `<span style="${runCss(c1(pp, 'endParaRPr'))}">&nbsp;</span>` : now !== raw ? `<span style="${runCss(c1(runs[0], 'rPr'))}">${esc(now)}</span>` : runs.map(r => `<span style="${runCss(c1(r, 'rPr'))}">${esc(deep(r, 't').map(t => t.textContent).join(''))}</span>`).join('');
       return `<div style="text-align:${al};line-height:1.2;font-size:1px">${inner}</div>`; }).join('');
     text = `<div style="position:absolute;left:0;top:0;width:${W}pt;height:${H}pt;box-sizing:border-box;padding:${ins('tIns', 45720).toFixed(2)}pt ${ins('rIns', 91440).toFixed(2)}pt ${ins('bIns', 45720).toFixed(2)}pt ${ins('lIns', 91440).toFixed(2)}pt;display:flex;flex-direction:column;justify-content:${anc};${nowrap ? 'white-space:nowrap;' : ''}">${paras}</div>`;
@@ -191,10 +191,14 @@ async function xlsxPage(zip, sheetPath, values, opt = {}) {
         if (t) return { x, y, w: colX(g(t, 'col'), g(t, 'colOff')) - x, h: rowY(g(t, 'row'), g(t, 'rowOff')) - y };
         const e = c1(a, 'ext'); return { x, y, w: +at(e, 'cx', 0) / EMU_PT * k, h: +at(e, 'cy', 0) / EMU_PT * k }; };
       // 엑셀 도형을 원본처럼 그림(현장 요청 2026-12-10: 비상시 대응체계 그림): 자유형·둥근 상자·선의 모양, 채우기·테두리 색(테마 색 포함), 글꼴·굵기·색
-      [...dx.documentElement.children].forEach(a => {
-        if (!/Anchor$/.test(a.localName)) return;
-        const p = pos(a);
-        [...a.children].filter(n => /^(sp|cxnSp|grpSp)$/.test(n.localName)).forEach(n => { shapes += drawShape(n, p, th, k, tx); });
+      const items = [];
+      [...dx.documentElement.children].forEach(a => { if (/Anchor$/.test(a.localName)) { const p = pos(a); [...a.children].filter(n => /^(sp|cxnSp|grpSp)$/.test(n.localName)).forEach(n => items.push({ n, p })); } });
+      // 원(도넛) 안에 놓인 글상자(‘현장사무실’)는 원의 정가운데로 맞춤(현장 요청)
+      const ring = items.find(x => /도넛|donut/i.test(at(deep(x.n, 'cNvPr')[0], 'name', '')));
+      items.forEach(({ n, p }) => {
+        const hasTx = deep(n, 't').some(t => t.textContent.trim()), cx = p.x + p.w / 2, cy = p.y + p.h / 2;
+        const inRing = ring && n !== ring.n && hasTx && cx > ring.p.x && cx < ring.p.x + ring.p.w && cy > ring.p.y && cy < ring.p.y + ring.p.h;
+        shapes += drawShape(n, inRing ? ring.p : p, th, k, tx, inRing ? { center: true } : {});
       });
     }
   }
