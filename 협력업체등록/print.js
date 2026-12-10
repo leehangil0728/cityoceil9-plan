@@ -31,6 +31,72 @@ function tint(hex, t) {
 }
 const IDX = ['#000000', '#FFFFFF', '#FF0000', '#00FF00', '#0000FF', '#FFFF00', '#FF00FF', '#00FFFF', '#000000', '#FFFFFF', '#FF0000', '#00FF00', '#0000FF', '#FFFF00', '#FF00FF', '#00FFFF'];
 
+/* ═════════ 엑셀 도형(DrawingML) → SVG + 글 ═════════
+   n: xdr:sp · xdr:cxnSp · xdr:grpSp, b: 놓일 자리 {x,y,w,h}(pt), th: 테마 색, k: 배율, tx: 고정 글 바꾸기 */
+const hex2 = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+const rgb2 = a => '#' + a.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+function hsl(a) { const [r, g, b] = a.map(v => v / 255), mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2; if (mx === mn) return [0, 0, l]; const d = mx - mn, s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); const h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; return [h / 6, s, l]; }
+function rgbOf([h, s, l]) { if (!s) return [l * 255, l * 255, l * 255]; const q = l < .5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q, f = t => { t = (t + 1) % 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < .5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; }; return [f(h + 1 / 3), f(h), f(h - 1 / 3)].map(v => v * 255); }
+function dmlColor(el, th) {   // el: 색을 담은 요소(solidFill 등)
+  const s = el && [...el.children].find(x => /^(srgbClr|schemeClr|sysClr|prstClr|scrgbClr)$/.test(x.localName)); if (!s) return null;
+  const SCH = { bg1: th.lt1 || '#ffffff', tx1: th.dk1 || '#000000', bg2: th.lt2 || '#eeece1', tx2: th.dk2 || '#1f497d', lt1: th.lt1, dk1: th.dk1, lt2: th.lt2, dk2: th.dk2, accent1: th.accent1, accent2: th.accent2, accent3: th.accent3, accent4: th.accent4, accent5: th.accent5, accent6: th.accent6, hlink: th.hlink, folHlink: th.folHlink };
+  const v = s.getAttribute('val'); let c = s.localName === 'srgbClr' ? '#' + v : s.localName === 'schemeClr' ? SCH[v] || '#000000' : s.localName === 'sysClr' ? '#' + (s.getAttribute('lastClr') || '000000') : s.localName === 'scrgbClr' ? rgb2(['r', 'g', 'b'].map(k => +s.getAttribute(k) / 100000 * 255)) : ({ white: '#ffffff', black: '#000000' })[v] || '#000000';
+  let a = hex2(c), alpha = 1;
+  [...s.children].forEach(m => { const x = +m.getAttribute('val') / 100000;
+    if (m.localName === 'shade') a = a.map(v => v * x); else if (m.localName === 'tint') a = a.map(v => v * x + 255 * (1 - x));
+    else if (m.localName === 'lumMod') { const q = hsl(a); q[2] *= x; a = rgbOf(q); } else if (m.localName === 'lumOff') { const q = hsl(a); q[2] = Math.min(1, q[2] + x); a = rgbOf(q); }
+    else if (m.localName === 'satMod') { const q = hsl(a); q[1] = Math.min(1, q[1] * x); a = rgbOf(q); } else if (m.localName === 'alpha') alpha = x; });
+  return { c: rgb2(a), a: alpha };
+}
+function drawShape(n, b, th, k, tx) {
+  const spPr = c1(n, 'spPr') || c1(n, 'grpSpPr'), xf = c1(spPr, 'xfrm'), off = c1(xf, 'off'), ext = c1(xf, 'ext');
+  if (n.localName === 'grpSp') {   // 묶음: 안쪽 도형 위치를 묶음 상자에 맞춰 옮김
+    const co = c1(xf, 'chOff'), ce = c1(xf, 'chExt'), ox = +at(co, 'x', 0), oy = +at(co, 'y', 0), cw = +at(ce, 'cx', 1) || 1, chh = +at(ce, 'cy', 1) || 1;
+    return [...n.children].filter(x => /^(sp|cxnSp|grpSp)$/.test(x.localName)).map(x => { const xx = c1(c1(x, 'spPr') || c1(x, 'grpSpPr'), 'xfrm'), o = c1(xx, 'off'), e = c1(xx, 'ext'); return drawShape(x, { x: b.x + (+at(o, 'x', 0) - ox) / cw * b.w, y: b.y + (+at(o, 'y', 0) - oy) / chh * b.h, w: +at(e, 'cx', 0) / cw * b.w, h: +at(e, 'cy', 0) / chh * b.h }, th, k, tx); }).join('');
+  }
+  const st = c1(n, 'style'), W = Math.max(b.w, .5), H = Math.max(b.h, .5);
+  const ref = (nm) => { const r = c1(st, nm); return r && +at(r, 'idx', 0) > 0 ? dmlColor(r, th) : null; };
+  // 채우기·테두리
+  let fill = null; if (c1(spPr, 'solidFill')) fill = dmlColor(c1(spPr, 'solidFill'), th); else if (c1(spPr, 'gradFill')) { const g = deep(c1(spPr, 'gradFill'), 'gs')[0]; fill = g ? dmlColor(g, th) : null; } else if (!c1(spPr, 'noFill')) fill = ref('fillRef');
+  const ln = c1(spPr, 'ln'); let stroke = null, sw = 0, dash = '';
+  if (ln && c1(ln, 'noFill')) stroke = null; else if (ln && c1(ln, 'solidFill')) stroke = dmlColor(c1(ln, 'solidFill'), th); else stroke = ref('lnRef');
+  if (stroke) { sw = Math.max((+at(ln, 'w', 9525)) / EMU_PT * k, .35); const pd = at(c1(ln, 'prstDash'), 'val', 'solid'); if (pd !== 'solid') dash = `stroke-dasharray="${/dot/i.test(pd) ? `${sw} ${sw * 2}` : `${sw * 4} ${sw * 3}`}"`; }
+  // 모양
+  const prst = at(c1(spPr, 'prstGeom'), 'prst', ''), cg = c1(spPr, 'custGeom'), fh = at(xf, 'flipH', '0') === '1', fv = at(xf, 'flipV', '0') === '1', rot = +at(xf, 'rot', 0) / 60000;
+  const ecx = +at(ext, 'cx', 0) || 1, ecy = +at(ext, 'cy', 0) || 1;
+  const paint = `fill="${fill ? fill.c : 'none'}"${fill && fill.a < 1 ? ` fill-opacity="${fill.a}"` : ''} stroke="${stroke ? stroke.c : 'none'}" stroke-width="${sw.toFixed(2)}" ${dash} stroke-linejoin="round"`;
+  let g = '';
+  if (cg) {
+    let d = ''; deep(cg, 'path').forEach(pth => { const pw = +at(pth, 'w', 0) || ecx, ph = +at(pth, 'h', 0) || ecy, P = q => `${(+q.getAttribute('x') / pw * W).toFixed(2)},${(+q.getAttribute('y') / ph * H).toFixed(2)}`;
+      [...pth.children].forEach(c => { const q = ch(c, 'pt'); if (q.some(x => isNaN(+x.getAttribute('x')) || isNaN(+x.getAttribute('y')))) return; d += c.localName === 'moveTo' ? 'M' + P(q[0]) : c.localName === 'lnTo' ? 'L' + P(q[0]) : c.localName === 'cubicBezTo' ? 'C' + q.map(P).join(' ') : c.localName === 'quadBezTo' ? 'Q' + q.map(P).join(' ') : c.localName === 'close' ? 'Z' : ''; }); });
+    if (d) g = `<path d="${d}" ${paint}/>`;
+  } else if (/line|Connector/i.test(prst) || n.localName === 'cxnSp') {
+    const mk = e => { const t = at(e, 'type', 'none'); return t !== 'none'; }, he = mk(c1(ln, 'headEnd')), te = mk(c1(ln, 'tailEnd')), col = stroke ? stroke.c : '#000';
+    const id = 'ar' + Math.random().toString(36).slice(2, 8);
+    g = `${he || te ? `<defs><marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0L10,5L0,10z" fill="${col}"/></marker></defs>` : ''}<line x1="0" y1="0" x2="${+at(ext, 'cx', 0) ? W : 0}" y2="${+at(ext, 'cy', 0) ? H : 0}" stroke="${col}" stroke-width="${(sw || .6).toFixed(2)}" ${dash}${he ? ` marker-start="url(#${id})"` : ''}${te ? ` marker-end="url(#${id})"` : ''}/>`;
+  } else if (prst === 'roundRect') { const adj = deep(c1(spPr, 'prstGeom'), 'gd').find(x => x.getAttribute('name') === 'adj'), r = Math.min(W, H) * (adj ? +String(adj.getAttribute('fmla')).replace(/\D+/g, '') / 100000 : .16667); g = `<rect x="0" y="0" width="${W}" height="${H}" rx="${r.toFixed(2)}" ${paint}/>`; }
+  else if (prst === 'ellipse' || prst === 'flowChartConnector') g = `<ellipse cx="${W / 2}" cy="${H / 2}" rx="${W / 2}" ry="${H / 2}" ${paint}/>`;
+  else if (fill || stroke) g = `<rect x="0" y="0" width="${W}" height="${H}" ${paint}/>`;
+  const tf = [rot ? `rotate(${rot} ${W / 2} ${H / 2})` : '', fh || fv ? `translate(${fh ? W : 0} ${fv ? H : 0}) scale(${fh ? -1 : 1} ${fv ? -1 : 1})` : ''].filter(Boolean).join(' ');
+  const svg = g ? `<svg style="position:absolute;left:0;top:0;width:${W}pt;height:${H}pt;overflow:visible" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><g${tf ? ` transform="${tf}"` : ''}>${g}</g></svg>` : '';
+  // 글
+  const body = c1(n, 'txBody'); let text = '';
+  if (body && deep(body, 't').some(t => t.textContent.trim())) {
+    const bp = c1(body, 'bodyPr'), ins = (a, d) => (+at(bp, a, d)) / EMU_PT * k, anc = { ctr: 'center', b: 'flex-end' }[at(bp, 'anchor', 't')] || 'flex-start', nowrap = at(bp, 'wrap', 'square') === 'none';
+    const fcol = (() => { const fr = c1(st, 'fontRef'); return fr ? dmlColor(fr, th) : null; })();
+    const def = deep(c1(body, 'lstStyle'), 'defRPr')[0];
+    const runCss = pr => { const sz = +at(pr, 'sz', 0) || +at(def, 'sz', 0) || 1100, cl = pr && c1(pr, 'solidFill') ? dmlColor(c1(pr, 'solidFill'), th) : fcol, ea = at(c1(pr, 'ea'), 'typeface', '') || at(c1(pr, 'latin'), 'typeface', '');
+      return `font-size:${(sz / 100 * k).toFixed(2)}pt;${at(pr, 'b', '0') === '1' ? 'font-weight:700;' : ''}${at(pr, 'i', '0') === '1' ? 'font-style:italic;' : ''}${cl && cl.c.toLowerCase() !== '#000000' ? 'color:' + cl.c + ';' : ''}${ea && !/^\+/.test(ea) ? `font-family:"${ea}","Malgun Gothic","맑은 고딕",sans-serif;` : ''}`; };
+    const paras = ch(body, 'p').map(pp => {
+      const runs = ch(pp, 'r'), raw = runs.map(r => deep(r, 't').map(t => t.textContent).join('')).join(''), now = tx(raw), al = { ctr: 'center', r: 'right', just: 'justify' }[at(c1(pp, 'pPr'), 'algn', 'l')] || 'left';
+      const inner = !raw ? `<span style="${runCss(c1(pp, 'endParaRPr'))}">&nbsp;</span>` : now !== raw ? `<span style="${runCss(c1(runs[0], 'rPr'))}">${esc(now)}</span>` : runs.map(r => `<span style="${runCss(c1(r, 'rPr'))}">${esc(deep(r, 't').map(t => t.textContent).join(''))}</span>`).join('');
+      return `<div style="text-align:${al};line-height:1.2;font-size:1px">${inner}</div>`; }).join('');
+    text = `<div style="position:absolute;left:0;top:0;width:${W}pt;height:${H}pt;box-sizing:border-box;padding:${ins('tIns', 45720).toFixed(2)}pt ${ins('rIns', 91440).toFixed(2)}pt ${ins('bIns', 45720).toFixed(2)}pt ${ins('lIns', 91440).toFixed(2)}pt;display:flex;flex-direction:column;justify-content:${anc};${nowrap ? 'white-space:nowrap;' : ''}">${paras}</div>`;
+  }
+  if (!svg && !text) return '';
+  return `<div class="xs xd" style="left:${b.x}pt;top:${b.y}pt;width:${W}pt;height:${H}pt;padding:0">${svg}${text}</div>`;
+}
+
 /* ═════════ 엑셀 시트 → HTML ═════════ */
 async function xlsxPage(zip, sheetPath, values, opt = {}) {
   const ws = await readXml(zip, sheetPath), sst = await readXml(zip, 'xl/sharedStrings.xml'), sty = await readXml(zip, 'xl/styles.xml');
@@ -124,16 +190,11 @@ async function xlsxPage(zip, sheetPath, values, opt = {}) {
         const x = colX(g(f, 'col'), g(f, 'colOff')), y = rowY(g(f, 'row'), g(f, 'rowOff'));
         if (t) return { x, y, w: colX(g(t, 'col'), g(t, 'colOff')) - x, h: rowY(g(t, 'row'), g(t, 'rowOff')) - y };
         const e = c1(a, 'ext'); return { x, y, w: +at(e, 'cx', 0) / EMU_PT * k, h: +at(e, 'cy', 0) / EMU_PT * k }; };
+      // 엑셀 도형을 원본처럼 그림(현장 요청 2026-12-10: 비상시 대응체계 그림): 자유형·둥근 상자·선의 모양, 채우기·테두리 색(테마 색 포함), 글꼴·굵기·색
       [...dx.documentElement.children].forEach(a => {
         if (!/Anchor$/.test(a.localName)) return;
-        const p = pos(a), sp = c1(a, 'sp'), cx = c1(a, 'cxnSp');
-        if (cx) { const fl = deep(cx, 'xfrm')[0], fh = at(fl, 'flipH', '0') === '1', fv = at(fl, 'flipV', '0') === '1'; shapes += `<svg class="xs" style="left:${p.x}pt;top:${p.y}pt;width:${Math.max(p.w, 1)}pt;height:${Math.max(p.h, 1)}pt" viewBox="0 0 ${Math.max(p.w, 1)} ${Math.max(p.h, 1)}" preserveAspectRatio="none"><line x1="${fh ? p.w : 0}" y1="${fv ? p.h : 0}" x2="${fh ? 0 : p.w}" y2="${fv ? 0 : p.h}" stroke="#000" stroke-width=".8"/></svg>`; return; }
-        if (!sp) return;
-        const paras = deep(sp, 'p').map(pp => ({ t: tx(deep(pp, 't').map(t => t.textContent).join('')), sz: +at(deep(pp, 'rPr')[0] || deep(pp, 'endParaRPr')[0], 'sz', 1000) / 100, b: at(deep(pp, 'rPr')[0], 'b', '0') === '1', al: at(c1(pp, 'pPr'), 'algn', 'l') }));
-        const ln = deep(sp, 'ln')[0], noLn = !ln || c1(ln, 'noFill'), geom = at(deep(sp, 'prstGeom')[0], 'prst', 'rect');
-        const fill = c1(c1(sp, 'spPr'), 'solidFill') ? '#fff' : 'transparent';
-        if (!paras.some(x => x.t) && noLn) return;
-        shapes += `<div class="xs" style="left:${p.x}pt;top:${p.y}pt;width:${p.w}pt;height:${p.h}pt;overflow:hidden;background:${fill};${noLn ? '' : 'border:.6pt solid #000;'}${geom === 'roundRect' ? 'border-radius:4pt;' : ''}">${paras.map(x => `<div style="font-size:${(x.sz * k).toFixed(2)}pt;${x.b ? 'font-weight:700;' : ''}text-align:${{ ctr: 'center', r: 'right' }[x.al] || 'left'}">${esc(x.t) || '&nbsp;'}</div>`).join('')}</div>`;
+        const p = pos(a);
+        [...a.children].filter(n => /^(sp|cxnSp|grpSp)$/.test(n.localName)).forEach(n => { shapes += drawShape(n, p, th, k, tx); });
       });
     }
   }
