@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인 */
-window.APP_V='202612111649';
+window.APP_V='202612111944';
 (function(){
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -30,7 +30,7 @@ h1{font-size:22px;margin:0 0 6px}
 h2{font-size:17px;margin:22px 0 4px}
 p.sub{margin:0 0 14px;color:#5b6475;font-size:15px;line-height:1.5}
 label.f{display:block;font-weight:600;font-size:15px;margin:14px 0 6px}
-input[type=text],input[type=tel]{width:100%;font-size:18px;padding:13px 12px;border:1.5px solid #cfd5df;border-radius:10px;background:#fff}
+input[type=text],input[type=tel],select{width:100%;font-size:18px;padding:13px 12px;border:1.5px solid #cfd5df;border-radius:10px;background:#fff;color:#1d2433}
 input:focus{outline:none;border-color:#2563eb}
 .wxbar{margin:0 0 12px;padding:10px 12px;border-radius:10px;font-weight:700;font-size:15px;background:#f6f8fb}
 .wxbar.adv{background:#fff4e0;color:#b54708}.wxbar.warn{background:#fdecea;color:#b42318}
@@ -87,8 +87,8 @@ button.sub{width:100%;margin-top:10px;font-size:16px;font-weight:700;padding:13p
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202612111649"></script>
-<script src="common.js?v=202612111649"></script>
+<script src="config.js?v=202612111944"></script>
+<script src="common.js?v=202612111944"></script>
 <script>
 /* 저장 위치(Firebase)
    health/day/{날짜}        = { wx: none|adv|warn|etc, etc }  ← 당사가 그날 기상특보를 정함(근로자는 고르지 않음)
@@ -258,7 +258,7 @@ $('view').addEventListener('click', e => {
   const q = b.closest('.q'); q.classList.remove('miss'); q.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
 });
 const FIELDS = ['company', 'trade', 'name', 'birth', 'phone4', 'dis'];
-function keepInputs() { FIELDS.forEach(k => { const e = $('f_' + k); if (e) form[k] = e.value; }); ['c1', 'c2'].forEach(k => { const e = $(k); if (e) form[k] = e.checked; }); }
+function keepInputs() { FIELDS.forEach(k => { const e = $('f_' + k); if (e) form[k] = k === 'company' ? SP.CoPick.val('f_company') : e.value; }); ['c1', 'c2'].forEach(k => { const e = $(k); if (e) form[k] = e.checked; }); }
 const missing = ks => { const m = ks.filter(k => typeof ans[k] !== 'boolean'); m.forEach(k => { const q = document.querySelector(`.q[data-q="${k}"]`); if (q) q.classList.add('miss'); }); if (m.length) { const q = document.querySelector(`.q[data-q="${m[0]}"]`); if (q) q.scrollIntoView({ block: 'center', behavior: 'smooth' }); } return m.length; };
 const wxHtml = () => { const w = day && day.wx; const cls = w === 'adv' ? 'adv' : w === 'warn' ? 'warn' : ''; return `<div class="wxbar ${cls}">${esc(L().wx)}: ${w ? esc(L().wxN[w] || w) + (w === 'etc' && day.etc ? ' (' + esc(day.etc) + ')' : '') : `<span style="font-weight:500;color:#667085">${esc(L().wxUnset)}</span>`}</div>`; };
 
@@ -270,7 +270,7 @@ function showReg(prev) {
   if (!form.name) { try { const r = JSON.parse(localStorage.getItem('rest_worker_v1')); if (r) Object.assign(form, { company: r.company, trade: r.trade, name: r.name, phone4: r.phone4 }); } catch (e) {} }
   show(() => { const t = L(), inp = (k, type, extra) => `<label class="f" for="f_${k}">${esc(t[k])}</label><input type="${type}" id="f_${k}" value="${esc(form[k] || '')}" ${extra || ''}>`;
     return `<form class="card" id="reg" autocomplete="on"><h1>${esc(t.regTitle)}</h1><p class="sub">${t.regSub}</p>
-      ${inp('company', 'text', 'maxlength="40" list="coList"')}<datalist id="coList">${(C.companies || []).map(c => `<option value="${esc(c)}">`).join('')}</datalist>
+      <label class="f" for="f_company">${esc(t.company)}</label>${SP.CoPick.html('f_company', form.company, lang)}
       ${inp('trade', 'text', `maxlength="30" placeholder="${esc(t.tradePh)}"`)}${inp('name', 'text', 'maxlength="20"')}
       ${inp('birth', 'tel', `inputmode="numeric" maxlength="6" placeholder="${esc(t.birthPh)}"`)}${inp('phone4', 'tel', `inputmode="numeric" maxlength="4" placeholder="${esc(t.phone4Ph)}"`)}
       ${inp('dis', 'text', `maxlength="40" placeholder="${esc(t.disPh)}"`)}
@@ -280,7 +280,7 @@ function showReg(prev) {
         <label><input type="checkbox" id="c2" ${form.c2 ? 'checked' : ''}> <span>${esc(t.cAgree2)}</span></label></div>
       <div id="regErr" class="err hidden"></div><button type="submit" class="main" id="regBtn">${esc(t.regBtn)}</button>
       ${me ? `<button type="button" class="sub" id="regBack">${esc(t.back)}</button>` : ''}</form>`; },
-  () => { $('reg').onsubmit = onReg; const b = $('regBack'); if (b) b.onclick = () => today_(); });
+  () => { SP.CoPick.bind('f_company'); $('reg').onsubmit = onReg; const b = $('regBack'); if (b) b.onclick = () => today_(); });
 }
 async function onReg(ev) {
   net(true);
@@ -363,7 +363,7 @@ function memberReg(k) {
   form = { ...w }; ans = { ...((w && w.fx) || {}) };
   show(() => { const inp = (f, l, type, extra) => `<label class="f" for="f_${f}">${l}</label><input type="${type}" id="f_${f}" value="${esc(form[f] || '')}" ${extra || ''}>`;
     const kl = QT.ko, yn = FIXED.map(q => { const [a, b] = kl[q].split('|'); return `<div class="q" data-q="${q}"><div class="t"><b>${QS.indexOf(q) + 1}.</b>${esc(a)}${b ? `<small>${esc(b)}</small>` : ''}</div><div class="yn"><button type="button" class="y ${ans[q] === true ? 'on' : ''}" data-yn="${q}|1">예</button><button type="button" class="n ${ans[q] === false ? 'on' : ''}" data-yn="${q}|0">아니오</button></div></div>`; }).join('');
-    return `<form class="card" id="mReg"><h1>팀원 등록</h1>${inp('company', '소속', 'text', 'maxlength="40"')}${inp('trade', '공종', 'text', 'maxlength="30"')}${inp('name', '이름', 'text', 'maxlength="20"')}
+    return `<form class="card" id="mReg"><h1>팀원 등록</h1><label class="f" for="f_company">소속</label>${SP.CoPick.html('f_company', form.company, 'ko')}${inp('trade', '공종', 'text', 'maxlength="30"')}${inp('name', '이름', 'text', 'maxlength="20"')}
       ${inp('birth', '생년월일 (6자리)', 'tel', 'inputmode="numeric" maxlength="6" placeholder="예: 750315"')}${inp('phone4', '휴대폰 뒷자리 4자리 (없으면 비워 두세요)', 'tel', 'inputmode="numeric" maxlength="4"')}
       ${inp('dis', '개인지병 (없으면 비워 두세요)', 'text', 'maxlength="40" placeholder="예: 고혈압, 당뇨"')}
       <h2>평소 건강 상태</h2>${yn}
@@ -371,7 +371,7 @@ function memberReg(k) {
         <label><input type="checkbox" id="c1"> <span>팀원에게 위 내용을 설명했고, <b>팀원 본인이 두 가지 모두 동의</b>했습니다</span></label></div>
       <div id="regErr" class="err hidden"></div><button type="submit" class="main">저장</button><button type="button" class="sub" id="mBack">돌아가기</button></form>`; },
   () => {
-    $('mBack').onclick = () => team();
+    SP.CoPick.bind('f_company'); $('mBack').onclick = () => team();
     $('mReg').onsubmit = async ev => {
       ev.preventDefault(); keepInputs();
       const x = { company: clean(form.company, 40), trade: clean(form.trade, 30), name: clean(form.name, 20), birth: String(form.birth || '').trim(), phone4: String(form.phone4 || '').trim(), dis: clean(form.dis, 40) };
@@ -423,6 +423,7 @@ try {
   } else {   // 시험 모드(이 PC)
     uid = localStorage.getItem(UIDK) || ('w' + Date.now().toString(36)); localStorage.setItem(UIDK, uid);
   }
+  await SP.CoPick.load();   // 업체 고르기 목록
   const saved = await DB.get('health/workers/' + uid);
   if (saved && saved.name) { me = saved; saveW(saved); await today_(); } else showReg(loadW());
 } catch (e) {

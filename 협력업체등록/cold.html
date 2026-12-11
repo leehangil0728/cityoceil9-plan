@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인 */
-window.APP_V='202612111649';
+window.APP_V='202612111944';
 (function(){
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -75,9 +75,9 @@ button.sub{width:100%;margin-top:10px;font-size:16px;font-weight:700;padding:13p
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202612111649"></script>
-<script src="common.js?v=202612111649"></script>
-<script src="cold-items.js?v=202612111649"></script>
+<script src="config.js?v=202612111944"></script>
+<script src="common.js?v=202612111944"></script>
+<script src="cold-items.js?v=202612111944"></script>
 <script>
 /* 저장 위치: cold/{날짜}/{업체키}/{id} = { by, pos, stage, temp, hum, c:{항목키: true|false}, memo, at(서버 시각), via: web|qr, co }
    id = 'web'(업체 계정으로 로그인해 작성) 또는 휴대폰 익명 계정 uid(QR) — 같은 날 다시 내면 고쳐 씀

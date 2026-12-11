@@ -27,7 +27,7 @@ async function load(force) {
   try {
     const ds = days(from, to), got = await Promise.all(ds.map(d => DB.get('rest/log/' + d)));
     logs = [];
-    got.forEach((byUid, i) => Object.entries(byUid || {}).forEach(([uid, recs]) => Object.entries(recs || {}).forEach(([id, r]) => { if (r && r.in) logs.push({ ...r, d: ds[i], uid, id }); })));
+    got.forEach((byUid, i) => Object.entries(byUid || {}).forEach(([uid, recs]) => Object.entries(recs || {}).forEach(([id, r]) => { if (r && r.in) logs.push({ ...r, co: SP.CoPick.canon(r.co), d: ds[i], uid, id }); })));
     loadedKey = key;
     if (showNone) workers = await DB.get('rest/workers') || {};
   } catch (e) { U.toast('불러오지 못했습니다: ' + e.message); }

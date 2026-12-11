@@ -829,5 +829,45 @@ async function deleteDoc(o, doc) {
   await DB.update(upd);
 }
 
-window.SP = { C, U, DB, Auth, STATUS, badge, GONGS, gongChief, gongNames, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, DONG_HO, hoList, itemRegions, itemFloor, itemHo, DONG_UNITS, loadTemplate, mapImage, dailyCells, dailySheet, FormText, dailyTexts, equipCells, planPng, exportDaily, exportEquip, loginScreen, pwScreen, headerWho, pageOf, SOS, MapV, placed, convShape, deleteDoc };
+/* ── 근로자 화면(한파 건강·휴게실 QR)의 업체 고르기 ──
+   근로자(익명)는 companies 를 못 읽으므로, 당사 화면이 업체 이름만 pub/coNames 에 옮겨 둠(syncPub).
+   목록을 못 읽으면 config.js 의 업체 목록으로. 목록에 없는 업체는 ‘기타’를 골라 직접 입력 */
+const CoPick = {
+  names: null,
+  T: { ko: ['업체를 고르세요', '기타 (목록에 없음)', '업체명을 직접 입력'], zh: ['请选择公司', '其他（列表中没有）', '请直接输入公司名称'], vi: ['Chọn công ty', 'Khác (không có trong danh sách)', 'Nhập tên công ty'],
+    en: ['Choose your company', 'Other (not in the list)', 'Type your company name'], ru: ['Выберите компанию', 'Другая (нет в списке)', 'Введите название компании'] },
+  async load() {
+    if (this.names) return this.names;
+    let m = null; try { m = await DB.get('pub/coNames'); } catch (e) {}
+    const list = m && Object.keys(m).length ? Object.values(m) : (C.companies || []);
+    this.names = [...new Set(list.map(n => String(n || '').trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
+    return this.names;
+  },
+  // 이미 쓴 업체명이 목록 업체와 띄어쓰기·(주) 표기만 다르면 그 업체로 맞춤
+  norm: s => String(s || '').replace(/\s+/g, '').replace(/\(주\)|㈜|주식회사|\(유\)|㈕/g, '').toLowerCase(),
+  match(v) { const n = this.norm(v); return n ? (this.names || C.companies || []).find(x => this.norm(x) === n) || '' : ''; },
+  canon(v) { return this.match(v) || v; },   // 당사 집계: 띄어쓰기·(주)만 다른 업체명을 등록 업체 이름으로
+  html(id, value, lang) {
+    const t = this.T[lang] || this.T.ko, names = this.names || [], hit = this.match(value), etc = !!value && !hit;
+    return `<select id="${id}" data-copick="1"><option value="">${U.esc(t[0])}</option>${names.map(n => `<option value="${U.esc(n)}" ${n === hit ? 'selected' : ''}>${U.esc(n)}</option>`).join('')}<option value="__etc" ${etc ? 'selected' : ''}>${U.esc(t[1])}</option></select>
+      <input type="text" id="${id}_x" maxlength="40" placeholder="${U.esc(t[2])}" value="${etc ? U.esc(value) : ''}" style="margin-top:8px${etc ? '' : ';display:none'}">`;
+  },
+  bind(id) { const s = document.getElementById(id), x = document.getElementById(id + '_x'); if (!s || !x) return;
+    s.onchange = () => { const on = s.value === '__etc'; x.style.display = on ? '' : 'none'; if (on) x.focus(); }; },
+  val(id) { const s = document.getElementById(id), x = document.getElementById(id + '_x'); if (!s) return '';
+    return s.value === '__etc' ? (x ? x.value : '') : s.value; },
+  // 당사 화면: 등록 업체가 바뀌면 이름 목록을 pub/coNames 에 맞춰 둠(당사 계정만 쓰기 가능)
+  _pub: undefined,
+  async syncPub(companies) {
+    const want = Object.fromEntries(Object.entries(companies || {}).filter(([, c]) => c && c.name).map(([k, c]) => [k, c.name]));
+    if (!Object.keys(want).length) return;
+    this.names = [...new Set(Object.values(want))].sort((a, b) => a.localeCompare(b, 'ko'));
+    try { if (this._pub === undefined) this._pub = await DB.get('pub/coNames') || {};
+      if (JSON.stringify(Object.entries(this._pub).sort()) === JSON.stringify(Object.entries(want).sort())) return;
+      await DB.set('pub/coNames', want); this._pub = want;
+    } catch (e) { console.warn('pub/coNames', e.message); }
+  },
+};
+
+window.SP = { C, U, DB, Auth, STATUS, badge, GONGS, gongChief, gongNames, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, DONG_HO, hoList, itemRegions, itemFloor, itemHo, DONG_UNITS, loadTemplate, mapImage, dailyCells, dailySheet, FormText, dailyTexts, equipCells, planPng, exportDaily, exportEquip, loginScreen, pwScreen, headerWho, pageOf, SOS, MapV, placed, convShape, deleteDoc, CoPick };
 })();

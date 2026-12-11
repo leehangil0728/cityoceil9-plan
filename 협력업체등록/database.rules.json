@@ -130,6 +130,14 @@
       ".write": "auth != null && auth.token.email != null && auth.token.email.endsWith('@hdc.sos9.app') && root.child('staff').child(auth.token.email.replace('@hdc.sos9.app', '')).exists() && root.child('users').child(auth.uid).child('mustChange').val() === false"
     },
 
+    "pub": {
+      "coNames": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.token.email != null && auth.token.email.endsWith('@hdc.sos9.app') && root.child('staff').child(auth.token.email.replace('@hdc.sos9.app', '')).exists() && root.child('users').child(auth.uid).child('mustChange').val() === false",
+        "$co": { ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40" }
+      }
+    },
+
     "rest": {
       "rooms": {
         ".read": "auth != null",

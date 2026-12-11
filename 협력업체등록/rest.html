@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인 */
-window.APP_V='202612111649';
+window.APP_V='202612111944';
 (function(){
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -31,7 +31,7 @@ body{margin:0;font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo","Mi
 h1{font-size:22px;margin:0 0 6px}
 p.sub{margin:0 0 18px;color:#5b6475;font-size:15px;line-height:1.5}
 label{display:block;font-weight:600;font-size:15px;margin:14px 0 6px}
-input[type=text],input[type=tel]{width:100%;font-size:18px;padding:13px 12px;border:1.5px solid #cfd5df;border-radius:10px;background:#fff}
+input[type=text],input[type=tel],select{width:100%;font-size:18px;padding:13px 12px;border:1.5px solid #cfd5df;border-radius:10px;background:#fff;color:#1d2433}
 input:focus{outline:none;border-color:#2563eb}
 .consent{margin-top:18px;background:#f6f8fb;border-radius:10px;padding:12px;font-size:13px;color:#4a5264;line-height:1.55}
 .consent label{display:flex;gap:8px;align-items:center;margin:10px 0 0;font-size:15px;color:#1d2433}
@@ -69,8 +69,7 @@ button.main:disabled{opacity:.5}
     <h1 data-i="regTitle"></h1>
     <p class="sub" data-i="regSub"></p>
     <label for="company" data-i="company"></label>
-    <input type="text" id="company" maxlength="40" list="coList" required>
-    <datalist id="coList"></datalist>
+    <div id="coBox"></div>
     <label for="trade" data-i="trade"></label>
     <input type="text" id="trade" maxlength="30" data-ph="tradePh" required>
     <label for="name" data-i="name"></label>
@@ -97,8 +96,8 @@ button.main:disabled{opacity:.5}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202612111649"></script>
-<script src="common.js?v=202612111649"></script>
+<script src="config.js?v=202612111944"></script>
+<script src="common.js?v=202612111944"></script>
 <script>
 /* 저장 위치(Firebase): rest/rooms/{코드} 휴게실 · rest/workers/{uid} 근로자 · rest/last/{uid} 마지막 기록 위치
    rest/log/{입실 날짜}/{uid}/{id} = { room, rn, in, out, st: open|done|missing|fixed, n, co, tr, age, p4 }
@@ -213,7 +212,9 @@ function applyLang() {
   $('regBtn').textContent = L().regBtn(TL());
   if (!$('regErr').classList.contains('hidden') && $('regErr').dataset.k) $('regErr').textContent = L()[$('regErr').dataset.k];
   if (redraw && !$('result').classList.contains('hidden')) redraw();
+  if (SP.CoPick.names && $('coBox').innerHTML) drawCo(SP.CoPick.val('company'));   // 업체 고르기 글도 그 언어로
 }
+function drawCo(v) { $('coBox').innerHTML = SP.CoPick.html('company', v, lang); SP.CoPick.bind('company'); }
 $('langs').onclick = e => { const b = e.target.closest('[data-lang]'); if (!b) return; lang = b.dataset.lang; try { localStorage.setItem(LK, lang); } catch (x) {} applyLang(); };
 applyLang();
 
@@ -241,15 +242,14 @@ const fail = (e, w) => result(t => ['error', '×', t.failT, '', '', esc(e && e.m
 
 function showReg(prev) {
   prev = prev || {};
-  ['company', 'trade', 'name', 'birthYear', 'phone4'].forEach(k => { $(k).value = prev[k] || ''; });
+  drawCo(prev.company || ''); ['trade', 'name', 'birthYear', 'phone4'].forEach(k => { $(k).value = prev[k] || ''; });
   $('consent').checked = false; $('regErr').classList.add('hidden');
   $('regBtn').textContent = L().regBtn(TL()); show('reg'); scrollTo(0, 0);
 }
-$('coList').innerHTML = (C.companies || []).map(c => `<option value="${esc(c)}">`).join('');
 $('reg').onsubmit = async ev => {
   ev.preventDefault();
   const y = new Date().getFullYear(), clean = (v, n) => String(v || '').trim().replace(/^[=+\-@]+/, '').replace(/\s+/g, ' ').slice(0, n);
-  const w = { company: clean($('company').value, 40), trade: clean($('trade').value, 30), name: clean($('name').value, 20), birthYear: Number($('birthYear').value), phone4: String($('phone4').value).trim() };
+  const w = { company: clean(SP.CoPick.val('company'), 40), trade: clean($('trade').value, 30), name: clean($('name').value, 20), birthYear: Number($('birthYear').value), phone4: String($('phone4').value).trim() };
   const err = (k, extra) => { const e = $('regErr'); e.dataset.k = extra ? '' : k; e.textContent = L()[k] + (extra || ''); e.classList.remove('hidden'); };
   if (!w.company) return err('eCompany');
   if (!w.trade) return err('eTrade');
@@ -312,6 +312,7 @@ try {
   } else {   // 시험 모드(이 PC)
     uid = localStorage.getItem(UIDK) || ('w' + Date.now().toString(36)); localStorage.setItem(UIDK, uid);
   }
+  await SP.CoPick.load();   // 업체 고르기 목록
   const saved = await DB.get('rest/workers/' + uid);
   if (saved && saved.name) { saveW(saved); await scan(saved); } else showReg(loadW());
 } catch (e) { fail(e, loadW()); }

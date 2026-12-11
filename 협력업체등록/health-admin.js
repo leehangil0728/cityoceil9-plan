@@ -30,7 +30,7 @@ async function load(force) {
   loading = true; rerender();
   try {
     const [l, d] = await Promise.all([DB.get('health/log/' + date), DB.get('health/day/' + date)]);
-    recs = l || {}; dayInfo = d; loadedD = date;
+    recs = Object.fromEntries(Object.entries(l || {}).map(([k, r]) => [k, { ...r, co: SP.CoPick.canon(r.co) }])); dayInfo = d; loadedD = date;   // 업체명은 등록 업체 이름으로 맞춰 묶음
     if (showNone) await loadRegd();
   } catch (e) { U.toast('불러오지 못했습니다: ' + e.message); }
   loading = false; rerender();
@@ -109,7 +109,7 @@ function rangeHtml() {
 }
 async function loadRange() {
   const ds = days(from, to), got = await Promise.all(ds.map(d => DB.get('health/log/' + d))), dd = await Promise.all(ds.map(d => DB.get('health/day/' + d)));
-  return ds.map((d, i) => ({ d, wx: dd[i] && dd[i].wx, recs: Object.entries(got[i] || {}).map(([id, r]) => ({ ...r, id })) }));
+  return ds.map((d, i) => ({ d, wx: dd[i] && dd[i].wx, recs: Object.entries(got[i] || {}).map(([id, r]) => ({ ...r, co: SP.CoPick.canon(r.co), id })) }));
 }
 const cell = v => { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
 const save = (rows, name) => U.download(new Blob(['﻿' + rows.map(r => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }), name);
