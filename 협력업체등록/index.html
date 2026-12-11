@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202612101833';
+window.APP_V='202612111649';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -22,7 +22,7 @@ window.APP_V='202612101833';
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시티오 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202612101833">
+<link rel="stylesheet" href="common.css?v=202612111649">
 <style>
 /* VOICE: 협력업체가 휴대폰으로 빠르게 — 종이 양식 순서 그대로, 반복은 버튼 하나로
    IDEA: 명일 안전작업계획서·작업(변경)계획서 결재판
@@ -53,10 +53,10 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;p
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202612101833"></script>
-<script src="common.js?v=202612101833"></script>
-<script src="print.js?v=202612101833"></script>
-<script src="attach.js?v=202612101833"></script>
+<script src="config.js?v=202612111649"></script>
+<script src="common.js?v=202612111649"></script>
+<script src="print.js?v=202612111649"></script>
+<script src="attach.js?v=202612111649"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -188,21 +188,21 @@ const lists = () => `<datalist id="gongList">${SP.gongNames(form && form.sign &&
 /* ── 작업(변경)계획서 ── */
 // 작업(변경)계획서 목록을 사용 시작일별로 묶음(현장 요청: 날짜를 누르면 그 날 계획서가 펼쳐짐). 펼친 날짜는 다시 그려도 유지
 const eqOpenD = new Set();
+const eqCount = () => { const n = document.querySelectorAll('.eqpick:checked').length; document.querySelectorAll('.nPrEq').forEach(s => { s.textContent = n; }); };
 const eqGroups = ids => { const m = new Map(); ids.forEach(id => { const d = (eqList[id].form || {}).from || ''; if (!m.has(d)) m.set(d, []); m.get(d).push(id); }); return [...m.entries()]; };
 function renderEquip() {
   if (!eqId) {
     const ids = Object.keys(eqList).sort((a, b) => ((eqList[b].form || {}).from || '').localeCompare((eqList[a].form || {}).from || ''));
-    // 한번에 인쇄: 체크한 계획서를 A4 여러 장으로(처음엔 오늘 이후까지 쓰는, 작업취소 아닌 것을 체크)
+    // 체크한 계획서만 한번에 인쇄·복사(현장 요청 12/11: 처음엔 모두 해제, 필요한 것만 체크)
     const td = U.iso(new Date()), canP = e => e.form && (e.form.machine || e.form.from);
-    const defOn = e => canP(e) && (e.state || {}).status !== 'cancelled' && (e.form.to || e.form.from || '') >= td;
-    const nOn = ids.filter(id => defOn(eqList[id])).length;
+    const defOn = () => false, nOn = 0;
     $('form').innerHTML = `<div class="card"><h2>작업(변경)계획서 <small>장비별로 1장</small></h2>
-      ${ids.some(id => canP(eqList[id])) ? `<div class="btns" style="margin:0 0 8px;align-items:center;flex-wrap:wrap"><button class="pri" data-printeqs="1">🖨 체크한 계획서 한번에 인쇄 (<span id="nPrEq">${nOn}</span>장)</button><button class="sm" data-eqchk="all">모두 체크</button><button class="sm" data-eqchk="now">사용 중인 것만</button><button class="sm" data-eqchk="none">모두 해제</button></div>` : ''}<div class="list">
+      ${ids.some(id => canP(eqList[id])) ? `<div class="btns" style="margin:0 0 8px;align-items:center;flex-wrap:wrap"><button class="pri" data-printeqs="1">🖨 체크한 계획서 한번에 인쇄 (<span class="nPrEq">${nOn}</span>장)</button>${admin ? '' : `<button data-copyeqs="1">📋 체크한 계획서 복사해서 새로 (<span class="nPrEq">${nOn}</span>장)</button>`}<button class="sm" data-eqchk="all">모두 체크</button><button class="sm" data-eqchk="now">사용 중인 것만</button><button class="sm" data-eqchk="none">모두 해제</button></div><p class="hint" style="margin:0 0 8px">필요한 계획서만 체크하세요. ‘복사해서 새로’는 체크한 계획서를 사용기간 ${date}로 새로 만들고 점검 결과는 비웁니다(작성중으로 저장).</p>` : ''}<div class="list">
       ${ids.length ? eqGroups(ids).map(([d, gids]) => `<details class="eqd" data-eqd="${U.esc(d)}" ${eqOpenD.has(d) ? 'open' : ''}><summary>📅 ${d ? `${U.esc(d)} (${U.dow(d)})` : '날짜 없음'} <small>사용 시작 · ${gids.length}건 · ${U.esc([...new Set(gids.map(id => (eqList[id].form || {}).machine).filter(Boolean))].slice(0, 4).join(', '))}</small></summary>
         ${gids.map(id => { const e = eqList[id], f = e.form || {}; return `<div class="it"><span>${canP(e) ? `<input type="checkbox" class="eqpick" value="${id}" ${defOn(e) ? 'checked' : ''} style="width:18px;height:18px;vertical-align:middle;margin-right:6px"> ` : ''}<b>${U.esc(f.machine || '장비명 없음')}</b> ${U.esc(f.regNo || '')} <span class="tag">${U.esc(f.from || '')} ~ ${U.esc(f.to || '')}</span> ${badge(e.state && e.state.status)}${e.form ? Risk.badges(Risk.equip(SP.normEquip(e.form), me.name, date)) : ''}</span><span><button class="sm" data-open="${id}">열기</button>${admin ? '' : ` <button class="sm" data-copyeq="${id}">복사해서 새로</button>`}</span></div>`; }).join('')}</details>`).join('') : '<p class="empty">아직 작성한 작업계획서가 없습니다.</p>'}
       </div><button class="pri" data-neweq="1" style="margin-top:10px">+ 새 작업계획서${admin ? '(당사 작성)' : ''}</button></div>`;
     $('form').querySelectorAll('details.eqd').forEach(dt => { dt.ontoggle = () => { dt.open ? eqOpenD.add(dt.dataset.eqd) : eqOpenD.delete(dt.dataset.eqd); }; });
-    $('form').querySelectorAll('.eqpick').forEach(c => { c.onchange = () => { const n = $('nPrEq'); if (n) n.textContent = $('form').querySelectorAll('.eqpick:checked').length; }; });
+    $('form').querySelectorAll('.eqpick').forEach(c => { c.onchange = eqCount; });
     return;
   }
   if (!form) { $('form').innerHTML = '<div class="card"><p class="mut" style="margin:0">작업계획서를 불러오는 중…</p></div>'; return; }   // 서버 자료가 오기 전
@@ -508,7 +508,20 @@ function bindForm() {
     if (d.q === 'recent') return pickRecent();
     if (d.q === 'attach') return Attach.dialog(attOpt(), applyGuess, admin ? admin.name + '(당사)' : me.name);
     if (d.gomiss) return goMissing();
-    if (d.eqchk) { const td = U.iso(new Date()); document.querySelectorAll('.eqpick').forEach(c => { const e = eqList[c.value] || {}, f = e.form || {}; c.checked = d.eqchk === 'all' || (d.eqchk === 'now' && (e.state || {}).status !== 'cancelled' && (f.to || f.from || '') >= td); }); const n = $('nPrEq'); if (n) n.textContent = document.querySelectorAll('.eqpick:checked').length; return; }
+    if (d.eqchk) { const td = U.iso(new Date()); document.querySelectorAll('.eqpick').forEach(c => { const e = eqList[c.value] || {}, f = e.form || {}; c.checked = d.eqchk === 'all' || (d.eqchk === 'now' && (e.state || {}).status !== 'cancelled' && (f.to || f.from || '') >= td); }); eqCount(); return; }
+    if (d.copyeqs) {   // 체크한 계획서를 한꺼번에 새 계획서(작성중)로 복사
+      const pick = [...document.querySelectorAll('.eqpick:checked')].map(c => c.value).filter(id => eqList[id] && eqList[id].form);
+      if (!pick.length) { U.toast('복사할 계획서를 체크하세요'); return; }
+      if (!await ask({ title: '체크한 계획서 복사', body: `체크한 ${pick.length}장을 사용기간 <b>${date}</b>의 새 작업(변경)계획서로 만듭니다. 점검 결과는 비워서 가져오고 ‘작성중’으로 저장됩니다.`, okText: `${pick.length}장 복사` })) return;
+      try {
+        const up = {}, wd = U.iso(new Date());
+        pick.forEach(id => { const src = SP.MapV.fixK(U.clone(eqList[id].form), eqList[id].form.from);
+          up['equip/' + DB.key()] = { coKey: me.key, company: me.name, form: { ...src, from: date, to: date, writeDate: wd, checks: CHECKS.map(() => '') }, state: { status: 'draft', updatedAt: Date.now() } }; });
+        for (const [p, v] of Object.entries(up)) await DB.set(p, v);
+        eqOpenD.add(date); await loadEquipList(); render();
+        U.toast(`${pick.length}장을 복사했습니다 — ${date} 묶음에서 사용기간과 점검 결과를 확인하세요`);
+      } catch (e) { U.toast('복사 실패: ' + e.message); } return;
+    }
     if (d.printeqs) {
       const pick = [...document.querySelectorAll('.eqpick:checked')].map(c => c.value).filter(id => eqList[id] && eqList[id].form)
         .sort((a, b) => (eqList[a].form.from || '').localeCompare(eqList[b].form.from || '') || (eqList[a].form.machine || '').localeCompare(eqList[b].form.machine || ''));
