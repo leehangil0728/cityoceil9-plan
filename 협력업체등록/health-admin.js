@@ -72,7 +72,7 @@ function render(main, ctx) {
       <label class="s2">검색<input id="hQ" value="${U.esc(q)}" placeholder="이름 · 업체 · 공종 · 개인지병"></label></div>
     <div class="chips sm" style="margin-top:8px;flex-wrap:wrap"><button type="button" data-hd="${today()}" class="${date === today() ? 'on' : ''}">오늘</button><button type="button" data-hd="${U.addDays(today(), -1)}" class="${date === U.addDays(today(), -1) ? 'on' : ''}">어제</button>
       <label class="chk" style="margin-left:6px"><input type="checkbox" id="hNone" ${showNone ? 'checked' : ''}> 등록했지만 이날 미제출한 근로자도 보기</label></div>
-    <div class="btns" style="justify-content:flex-start"><button class="pri" data-hload="1">새로고침</button><button data-hprint="1">첨부4 양식으로 인쇄 (${l.filter(r => !r.none).length}명)</button><button data-hcsv="day">이날 내려받기(CSV)</button></div>
+    <div class="btns" style="justify-content:flex-start"><button class="pri" data-hload="1">새로고침</button><button data-hprint="1">첨부4 양식으로 인쇄 (${l.filter(r => !r.none).length}명)</button><button data-hcsv="day">이날 내려받기(CSV)</button><button data-cofix="health" title="근로자가 직접 쓴 업체명을 등록 업체 이름으로 바꿈(지난 기록 포함)">업체명 정리</button></div>
     <p class="hint" style="margin:6px 0 0">· 기상특보는 <b>근로자가 고르지 않고</b> 여기서 정한 값이 그날 제출에 자동으로 들어갑니다(이미 낸 사람은 낼 때 값). 아침 TBM 전에 정해 주세요. · ‘확인 필요’ = 오늘 상태 문항(1·2·5·6)에 ‘예’. ‘민감군’ = 평소 건강 문항(3·4·7·8·9)에만 ‘예’.</p></div>
   <div class="kpis">${kpi(all.length + '명', '제출', '', '')}${kpi(open + '명', '확인 필요 · 미확인', open ? 'var(--red)' : '', 'open')}${kpi(n('chk') + '명', '확인 필요(전체)', '', 'chk')}${kpi(n('sens') + '명', '한랭 민감군', '#b54708', 'sens')}${kpi(n('ok') + '명', '작업 가능', '#11845b', 'ok')}${kpi(all.filter(r => r.px).length + '명', '팀장 대리 입력')}</div>
   ${loading ? '<div class="card"><p class="mut">불러오는 중…</p></div>' : ''}
@@ -280,6 +280,7 @@ async function click(e) {
     if (d0.cqr) { await printColdQr(); return true; } }
   const b = e.target.closest('button,tr[data-hsel],tr[data-hco],.kpi[data-hlv]'); if (!b) return false; const d = b.dataset;
   if (d.hview) { view = d.hview; rerender(); return true; }
+  if (d.cofix) { SP.CoFix.open('health', () => { regd = null; load(true); }); return true; }
   if (d.hd) { date = d.hd; sel = null; load(true); return true; }
   if (d.hload) { await load(true); return true; }
   if (d.hlv != null) { lvF = lvF === d.hlv ? '' : d.hlv; rerender(); return true; }

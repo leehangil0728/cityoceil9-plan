@@ -75,7 +75,7 @@ function render(main, ctx) {
       <label>업체<select id="rCo"><option value="">전체</option>${cos.map(c => `<option ${c === co ? 'selected' : ''}>${U.esc(c)}</option>`).join('')}</select></label></div>
     <div class="chips sm" style="margin-top:8px;flex-wrap:wrap">${quick.map(([l, a, b]) => `<button type="button" data-rq="${a}|${b}" class="${from === a && to === b ? 'on' : ''}">${l}</button>`).join('')}
       <label class="chk" style="margin-left:6px"><input type="checkbox" id="rNone" ${showNone ? 'checked' : ''}> 기록 없는 등록 근로자도 보기</label></div>
-    <div class="btns" style="justify-content:flex-start"><button class="pri" data-rload="1">조회</button><button data-rcsv="sum">근로자별 합계 내려받기</button><button data-rcsv="rec">상세 기록 내려받기</button></div>
+    <div class="btns" style="justify-content:flex-start"><button class="pri" data-rload="1">조회</button><button data-rcsv="sum">근로자별 합계 내려받기</button><button data-rcsv="rec">상세 기록 내려받기</button><button data-cofix="rest" title="근로자가 직접 쓴 업체명을 등록 업체 이름으로 바꿈(지난 기록 포함)">업체명 정리</button></div>
     ${days(from, to).length >= MAX_DAYS ? `<p class="hint">· 한 번에 ${MAX_DAYS}일까지만 불러옵니다.</p>` : ''}</div>
   <div class="kpis">${kpi(shown.length + '명', '휴게한 근로자')}${kpi(cnt + '회', '휴게 횟수')}${kpi(fmtMin(tot), '총 휴게시간')}${kpi(shown.length ? fmtMin(tot / shown.length) : '-', '1인 평균')}${kpi(openNow.length + '명', '지금 휴게 중', 'var(--blue)')}${kpi(miss.length + '건', '미퇴실', miss.length ? 'var(--red)' : '')}</div>
   ${loading ? '<div class="card"><p class="mut">불러오는 중…</p></div>' : ''}
@@ -190,6 +190,7 @@ function csv(kind) {
 async function click(e) {
   const b = e.target.closest('button,tr[data-rp],th[data-rsort]'); if (!b) return false; const d = b.dataset;
   if (d.rview) { view = d.rview; rerender(); return true; }
+  if (d.cofix) { SP.CoFix.open('rest', () => { workers = null; load(true); }); return true; }
   if (d.rq) { [from, to] = d.rq.split('|'); selP = null; load(); rerender(); return true; }
   if (d.rload) { const a = document.getElementById('rFrom').value, z = document.getElementById('rTo').value; if (a && z) { from = a <= z ? a : z; to = a <= z ? z : a; } q = document.getElementById('rQ').value; selP = null; await load(true); return true; }
   if (d.rsort) { sort = { k: d.rsort, dir: sort.k === d.rsort ? -sort.dir : (['n', 'co'].includes(d.rsort) ? 1 : -1) }; rerender(); return true; }

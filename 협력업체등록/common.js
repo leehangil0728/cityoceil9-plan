@@ -869,5 +869,57 @@ const CoPick = {
   },
 };
 
-window.SP = { C, U, DB, Auth, STATUS, badge, GONGS, gongChief, gongNames, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, DONG_HO, hoList, itemRegions, itemFloor, itemHo, DONG_UNITS, loadTemplate, mapImage, dailyCells, dailySheet, FormText, dailyTexts, equipCells, planPng, exportDaily, exportEquip, loginScreen, pwScreen, headerWho, pageOf, SOS, MapV, placed, convShape, deleteDoc, CoPick };
+/* ── 당사: 근로자가 직접 쓴 업체명 정리(한파 건강·휴게관리) ──
+   쓴 그대로의 업체명별로 근로자 수·기록 수를 보여 주고, 고른 등록 업체 이름으로 등록 정보와 지난 기록을 한꺼번에 바꿈 */
+const CoFix = {
+  SRC: {
+    health: { title: '한파 건강', workers: 'health/workers', wCo: 'company', team: 'health/team', log: 'health/log', depth: 2, lCo: 'co' },
+    rest: { title: '휴게관리', workers: 'rest/workers', wCo: 'company', log: 'rest/log', depth: 3, lCo: 'co' },
+  },
+  async scan(kind) {
+    const s = this.SRC[kind], [w, t, l] = await Promise.all([DB.get(s.workers), s.team ? DB.get(s.team) : null, DB.get(s.log)]);
+    const m = {}, add = (name, f, path) => { const k = String(name || '').trim() || '(비어 있음)'; const x = m[k] || (m[k] = { name: k, raw: name || '', w: 0, r: 0, paths: [], who: new Set() }); x[f]++; x.paths.push(path); };
+    Object.entries(w || {}).forEach(([uid, x]) => { if (x && x.name) { add(x[s.wCo], 'w', `${s.workers}/${uid}/${s.wCo}`); m[String(x[s.wCo] || '').trim() || '(비어 있음)'].who.add(x.name); } });
+    Object.entries(t || {}).forEach(([uid, g]) => Object.entries(g || {}).forEach(([k, x]) => { if (x && x.name) { add(x.company, 'w', `${s.team}/${uid}/${k}/company`); m[String(x.company || '').trim() || '(비어 있음)'].who.add(x.name); } }));
+    const walk = (o, p, n) => Object.entries(o || {}).forEach(([k, v]) => { if (!v || typeof v !== 'object') return; if (n > 1) walk(v, p + '/' + k, n - 1); else if (v.n) add(v[s.lCo], 'r', `${p}/${k}/${s.lCo}`); });
+    walk(l, s.log, s.depth);
+    return Object.values(m).sort((a, b) => (CoPick.names || []).includes(a.name) - (CoPick.names || []).includes(b.name) || (b.w + b.r) - (a.w + a.r));
+  },
+  async open(kind, done) {
+    const s = this.SRC[kind], md = document.createElement('div'); md.className = 'modal';
+    md.innerHTML = `<div class="card" style="max-width:860px;width:96vw"><h2>업체명 정리 <small>${s.title} · 근로자가 직접 쓴 업체명</small></h2><p class="mut">불러오는 중…</p></div>`;
+    document.body.appendChild(md);
+    let rows = [];
+    const names = CoPick.names || [];
+    const draw = () => {
+      const opt = (sel) => `<option value="">— 그대로 —</option>${names.map(n => `<option ${n === sel ? 'selected' : ''}>${U.esc(n)}</option>`).join('')}<option value="__etc">직접 입력…</option>`;
+      md.innerHTML = `<div class="card" style="max-width:860px;width:96vw;max-height:90vh;overflow:auto"><h2>업체명 정리 <small>${s.title} · 근로자가 직접 쓴 업체명 ${rows.length}가지</small></h2>
+        <p class="mut" style="margin:0 0 8px">바꿀 업체를 고르고 ‘바꾸기’를 누르면 그 업체명으로 등록한 근로자 정보와 <b>지난 기록 전부</b>가 고른 이름으로 바뀝니다. 띄어쓰기·(주)만 다른 이름은 미리 골라 두었습니다.</p>
+        <div style="overflow-x:auto"><table class="t"><thead><tr><th>쓴 업체명</th><th>근로자</th><th>기록</th><th>바꿀 업체</th></tr></thead><tbody>
+        ${rows.map((r, i) => { const reg = names.includes(r.name), sug = reg ? '' : CoPick.match(r.raw);
+          return `<tr><td><b>${U.esc(r.name)}</b> ${reg ? '<span class="tag" style="background:#e4f4ec;color:#11845b">등록 업체</span>' : ''}<div class="sm mut">${U.esc([...r.who].slice(0, 4).join(', '))}${r.who.size > 4 ? ` 외 ${r.who.size - 4}명` : ''}</div></td><td style="white-space:nowrap">${r.w}명</td><td style="white-space:nowrap">${r.r}건</td>
+            <td><select data-cfi="${i}" style="min-width:180px">${opt(sug)}</select><input data-cfx="${i}" placeholder="업체명" maxlength="40" style="display:none;margin-top:4px"></td></tr>`; }).join('') || '<tr><td colspan="4" class="empty">근로자가 쓴 업체명이 없습니다.</td></tr>'}</tbody></table></div>
+        <div class="btns" style="margin-top:10px"><button data-cfclose="1">닫기</button><button class="pri" data-cfgo="1">고른 것 바꾸기</button></div></div>`;
+    };
+    try { rows = await this.scan(kind); draw(); } catch (e) { md.innerHTML = `<div class="card"><h2>업체명 정리</h2><p class="err">불러오지 못했습니다: ${U.esc(e.message)}</p><button data-cfclose="1">닫기</button></div>`; }
+    md.onchange = e => { const i = e.target.dataset.cfi; if (i != null) { const x = md.querySelector(`[data-cfx="${i}"]`); x.style.display = e.target.value === '__etc' ? '' : 'none'; if (e.target.value === '__etc') x.focus(); } };
+    md.onclick = async e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.cfclose) { md.remove(); return; }
+      if (b.dataset.cfgo) {
+        const up = {}, plan = [];
+        md.querySelectorAll('[data-cfi]').forEach(sel => { const r = rows[+sel.dataset.cfi]; let to = sel.value === '__etc' ? md.querySelector(`[data-cfx="${sel.dataset.cfi}"]`).value : sel.value;
+          to = String(to || '').trim().replace(/\s+/g, ' ').slice(0, 40); if (!to || to === r.raw) return; plan.push(`${r.name} → ${to} (근로자 ${r.w}명 · 기록 ${r.r}건)`); r.paths.forEach(p => { up[p] = to; }); });
+        if (!plan.length) { U.toast('바꿀 업체를 고르세요'); return; }
+        if (!confirm(`아래처럼 바꿉니다. 지난 기록도 함께 바뀌고 되돌리려면 다시 바꿔야 합니다.\n\n${plan.join('\n')}`)) return;
+        b.disabled = true;
+        try { const ks = Object.keys(up); for (let i = 0; i < ks.length; i += 400) await DB.update(Object.fromEntries(ks.slice(i, i + 400).map(k => [k, up[k]])));
+          U.toast(`${plan.length}가지 업체명을 바꿨습니다`); rows = await this.scan(kind); draw(); if (done) done();
+        } catch (x) { b.disabled = false; U.toast('바꾸지 못했습니다: ' + x.message); }
+      }
+    };
+  },
+};
+
+window.SP = { C, U, DB, Auth, STATUS, badge, GONGS, gongChief, gongNames, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, DONG_HO, hoList, itemRegions, itemFloor, itemHo, DONG_UNITS, loadTemplate, mapImage, dailyCells, dailySheet, FormText, dailyTexts, equipCells, planPng, exportDaily, exportEquip, loginScreen, pwScreen, headerWho, pageOf, SOS, MapV, placed, convShape, deleteDoc, CoPick, CoFix };
 })();
