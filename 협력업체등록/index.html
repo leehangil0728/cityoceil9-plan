@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202612151804';
+window.APP_V='202612151815';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -22,7 +22,7 @@ window.APP_V='202612151804';
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시티오 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202612151804">
+<link rel="stylesheet" href="common.css?v=202612151815">
 <style>
 /* VOICE: 협력업체가 휴대폰으로 빠르게 — 종이 양식 순서 그대로, 반복은 버튼 하나로
    IDEA: 명일 안전작업계획서·작업(변경)계획서 결재판
@@ -53,10 +53,10 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;p
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202612151804"></script>
-<script src="common.js?v=202612151804"></script>
-<script src="print.js?v=202612151804"></script>
-<script src="attach.js?v=202612151804"></script>
+<script src="config.js?v=202612151815"></script>
+<script src="common.js?v=202612151815"></script>
+<script src="print.js?v=202612151815"></script>
+<script src="attach.js?v=202612151815"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -317,6 +317,12 @@ function renderBar() {
 }
 function render() {
   if (tab === 'hist' || window.__coLocked) return;   // 사용 중지 화면이면 다시 그리지 않음
+  // 사용 중지 기간 안의 날짜(명일 계획서 날짜·작업계획서 사용 시작일)는 시작 전이라도 작성·확정 못 함
+  const lkD = admin ? null : tab === 'daily' ? date : (eqId && form ? form.from : null), lkV = window.__coLockV;
+  if (lkD && SP.CoLock.covers(lkV, lkD)) {
+    $('form').innerHTML = `<div class="card" style="text-align:center;padding:30px 20px"><div style="font-size:34px">🔒</div><p style="font-size:17px;font-weight:700;margin:10px 0 6px">${U.esc(lkD)}은(는) 사용 중지 기간(${U.esc(SP.CoLock.period(lkV))})이라 작성할 수 없습니다.</p>${lkV.msg ? `<p style="white-space:pre-wrap">${U.esc(lkV.msg)}</p>` : ''}${tab === 'equip' ? '<p class="mut">사용 시작일을 기간 밖 날짜로 바꾸려면 목록으로 돌아가 새로 작성하세요.</p><button data-close="1">← 작업(변경)계획서 목록</button>' : '<p class="mut">기간 밖 날짜를 고르면 작성할 수 있습니다.</p>'}</div>`;
+    const bar = $('bar'); if (bar) bar.innerHTML = ''; try { renderMap(); } catch (e) {} return;
+  }
   missSet = new Set(missing().map(x => x.path));
   if (tab === 'daily') renderDaily(); else renderEquip();
   renderMap(); renderBar();
@@ -332,7 +338,7 @@ const hasDrawn = f => tab === 'daily' ? (f.items || []).some(it => (it.regions |
 // 처음 그릴 때 어느 배치도에 그렸는지 적어 둠(나중에 전경사진이 바뀌어도 구간이 어긋나지 않게)
 function stampK() { if (form && form.mapK == null && hasDrawn(form)) form.mapK = SP.MapV.k; }
 function autosave() {
-  if (!form || admin || tab === 'hist' || (tab === 'equip' && !eqId) || !(status() === 'draft' || status() === 'editing')) return;
+  if (!form || admin || tab === 'hist' || SP.CoLock.covers(window.__coLockV, tab === 'daily' ? date : form.from) || (tab === 'equip' && !eqId) || !(status() === 'draft' || status() === 'editing')) return;
   stampK();
   const P = basePath(), f = form, t = tab, st = status(), isNew = !doc || !doc.coKey, d = date;
   clearTimeout(saveT);
@@ -469,7 +475,7 @@ const normOf = f => tab === 'daily' ? normDaily(f) : normEquip(f);
 
 function bindForm() {
   const F = $('form');
-  F.addEventListener('input', e => { const p = e.target.dataset.p; if (!p || !form) return; U.setPath(form, p, e.target.type === 'checkbox' ? e.target.checked : e.target.value); autosave(); if (showMiss) { missSet = new Set(missing().map(x => x.path)); e.target.classList.toggle('miss', missSet.has(p)); } renderBar(); });
+  F.addEventListener('input', e => { const p = e.target.dataset.p; if (!p || !form) return; U.setPath(form, p, e.target.type === 'checkbox' ? e.target.checked : e.target.value); if (p === 'from' && tab === 'equip' && SP.CoLock.covers(window.__coLockV, form.from)) { render(); return; } autosave(); if (showMiss) { missSet = new Set(missing().map(x => x.path)); e.target.classList.toggle('miss', missSet.has(p)); } renderBar(); });
   F.addEventListener('change', e => { if (e.target.dataset.p && /workers|count|isNew|workType|\.loc$|^place$|\.sub$|\.content$|^machine$|^method$|^sign\.gong$/.test(e.target.dataset.p)) render(); });
   root.addEventListener('click', async e => {
     const b = e.target.closest('button,a,.th'); if (!b) return; const d = b.dataset;
@@ -621,7 +627,7 @@ function pickFav() {
       <div style="margin-top:28px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><a href="cold.html" style="padding:8px 14px;border:1px solid #cfd5df;border-radius:8px;color:inherit;text-decoration:none;font-size:14px">❄ 한파 체크리스트</a><button id="lkOut" style="font-size:14px">로그아웃</button></div></div>`;
     $('lkOut').onclick = async () => { await Auth.logout(); location.reload(); }; };
   const gate = async m => {
-    let last = await SP.CoLock.get();
+    let last = await SP.CoLock.get(); window.__coLockV = last;
     // 당사가 잠금을 풀거나 기간이 끝나면 바로 다시 쓸 수 있게(새로 불러옴), 시작일이 되면 바로 잠금
     const check = () => { if (SP.CoLock.active(last)) lockScreen(last); else if (window.__coLocked) location.reload(); else soonBar(last); };
     // 시작 전이면 화면 맨 위에 예고 안내
@@ -631,7 +637,7 @@ function pickFav() {
       root.prepend(b); };
     if (SP.CoLock.active(last)) lockScreen(last); else done(m);
     check();
-    DB.watch('hirisk/coLock', v => { last = v; check(); });
+    DB.watch('hirisk/coLock', v => { last = v; const ch = JSON.stringify(v) !== JSON.stringify(window.__coLockV); window.__coLockV = v; check(); if (ch && !window.__coLocked && typeof render === 'function' && form) render(); });
     setInterval(check, 60000);   // 날짜가 바뀌어도 1분 안에 잠김·풀림
   };  if (r && r.kind === 'co') r.mustChange ? SP.pwScreen(root, gate) : gate(r);
   else SP.loginScreen(root, 'co', gate);
