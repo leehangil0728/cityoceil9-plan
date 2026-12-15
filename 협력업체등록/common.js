@@ -874,6 +874,7 @@ const CoPick = {
 const CoLock = {
   async get() { try { return await DB.get('hirisk/coLock'); } catch (e) { return null; } },
   active(v, d) { d = d || U.iso(new Date()); return !!(v && v.on && (!v.from || d >= v.from) && (!v.until || d <= v.until)); },
+  soon(v, d) { d = d || U.iso(new Date()); return !!(v && v.on && v.from && d < v.from && (!v.until || v.until >= v.from)); },   // 아직 시작 전(예고)
   period(v) { return v ? `${v.from || '지금'}부터 ${v.until ? v.until + '까지' : '다시 열 때까지'}` : ''; },
 };
 

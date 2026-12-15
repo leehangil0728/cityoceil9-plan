@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202612151750';
+window.APP_V='202612151759';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -22,7 +22,7 @@ window.APP_V='202612151750';
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시티오 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202612151750">
+<link rel="stylesheet" href="common.css?v=202612151759">
 <style>
 /* VOICE: 협력업체가 휴대폰으로 빠르게 — 종이 양식 순서 그대로, 반복은 버튼 하나로
    IDEA: 명일 안전작업계획서·작업(변경)계획서 결재판
@@ -53,10 +53,10 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;p
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202612151750"></script>
-<script src="common.js?v=202612151750"></script>
-<script src="print.js?v=202612151750"></script>
-<script src="attach.js?v=202612151750"></script>
+<script src="config.js?v=202612151759"></script>
+<script src="common.js?v=202612151759"></script>
+<script src="print.js?v=202612151759"></script>
+<script src="attach.js?v=202612151759"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -623,7 +623,13 @@ function pickFav() {
     $('lkOut').onclick = async () => { await Auth.logout(); location.reload(); }; };
   const gate = async m => {
     const L = await SP.CoLock.get(); if (SP.CoLock.active(L)) { lockScreen(L); return; }
-    let last = L; done(m); DB.watch('hirisk/coLock', v => { last = v; if (SP.CoLock.active(v)) lockScreen(v); });
+    // 시작 전이면 화면 맨 위에 예고 안내
+    const soonBar = v => { const old = document.getElementById('lkSoon'); if (old) old.remove(); if (window.__coLocked || !SP.CoLock.soon(v)) return;
+      const b = document.createElement('div'); b.id = 'lkSoon'; b.className = 'notice rej'; b.style.cssText = 'margin:8px 12px;font-size:15px';
+      b.innerHTML = `<b>📢 사용 중지 예정</b> — 당사 요청으로 <b>${U.esc(SP.CoLock.period(v))}</b> 협력업체 계획서 화면을 사용할 수 없습니다. 필요한 계획서는 그 전에 작성·확정해 주세요.${v.msg ? `<br>${U.esc(v.msg)}` : ''}<br><span class="mut" style="font-size:13px">한파 체크리스트와 근로자 QR(휴게실·건강 자가진단)은 계속 쓸 수 있습니다.</span>`;
+      root.prepend(b); };
+    let last = L; done(m); soonBar(L);
+    DB.watch('hirisk/coLock', v => { last = v; if (SP.CoLock.active(v)) lockScreen(v); else soonBar(v); });
     setInterval(() => { if (!window.__coLocked && SP.CoLock.active(last)) lockScreen(last); }, 600000);   // 시작일이 밤사이 되어도 10분 안에 막힘
   };
   if (r && r.kind === 'co') r.mustChange ? SP.pwScreen(root, gate) : gate(r);
