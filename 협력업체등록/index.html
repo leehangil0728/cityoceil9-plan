@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202612151815';
+window.APP_V='202612151821';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -22,7 +22,7 @@ window.APP_V='202612151815';
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시티오 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202612151815">
+<link rel="stylesheet" href="common.css?v=202612151821">
 <style>
 /* VOICE: 협력업체가 휴대폰으로 빠르게 — 종이 양식 순서 그대로, 반복은 버튼 하나로
    IDEA: 명일 안전작업계획서·작업(변경)계획서 결재판
@@ -53,10 +53,10 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;p
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202612151815"></script>
-<script src="common.js?v=202612151815"></script>
-<script src="print.js?v=202612151815"></script>
-<script src="attach.js?v=202612151815"></script>
+<script src="config.js?v=202612151821"></script>
+<script src="common.js?v=202612151821"></script>
+<script src="print.js?v=202612151821"></script>
+<script src="attach.js?v=202612151821"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -317,10 +317,10 @@ function renderBar() {
 }
 function render() {
   if (tab === 'hist' || window.__coLocked) return;   // 사용 중지 화면이면 다시 그리지 않음
-  // 사용 중지 기간 안의 날짜(명일 계획서 날짜·작업계획서 사용 시작일)는 시작 전이라도 작성·확정 못 함
+  // 사용 중지가 걸려 있으면(시작 전 포함) 어느 날짜든 작성·확정 못 함
   const lkD = admin ? null : tab === 'daily' ? date : (eqId && form ? form.from : null), lkV = window.__coLockV;
   if (lkD && SP.CoLock.covers(lkV, lkD)) {
-    $('form').innerHTML = `<div class="card" style="text-align:center;padding:30px 20px"><div style="font-size:34px">🔒</div><p style="font-size:17px;font-weight:700;margin:10px 0 6px">${U.esc(lkD)}은(는) 사용 중지 기간(${U.esc(SP.CoLock.period(lkV))})이라 작성할 수 없습니다.</p>${lkV.msg ? `<p style="white-space:pre-wrap">${U.esc(lkV.msg)}</p>` : ''}${tab === 'equip' ? '<p class="mut">사용 시작일을 기간 밖 날짜로 바꾸려면 목록으로 돌아가 새로 작성하세요.</p><button data-close="1">← 작업(변경)계획서 목록</button>' : '<p class="mut">기간 밖 날짜를 고르면 작성할 수 있습니다.</p>'}</div>`;
+    $('form').innerHTML = `<div class="card" style="text-align:center;padding:30px 20px"><div style="font-size:34px">🔒</div><p style="font-size:17px;font-weight:700;margin:10px 0 6px">사용 중지가 설정되어(${U.esc(SP.CoLock.period(lkV))}) 계획서를 작성할 수 없습니다.</p>${lkV.msg ? `<p style="white-space:pre-wrap">${U.esc(lkV.msg)}</p>` : ''}${tab === 'equip' ? '<button data-close="1">← 작업(변경)계획서 목록</button>' : ''}</div>`;
     const bar = $('bar'); if (bar) bar.innerHTML = ''; try { renderMap(); } catch (e) {} return;
   }
   missSet = new Set(missing().map(x => x.path));
@@ -633,7 +633,7 @@ function pickFav() {
     // 시작 전이면 화면 맨 위에 예고 안내
     const soonBar = v => { const old = document.getElementById('lkSoon'); if (old) old.remove(); if (window.__coLocked || !SP.CoLock.soon(v)) return;
       const b = document.createElement('div'); b.id = 'lkSoon'; b.className = 'notice rej'; b.style.cssText = 'margin:8px 12px;font-size:15px';
-      b.innerHTML = `<b>📢 사용 중지 예정</b> — 당사 요청으로 <b>${U.esc(SP.CoLock.period(v))}</b> 협력업체 계획서 화면을 사용할 수 없습니다. 필요한 계획서는 그 전에 작성·확정해 주세요.${v.msg ? `<br>${U.esc(v.msg)}` : ''}`;
+      b.innerHTML = `<b>📢 사용 중지 예정</b> — 당사 요청으로 <b>${U.esc(SP.CoLock.period(v))}</b> 협력업체 계획서 화면을 사용할 수 없습니다. 지금부터 계획서를 새로 작성·수정할 수 없습니다.${v.msg ? `<br>${U.esc(v.msg)}` : ''}`;
       root.prepend(b); };
     if (SP.CoLock.active(last)) lockScreen(last); else done(m);
     check();
