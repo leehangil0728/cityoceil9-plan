@@ -869,6 +869,14 @@ const CoPick = {
   },
 };
 
+/* ── 협력업체 사용 중지: 당사가 기간을 정해 업체 화면(index.html)을 막음 ──
+   저장 hirisk/coLock = { on, from, until, msg, at, by } (hirisk 자리: 업체 읽기·당사만 쓰기 → 규칙 추가 없음) */
+const CoLock = {
+  async get() { try { return await DB.get('hirisk/coLock'); } catch (e) { return null; } },
+  active(v, d) { d = d || U.iso(new Date()); return !!(v && v.on && (!v.from || d >= v.from) && (!v.until || d <= v.until)); },
+  period(v) { return v ? `${v.from || '지금'}부터 ${v.until ? v.until + '까지' : '다시 열 때까지'}` : ''; },
+};
+
 /* ── 당사: 근로자가 직접 쓴 업체명 정리(한파 건강·휴게관리) ──
    쓴 그대로의 업체명별로 근로자 수·기록 수를 보여 주고, 고른 등록 업체 이름으로 등록 정보와 지난 기록을 한꺼번에 바꿈 */
 const CoFix = {
@@ -921,5 +929,5 @@ const CoFix = {
   },
 };
 
-window.SP = { C, U, DB, Auth, STATUS, badge, GONGS, gongChief, gongNames, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, DONG_HO, hoList, itemRegions, itemFloor, itemHo, DONG_UNITS, loadTemplate, mapImage, dailyCells, dailySheet, FormText, dailyTexts, equipCells, planPng, exportDaily, exportEquip, loginScreen, pwScreen, headerWho, pageOf, SOS, MapV, placed, convShape, deleteDoc, CoPick, CoFix };
+window.SP = { C, U, DB, Auth, STATUS, badge, GONGS, gongChief, gongNames, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, DONG_HO, hoList, itemRegions, itemFloor, itemHo, DONG_UNITS, loadTemplate, mapImage, dailyCells, dailySheet, FormText, dailyTexts, equipCells, planPng, exportDaily, exportEquip, loginScreen, pwScreen, headerWho, pageOf, SOS, MapV, placed, convShape, deleteDoc, CoPick, CoFix, CoLock };
 })();

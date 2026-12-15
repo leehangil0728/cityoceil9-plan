@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202612112002';
+window.APP_V='202612151729';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -22,7 +22,7 @@ window.APP_V='202612112002';
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시티오 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202612112002">
+<link rel="stylesheet" href="common.css?v=202612151729">
 <style>
 /* VOICE: 당사 안전관리자의 아침 점검판 — 누가 냈고 무엇이 확정·승인대기인지, 어디가 위험한지 한눈에
    IDEA: 현장 상황판(배치도 + 업체별 상태 표 + 승인함)
@@ -77,20 +77,20 @@ a.btn{display:inline-flex;align-items:center;gap:4px;padding:8px 14px;border:1px
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202612112002"></script>
-<script src="common.js?v=202612112002"></script>
-<script src="print.js?v=202612112002"></script>
-<script src="attach.js?v=202612112002"></script>
-<script src="rest-admin.js?v=202612112002"></script>
-<script src="cold-items.js?v=202612112002"></script>
-<script src="health-admin.js?v=202612112002"></script>
-<script src="isafety-admin.js?v=202612112002"></script>
-<script src="form-text.js?v=202612112002"></script>
+<script src="config.js?v=202612151729"></script>
+<script src="common.js?v=202612151729"></script>
+<script src="print.js?v=202612151729"></script>
+<script src="attach.js?v=202612151729"></script>
+<script src="rest-admin.js?v=202612151729"></script>
+<script src="cold-items.js?v=202612151729"></script>
+<script src="health-admin.js?v=202612151729"></script>
+<script src="isafety-admin.js?v=202612151729"></script>
+<script src="form-text.js?v=202612151729"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, CHECKS, SURVEY, normDaily, normEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
 const $ = id => document.getElementById(id), root = $('root');
-let me, tab = 'day', date = U.addDays(U.iso(new Date()), 1), plans = {}, equip = {}, pending = {}, companies = {}, staff = {}, sel = null, map, unDay = null, seenPending = null;
+let coLock = null, me, tab = 'day', date = U.addDays(U.iso(new Date()), 1), plans = {}, equip = {}, pending = {}, companies = {}, staff = {}, sel = null, map, unDay = null, seenPending = null;
 let hidden = new Set(), hiSel = null, wx = {}, attList = {}, dong = null, floorSel = null, hoSel = null;   // 동별·층별·호별 보기
 let mapLayer = 'all', hiddenEq = new Set();   // 배치도: 보기(전체·명일·작업변경), 숨긴 장비
 let regKind = 'daily', eqAllMode = false, wk = null, wkLoading = null;   // 등록 탭(명일·작업변경), 계획서 확인 주간표
@@ -120,6 +120,7 @@ function shell() {
   root.addEventListener('change', onChange);
   DB.watch('companies', v => { companies = v || {}; render(); if (!me.mustChange) SP.CoPick.syncPub(companies); });   // 근로자 화면 업체 고르기 목록(pub/coNames) 맞춤
   DB.watch('staff', v => { staff = v || {}; if (tab === 'acct') render(); });
+  DB.watch('hirisk/coLock', v => { coLock = v || null; if (tab === 'acct') render(); });   // 협력업체 사용 중지
   DB.watch('equip', v => { equip = v || {}; render(); });
   DB.watch('pending', v => { pending = v || {}; alertNew(); render(); });
   Risk.watch(() => render());
@@ -609,7 +610,14 @@ function renderAcct() {
   const st = Object.entries(staff).sort((a, b) => String(a[1].no).localeCompare(String(b[1].no)));
   const co = Object.entries(companies).sort((a, b) => a[1].name.localeCompare(b[1].name));
   const missingCo = C.companies.filter(n => !companies[U.coKey(n)]);
-  $('main').innerHTML = `<div class="card"><h2>당사 관리자 <small>사번으로 로그인 · 초기 비밀번호 0000</small></h2>
+  const lkOn = SP.CoLock.active(coLock), lkLater = coLock && coLock.on && !lkOn && (!coLock.until || coLock.until >= U.iso(new Date()));
+  const lockHtml = `<div class="card" style="border:2px solid ${lkOn ? 'var(--red)' : lkLater ? '#b54708' : 'transparent'}"><h2>협력업체 사용 중지 <small>정한 기간 동안 협력업체 로그인 화면을 막음 · 당사 화면·근로자 QR은 그대로</small></h2>
+    ${coLock && coLock.on ? `<div class="notice ${lkOn ? 'rej' : 'edit'}" style="margin:0 0 10px"><b>${lkOn ? '지금 사용 중지 중' : '사용 중지 예약됨'}</b> — ${U.esc(SP.CoLock.period(coLock))}${coLock.by ? ` · ${U.esc(coLock.by)} 설정` : ''}${coLock.msg ? `<br>안내: ${U.esc(coLock.msg)}` : ''}</div>` : '<p class="mut" style="margin:0 0 10px">지금은 협력업체가 정상적으로 사용합니다.</p>'}
+    <div class="g"><label>시작일<input type="date" id="lkFrom" value="${U.esc((coLock && coLock.on && coLock.from) || U.iso(new Date()))}"></label><label>끝날 <small class="mut">(비우면 다시 열 때까지)</small><input type="date" id="lkUntil" value="${U.esc((coLock && coLock.on && coLock.until) || '')}"></label>
+      <label class="s2">업체에 보일 안내<input id="lkMsg" maxlength="200" value="${U.esc((coLock && coLock.msg) || '')}" placeholder="예: 공사 일시 중지로 당분간 계획서 작성을 받지 않습니다"></label></div>
+    <div class="btns" style="justify-content:flex-start"><button class="${coLock && coLock.on ? '' : 'warn'}" data-lkset="1">${coLock && coLock.on ? '기간·안내 바꾸기' : '🔒 사용 중지'}</button>${coLock && coLock.on ? '<button class="pri" data-lkoff="1">🔓 사용 중지 해제</button>' : ''}</div>
+    <p class="hint" style="margin:6px 0 0">· 업체가 화면을 열어 두고 있어도 시작일이 되면 바로 막히고, 작성 중이던 내용은 저장된 데까지 남습니다. · 이미 쓴 계획서는 지워지지 않습니다. · 해제하면 업체가 다시 로그인해 쓸 수 있습니다.</p></div>`;
+  $('main').innerHTML = lockHtml + `<div class="card"><h2>당사 관리자 <small>사번으로 로그인 · 초기 비밀번호 0000</small></h2>
     <table class="t"><thead><tr><th>사번</th><th>이름</th><th>직책</th><th></th></tr></thead><tbody>${st.map(([k, s]) => `<tr><td>${U.esc(s.no)}</td><td>${U.esc(s.name)}</td><td>${U.esc(s.title)}</td><td>${k === me.key ? '<span class="tag">나</span>' : `<button class="sm warn" data-rmstaff="${k}">삭제</button>`}</td></tr>`).join('')}</tbody></table>
     <div class="g" style="margin-top:10px"><label>사번<input id="nsNo" inputmode="numeric"></label><label>이름<input id="nsName"></label><label>직책<input id="nsTitle" placeholder="예: 안전관리자"></label><span style="align-self:end"><button class="pri" data-addstaff="1">추가</button></span></div></div>
   <div class="card"><h2>협력업체 ${co.length}곳 <small>업체명으로 로그인 · 초기 비밀번호 0000</small></h2>
@@ -762,7 +770,13 @@ async function onClick(e) {
     }
     if (d.addstaff) { const no = $('nsNo').value.trim(); if (!no) { U.toast('사번을 입력하세요'); return; } await DB.set('staff/' + U.empKey(no), { no, name: $('nsName').value.trim(), title: $('nsTitle').value.trim(), addedAt: Date.now() }); U.toast('추가했습니다 — 초기 비밀번호 0000'); return; }
     if (d.rmstaff) { if (!d.sure) { b.dataset.sure = 1; b.textContent = '한 번 더'; return; } await DB.set('staff/' + d.rmstaff, null); return; }
-    if (d.addco) { const n = $('ncName').value.trim(); if (!n) { U.toast('업체명을 입력하세요'); $('ncName').focus(); return; } if (companies[U.coKey(n)]) { U.toast('이미 등록된 업체입니다: ' + n); return; } await DB.set('companies/' + U.coKey(n), { name: n, addedAt: Date.now() }); U.toast('추가했습니다 — 초기 비밀번호 0000'); return; }
+    if (d.lkset || d.lkoff) {
+      if (d.lkoff) { if (!confirm('협력업체 사용 중지를 해제할까요?\n업체가 바로 다시 로그인해 쓸 수 있습니다.')) return; await DB.set('hirisk/coLock', { on: false, at: Date.now(), by: me.name || me.no }); U.toast('사용 중지를 해제했습니다'); return; }
+      const from = $('lkFrom').value, until = $('lkUntil').value, msg = $('lkMsg').value.trim();
+      if (!from) { U.toast('시작일을 고르세요'); return; } if (until && until < from) { U.toast('끝날이 시작일보다 빠릅니다'); return; }
+      if (!confirm(`협력업체 사용을 중지합니다.\n\n기간: ${from}부터 ${until ? until + '까지' : '다시 열 때까지'}\n\n그동안 모든 협력업체가 플랫폼에서 계획서를 보거나 쓸 수 없습니다.`)) return;
+      await DB.set('hirisk/coLock', { on: true, from, until: until || '', msg, at: Date.now(), by: me.name || me.no }); U.toast('협력업체 사용 중지를 걸었습니다'); return;
+    }    if (d.addco) { const n = $('ncName').value.trim(); if (!n) { U.toast('업체명을 입력하세요'); $('ncName').focus(); return; } if (companies[U.coKey(n)]) { U.toast('이미 등록된 업체입니다: ' + n); return; } await DB.set('companies/' + U.coKey(n), { name: n, addedAt: Date.now() }); U.toast('추가했습니다 — 초기 비밀번호 0000'); return; }
     if (d.importco) { const m = {}; C.companies.filter(n => !companies[U.coKey(n)]).forEach(n => { m['companies/' + U.coKey(n)] = { name: n, addedAt: Date.now() }; }); await DB.update(m); U.toast('업체를 등록했습니다'); return; }
     if (d.rmco) { const n = coName(d.rmco); if (!confirm(`‘${n}’ 업체를 삭제할까요?\n\n· 이 업체는 더 이상 로그인할 수 없습니다.\n· 이미 쓴 계획서는 그대로 남습니다.`)) return; await DB.set('companies/' + d.rmco, null); U.toast('삭제했습니다: ' + n); return; }
   } catch (x) { U.toast('처리 실패: ' + x.message); b.disabled = false; }

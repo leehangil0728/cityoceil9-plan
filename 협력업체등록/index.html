@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202612112002';
+window.APP_V='202612151729';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -22,7 +22,7 @@ window.APP_V='202612112002';
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시티오 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202612112002">
+<link rel="stylesheet" href="common.css?v=202612151729">
 <style>
 /* VOICE: 협력업체가 휴대폰으로 빠르게 — 종이 양식 순서 그대로, 반복은 버튼 하나로
    IDEA: 명일 안전작업계획서·작업(변경)계획서 결재판
@@ -53,10 +53,10 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;p
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202612112002"></script>
-<script src="common.js?v=202612112002"></script>
-<script src="print.js?v=202612112002"></script>
-<script src="attach.js?v=202612112002"></script>
+<script src="config.js?v=202612151729"></script>
+<script src="common.js?v=202612151729"></script>
+<script src="print.js?v=202612151729"></script>
+<script src="attach.js?v=202612151729"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -316,7 +316,7 @@ function renderBar() {
   $('bar').innerHTML = `<span class="st">${info}</span>${b.join('')}`;
 }
 function render() {
-  if (tab === 'hist') return;
+  if (tab === 'hist' || window.__coLocked) return;   // 사용 중지 화면이면 다시 그리지 않음
   missSet = new Set(missing().map(x => x.path));
   if (tab === 'daily') renderDaily(); else renderEquip();
   renderMap(); renderBar();
@@ -613,8 +613,20 @@ function pickFav() {
     return;
   }
   if (r && r.kind === 'hdc') { location.replace('admin.html'); return; }   // 당사 계정은 당사 관리 화면으로
-  if (r && r.kind === 'co') r.mustChange ? SP.pwScreen(root, done) : done(r);
-  else SP.loginScreen(root, 'co', done);
+  // 당사가 ‘협력업체 사용 중지’를 걸면 업체 화면을 막음(열어 둔 화면도 바로 막힘). 당사 직접 수정(위)은 막지 않음
+  const lockScreen = v => { try { flushSave(); } catch (e) {} window.__coLocked = true;
+    root.innerHTML = `<div class="login card" style="text-align:center"><h2 style="margin-top:0">🔒 지금은 사용할 수 없습니다</h2>
+      <p>시티오 Safety Work Plan 협력업체 화면은 당사 요청으로 <b>${U.esc(SP.CoLock.period(v))}</b> 사용이 중지되었습니다.</p>
+      ${v.msg ? `<p class="notice" style="white-space:pre-wrap;text-align:left">${U.esc(v.msg)}</p>` : ''}<p class="mut">문의는 당사 안전관리자에게 해 주세요.</p>
+      <button id="lkOut">로그아웃</button></div>`;
+    $('lkOut').onclick = async () => { await Auth.logout(); location.reload(); }; };
+  const gate = async m => {
+    const L = await SP.CoLock.get(); if (SP.CoLock.active(L)) { lockScreen(L); return; }
+    let last = L; done(m); DB.watch('hirisk/coLock', v => { last = v; if (SP.CoLock.active(v)) lockScreen(v); });
+    setInterval(() => { if (!window.__coLocked && SP.CoLock.active(last)) lockScreen(last); }, 600000);   // 시작일이 밤사이 되어도 10분 안에 막힘
+  };
+  if (r && r.kind === 'co') r.mustChange ? SP.pwScreen(root, gate) : gate(r);
+  else SP.loginScreen(root, 'co', gate);
 })();
 }
 </script>
