@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202612151729';
+window.APP_V='202612151750';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -22,7 +22,7 @@ window.APP_V='202612151729';
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시티오 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202612151729">
+<link rel="stylesheet" href="common.css?v=202612151750">
 <style>
 /* VOICE: 협력업체가 휴대폰으로 빠르게 — 종이 양식 순서 그대로, 반복은 버튼 하나로
    IDEA: 명일 안전작업계획서·작업(변경)계획서 결재판
@@ -53,10 +53,10 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;p
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202612151729"></script>
-<script src="common.js?v=202612151729"></script>
-<script src="print.js?v=202612151729"></script>
-<script src="attach.js?v=202612151729"></script>
+<script src="config.js?v=202612151750"></script>
+<script src="common.js?v=202612151750"></script>
+<script src="print.js?v=202612151750"></script>
+<script src="attach.js?v=202612151750"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -618,7 +618,8 @@ function pickFav() {
     root.innerHTML = `<div class="login card" style="text-align:center"><h2 style="margin-top:0">🔒 지금은 사용할 수 없습니다</h2>
       <p>시티오 Safety Work Plan 협력업체 화면은 당사 요청으로 <b>${U.esc(SP.CoLock.period(v))}</b> 사용이 중지되었습니다.</p>
       ${v.msg ? `<p class="notice" style="white-space:pre-wrap;text-align:left">${U.esc(v.msg)}</p>` : ''}<p class="mut">문의는 당사 안전관리자에게 해 주세요.</p>
-      <button id="lkOut">로그아웃</button></div>`;
+      <p style="margin:14px 0 6px">한파 체크리스트는 계속 작성할 수 있습니다.</p><a class="btn pri" href="cold.html" style="display:inline-block;padding:10px 18px;border-radius:8px;background:var(--blue,#2f6fde);color:#fff;text-decoration:none;font-weight:700">❄ 한파 체크리스트 작성</a>
+      <div style="margin-top:12px"><button id="lkOut">로그아웃</button></div></div>`;
     $('lkOut').onclick = async () => { await Auth.logout(); location.reload(); }; };
   const gate = async m => {
     const L = await SP.CoLock.get(); if (SP.CoLock.active(L)) { lockScreen(L); return; }
