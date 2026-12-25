@@ -213,3 +213,12 @@ table.cot td{order:3;padding:0;border:0}
 .lkd summary{cursor:pointer;font-weight:600;color:var(--ink)}.lkd ul{margin:8px 0 0;padding-left:20px;line-height:1.7}
 @media(max-width:900px){.lkf{grid-template-columns:1fr 1fr}.lkf .lkm,.lkf button{grid-column:1/-1}}
 @media(max-width:560px){.lkst{flex-direction:column;align-items:stretch;padding:16px}}
+
+/* 당사 메뉴 아랫줄: 고른 묶음 안의 메뉴 */
+.subtabs{position:relative;display:flex;gap:8px;padding:10px var(--pad);overflow-x:auto;background:var(--soft);border-bottom:1px solid var(--line);scrollbar-width:none}
+.subtabs:empty{display:none}.subtabs::-webkit-scrollbar{display:none}
+.subtabs button{flex:none;display:flex;align-items:center;gap:6px;min-height:40px;padding:0 16px;border:1px solid transparent;background:none;font-size:15px;font-weight:600;color:var(--mut);white-space:nowrap}
+.subtabs button:hover:not(:disabled){background:#fff}
+.subtabs button.on,.subtabs button.on:hover:not(:disabled){background:var(--ink);color:#fff}
+@media print{.subtabs{display:none}}
+@media screen and (max-width:767px){.alert{margin-bottom:12px}.subtabs{gap:4px;padding:8px 16px}.subtabs button{min-height:44px;padding:0 12px}}
