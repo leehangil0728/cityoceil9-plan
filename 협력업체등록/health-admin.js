@@ -66,14 +66,14 @@ function render(main, ctx) {
   const byCo = {}; all.forEach(r => { const x = byCo[r.co] || (byCo[r.co] = { t: 0, chk: 0, open: 0, sens: 0, px: 0 }); x.t++; if (r.lv === 'chk') { x.chk++; if (!r.chk) x.open++; } if (r.lv === 'sens') x.sens++; if (r.px) x.px++; });
   main.innerHTML = sub + `<div class="card"><h2>작업 전 건강상태 자가진단 <small>근로자가 QR로 제출 · 첨부4 9문항 · 이름+생년월일이 같으면 같은 사람</small></h2>
     <div class="g"><label>날짜<input type="date" id="hDate" value="${date}"></label>
-      <label>기상특보 (${date.slice(5)})<select id="hWx"><option value="">— 정하지 않음 —</option>${Object.entries(WX).map(([k, v]) => `<option value="${k}" ${wx === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+      <label>기상특보 (${date.slice(5)})${dayInfo && dayInfo.auto ? ` · 기상청 ${hm(dayInfo.at)} 자동` : wx ? '' : ' · 아직 없음'}<select id="hWx"><option value="">자동(기상청)</option>${Object.entries(WX).map(([k, v]) => `<option value="${k}" ${wx === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
       ${wx === 'etc' ? `<label>기타 내용<input id="hWxEtc" value="${U.esc(dayInfo.etc || '')}" placeholder="예: 강풍주의보"></label>` : ''}
       <label>업체<select id="hCo"><option value="">전체</option>${cos.map(c => `<option ${c === co ? 'selected' : ''}>${U.esc(c)}</option>`).join('')}</select></label>
       <label class="s2">검색<input id="hQ" value="${U.esc(q)}" placeholder="이름 · 업체 · 공종 · 개인지병"></label></div>
     <div class="chips sm" style="margin-top:8px;flex-wrap:wrap"><button type="button" data-hd="${today()}" class="${date === today() ? 'on' : ''}">오늘</button><button type="button" data-hd="${U.addDays(today(), -1)}" class="${date === U.addDays(today(), -1) ? 'on' : ''}">어제</button>
       <label class="chk" style="margin-left:6px"><input type="checkbox" id="hNone" ${showNone ? 'checked' : ''}> 등록했지만 이날 미제출한 근로자도 보기</label></div>
     <div class="btns" style="justify-content:flex-start"><button class="pri" data-hload="1">새로고침</button><button data-hprint="1">첨부4 양식으로 인쇄 (${l.filter(r => !r.none).length}명)</button><button data-hcsv="day">이날 내려받기(CSV)</button><button data-cofix="health" title="근로자가 직접 쓴 업체명을 등록 업체 이름으로 바꿈(지난 기록 포함)">업체명 정리</button></div>
-    <p class="hint" style="margin:6px 0 0">· 기상특보는 <b>근로자가 고르지 않고</b> 여기서 정한 값이 그날 제출에 자동으로 들어갑니다(이미 낸 사람은 낼 때 값). 아침 TBM 전에 정해 주세요. · ‘확인 필요’ = 오늘 상태 문항(1·2·5·6)에 ‘예’. ‘민감군’ = 평소 건강 문항(3·4·7·8·9)에만 ‘예’.</p></div>
+    <p class="hint" style="margin:6px 0 0">· 기상특보는 <b>근로자가 고르지 않고</b> 여기 나온 값이 그날 제출에 자동으로 들어갑니다(이미 낸 사람은 낼 때 값). · 오늘 특보는 기상청 특보 현황(인천남부)에서 30분마다 자동으로 등록됩니다. 직접 고르면 그 값을 쓰고, ‘자동(기상청)’을 고르면 다시 자동으로 돌아갑니다. · ‘확인 필요’ = 오늘 상태 문항(1·2·5·6)에 ‘예’. ‘민감군’ = 평소 건강 문항(3·4·7·8·9)에만 ‘예’.</p></div>
   <div class="kpis">${kpi(all.length + '명', '제출', '', '')}${kpi(open + '명', '확인 필요 · 미확인', open ? 'var(--red)' : '', 'open')}${kpi(n('chk') + '명', '확인 필요(전체)', '', 'chk')}${kpi(n('sens') + '명', '한랭 민감군', '#b54708', 'sens')}${kpi(n('ok') + '명', '작업 가능', '#11845b', 'ok')}${kpi(all.filter(r => r.px).length + '명', '팀장 대리 입력')}</div>
   ${loading ? '<div class="card"><p class="mut">불러오는 중…</p></div>' : ''}
   ${Object.keys(byCo).length ? `<div class="card"><h2>업체별 <small>줄을 누르면 그 업체만</small></h2><table class="t"><thead><tr><th>업체</th><th>제출</th><th>확인 필요(미확인)</th><th>민감군</th><th>대리 입력</th></tr></thead><tbody>
@@ -303,8 +303,8 @@ async function change(e) {
   const t = e.target;
   if (t.id === 'cDate') { if (t.value) { cDate = t.value; cSel = null; cLoad(true); } return true; }
   if (t.id === 'hDate') { if (t.value) { date = t.value; sel = null; load(true); } return true; }
-  if (t.id === 'hWx') { const v = t.value; await DB.set('health/day/' + date, v ? { wx: v, etc: v === 'etc' ? ((dayInfo && dayInfo.etc) || '') : null, by: me.name || '', at: Date.now() } : null); dayInfo = v ? { ...(dayInfo || {}), wx: v } : null; U.toast(v ? `${date} 기상특보: ${WX[v]}` : '기상특보를 지웠습니다'); rerender(); return true; }
-  if (t.id === 'hWxEtc') { await DB.set(`health/day/${date}/etc`, t.value.trim().slice(0, 30) || null); dayInfo = { ...(dayInfo || {}), etc: t.value.trim() }; return true; }
+  if (t.id === 'hWx') { const v = t.value; await DB.set('health/day/' + date, v ? { wx: v, etc: v === 'etc' ? ((dayInfo && dayInfo.etc) || '') : null, by: me.name || '', at: Date.now() } : null); dayInfo = v ? { ...(dayInfo || {}), wx: v, auto: null, at: Date.now() } : null; U.toast(v ? `${date} 기상특보: ${WX[v]}` : '기상청 자료로 다시 자동 등록됩니다(30분 안)'); rerender(); return true; }
+  if (t.id === 'hWxEtc') { dayInfo = { wx: 'etc', etc: t.value.trim().slice(0, 30), by: me.name || '', at: Date.now() }; await DB.set('health/day/' + date, dayInfo); return true; }
   if (t.id === 'hCo') { co = t.value; rerender(); return true; }
   if (t.id === 'hNone') { showNone = t.checked; if (showNone && !regd) await loadRegd(); rerender(); return true; }
   if (t.id === 'hFrom' || t.id === 'hTo') { const a = document.getElementById('hFrom').value, z = document.getElementById('hTo').value; if (a && z) { from = a <= z ? a : z; to = a <= z ? z : a; } return true; }
