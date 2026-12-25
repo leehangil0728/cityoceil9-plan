@@ -766,7 +766,7 @@ function loginScreen(root, page, onDone) {
   let kind = page;
   const draw = () => {
     const isHdc = kind === 'hdc';
-    root.innerHTML = `<div class="login card">
+    root.innerHTML = `<div class="gate"><header class="lhead" hidden><img class="lg-k" src="logo.png" alt="IPARK현대산업개발" loading="lazy" width="822" height="88"><img class="lg-w" src="logo-w.png" alt="IPARK현대산업개발" loading="lazy" width="822" height="88"><div><h1>${U.esc(C.appName)}</h1><p>시티오씨엘 9단지 안전작업계획을 함께 봅니다</p></div><img class="slog" src="slogan-w.png" alt="IPARK 삶을 바꾸는 비전" loading="lazy" width="724" height="72"></header><div class="login card">
       <p class="brand">${U.esc(C.appName)}</p>
       <p class="mut" style="margin-top:-4px">${U.esc(C.siteName)}${DB.online ? '' : ' · <b style="color:#b36b00">시험 모드(이 기기에만 저장)</b>'}</p>
       <div class="chips lgkind" style="margin:10px 0 4px"><button type="button" data-k="hdc" class="${isHdc ? 'on' : ''}">당사</button><button type="button" data-k="co" class="${isHdc ? '' : 'on'}">협력업체</button></div>
@@ -775,7 +775,7 @@ function loginScreen(root, page, onDone) {
       <button class="pri wide" id="lgGo">로그인</button>
       <p class="mut sm">처음 로그인할 때 비밀번호는 <b>0000</b> 입니다. 로그인하면 바로 새 비밀번호를 정합니다.<br>${isHdc ? '당사 직원은 사번으로 로그인하면 당사 관리 화면이 열립니다.' : '협력업체는 업체명으로 로그인하면 작업계획서 작성 화면이 열립니다. 당사 자료는 볼 수만 있고 고칠 수 없습니다.'}</p>
       ${isHdc ? '' : `<datalist id="lgCo">${C.companies.map(c => `<option value="${U.esc(c)}">`).join('')}</datalist>`}
-    </div>`;
+    </div></div>`;
     root.querySelectorAll('.lgkind [data-k]').forEach(b => { b.onclick = () => { kind = b.dataset.k; draw(); root.querySelector('#lgId').focus(); }; });
     const go = async () => {
       const b = root.querySelector('#lgGo'); b.disabled = true; b.textContent = '확인 중…';
@@ -939,6 +939,17 @@ const ICO = {
   form: '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>', acct: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.500-6 8-6s8 2 8 6"/>',
   daily: '<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4"/>', equip: '<path d="M3 16h11v-6H8l-2 3H3zM14 12l4-7 3 3-2 4"/><circle cx="6" cy="18.500" r="1.800"/><circle cx="12" cy="18.500" r="1.800"/>', hist: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3 2"/>', cold: '<path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9"/>',
 };
-const navBtn = (k, label, on, cnt = '') => `<button type="button" data-tab="${k}" class="${on ? 'on' : ''}" ${on ? 'aria-current="page"' : ''}><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICO[k] || ''}</svg><span>${label}</span>${cnt}</button>`;
-window.SP = { ICO, navBtn, C, U, DB, Auth, STATUS, badge, GONGS, gongChief, gongNames, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, DONG_HO, hoList, itemRegions, itemFloor, itemHo, DONG_UNITS, loadTemplate, mapImage, dailyCells, dailySheet, FormText, dailyTexts, equipCells, planPng, exportDaily, exportEquip, loginScreen, pwScreen, headerWho, pageOf, SOS, MapV, placed, convShape, deleteDoc, CoPick, CoFix, CoLock };
+const NAV_MAIN = ['day', 'chk', 'chg', 'isafety', 'daily', 'equip', 'hist', 'cold'];   // 휴대폰 아래 메뉴에 바로 보이는 것. 나머지는 전체 메뉴에서
+const navBtn = (k, label, on, cnt = '') => `<button type="button" data-tab="${k}" class="${on ? 'on' : ''}${NAV_MAIN.includes(k) ? '' : ' sub2'}" ${on ? 'aria-current="page"' : ''}><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICO[k] || ''}</svg><span>${label}</span>${cnt}</button>`;
+const NAV_ALL = '<button type="button" class="all" data-menu="1"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>전체</span></button>';
+/* 휴대폰 ‘전체’ 메뉴: 위 메뉴 단추를 그대로 옮겨 보여 주고, 누르면 원래 단추를 눌러 줌 */
+document.addEventListener('click', e => {
+  if (!e.target.closest || !e.target.closest('[data-menu]')) return;
+  const tabs = [...document.querySelectorAll('nav.tabs [data-tab]')], w = document.createElement('div'); w.className = 'modal';
+  w.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-label="전체 메뉴"><h2>전체 메뉴</h2><div class="menu">${tabs.map((b, i) => `<button type="button" data-i="${i}">${b.innerHTML}</button>`).join('')}</div><button type="button" class="wide" data-x="1">닫기</button></div>`;
+  const close = () => { w.remove(); removeEventListener('keydown', esc); }, esc = ev => { if (ev.key === 'Escape') close(); };
+  w.onclick = ev => { const b = ev.target.closest('[data-i]'); if (b) { const k = tabs[+b.dataset.i].dataset.tab; close(); const t = document.querySelector(`nav.tabs [data-tab="${k}"]`); if (t) { t.click(); scrollTo(0, 0); } } else if (ev.target === w || ev.target.closest('[data-x]')) close(); };
+  addEventListener('keydown', esc); document.body.appendChild(w); w.querySelector('button').focus();
+});
+window.SP = { ICO, navBtn, NAV_ALL, C, U, DB, Auth, STATUS, badge, GONGS, gongChief, gongNames, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, DONG_HO, hoList, itemRegions, itemFloor, itemHo, DONG_UNITS, loadTemplate, mapImage, dailyCells, dailySheet, FormText, dailyTexts, equipCells, planPng, exportDaily, exportEquip, loginScreen, pwScreen, headerWho, pageOf, SOS, MapV, placed, convShape, deleteDoc, CoPick, CoFix, CoLock };
 })();
