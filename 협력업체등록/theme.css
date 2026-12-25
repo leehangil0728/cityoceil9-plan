@@ -91,7 +91,8 @@ table.t td{padding:10px 8px;border-bottom-color:var(--line)}
 tr.click:hover,tr.sel,tr.sel:hover{background:var(--soft)}
 tr.sel>td:first-child{box-shadow:inset 3px 0 var(--hot)}
 .wk th.today{background:var(--ink)!important;color:#fff!important}.wk td.today{background:var(--soft)}
-.badge,.wk .c,.stage,.rk,.tag{border-radius:2px;font-size:13px;font-weight:700;padding:1px 8px;line-height:22px}
+.c-nil{color:var(--mut);background:none}.cot .c{display:inline-block;cursor:pointer}
+.badge,.wk .c,.stage,.cot .c,.rk,.tag{border-radius:2px;font-size:13px;font-weight:700;padding:1px 8px;line-height:22px}
 .tag{background:var(--accbg);color:var(--ink);font-weight:600}
 .rk{font-size:12px;line-height:20px;padding:0 6px}
 .num{border-radius:2px}
@@ -180,5 +181,20 @@ main{padding:4px 16px 24px}main>*{min-width:0}.card{padding:16px;overflow-x:auto
 .bar button{flex:1 1 auto;min-height:42px;padding:4px 5px;font-size:13px;white-space:nowrap}
 .bar .st{font-size:13px;width:100%;margin:0}
 .toast{bottom:calc(150px + env(safe-area-inset-bottom))}
+/* 표: 업체명이 한 글자씩 꺾이지 않게. 업체 목록(.cot)은 표 대신 ‘업체명 … 상태’ 줄로 */
+table.t td,table.t th{overflow-wrap:break-word}
+.cot,.cot tbody{display:block}.cot thead{display:none}
+.cot tr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.cot tr:last-child{border-bottom:0}
+.cot tr.sel{padding-left:12px;box-shadow:inset 3px 0 var(--hot)}.cot tr.sel>td:first-child{box-shadow:none}
+.cot tr::before{content:"";order:2;flex-basis:100%}
+table.cot td{order:3;padding:0;border:0}
+.cot td:nth-child(1){order:1;flex:1 1 0;min-width:0;font-size:16px}
+.cot td:nth-child(2){order:1;flex:0 1 auto;text-align:right}
+.cot td[data-l]::before{content:attr(data-l) " ";color:var(--mut)}
+.cot td:empty,.cot td.nil,.cot tr.none::before,.cot tr.none td:nth-child(n+3){display:none}
+.cot.chk td:nth-child(n+4){flex-basis:100%}
+.cot.wk td:nth-child(n+2){flex:none;order:3;background:none}.cot.wk td:last-child{order:1}
+.cot td.empty{flex:1;text-align:center;font-size:14.5px}
 }
 @supports selector(:has(*)){@media screen and (max-width:767px){body:has(.bar) .ft{padding-bottom:160px}}}
