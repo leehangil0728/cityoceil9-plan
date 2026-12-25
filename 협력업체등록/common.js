@@ -588,7 +588,8 @@ function pSet(doc, tc, text) {
 // 작업계획도 그림. aspect(가로/세로)를 주면 표시한 곳 둘레를 그 비율로 잘라 크게 보여 줌.
 //  fill=false: 표시가 모두 들어가게(모자라면 흰 여백) / fill=true: 칸을 꽉 채움(작업위치·장비·이동경로 가운데 기준).
 //  fill 일 때 그림 밖으로 나간 신호수·유도원 등은 가장자리로 끌어와 화살표(↑↓←→)로 방향을 알려 줌
-async function planCanvas(f, w = 1100, aspect = null, fill = false) {
+//  dots=true: 이름표 없이 색깔 점만(옆에 색깔별 인원을 적는 인쇄용)
+async function planCanvas(f, w = 1100, aspect = null, fill = false, dots = false) {
   const img = await mapImage(MapV.kOf(f.mapK, f.from)), IW = img.naturalWidth, IH = img.naturalHeight, m = f.map;
   let crop = { x: 0, y: 0, w: 100, h: 100 };   // 잘라 낼 영역(배치도 % 좌표)
   const pinPts = MAP_PINS.flatMap(([k]) => m[k] || []);
@@ -627,7 +628,7 @@ async function planCanvas(f, w = 1100, aspect = null, fill = false) {
   const edge = (x, y, mx, my) => { const a = x < 0 ? '←' : x > w ? '→' : y < 0 ? '↑' : y > h ? '↓' : ''; return { x: Math.min(Math.max(x, mx), w - mx), y: Math.min(Math.max(y, my), h - my), a }; };
   // 작업위치(사각형은 그림 밖으로 나가면 잘린 채로 그림)
   g.lineWidth = Math.max(5, fs / 6);
-  (m.work || []).forEach(r => { g.strokeStyle = '#d93025'; g.fillStyle = 'rgba(217,48,37,.12)'; g.fillRect(X(r.x), Y(r.y), WX(r.w), WY(r.h)); g.strokeRect(X(r.x), Y(r.y), WX(r.w), WY(r.h));
+  (m.work || []).forEach(r => { g.strokeStyle = '#d93025'; g.fillStyle = 'rgba(217,48,37,.12)'; g.fillRect(X(r.x), Y(r.y), WX(r.w), WY(r.h)); g.strokeRect(X(r.x), Y(r.y), WX(r.w), WY(r.h)); if (dots) return;
     const t = '작업위치', tw = g.measureText(t).width + 20, lx = Math.min(Math.max(X(r.x), 0), w - tw), ly = Math.max(Y(r.y), fs * 1.35); g.fillStyle = '#d93025'; g.fillRect(lx, ly - fs * 1.35, tw, fs * 1.35); g.fillStyle = '#fff'; g.fillText(t, lx + 10, ly - fs * 0.67); });
   // 이동경로: 점선 + 방향 화살표 + 순번(①부터, 첫 점에 '출발')
   const rt = m.route || [];
@@ -641,6 +642,8 @@ async function planCanvas(f, w = 1100, aspect = null, fill = false) {
   const PINS = MAP_PINS.flatMap(([k, l0, c]) => (m[k] || []).map(p => { const l = k === 'equip' && f.machine ? f.machine : l0, x = X(p.x), y = Y(p.y), q = edge(x, y, fs * 0.5, fs * 0.5); return { l: l + (q.a ? ' ' + q.a : ''), c, x: q.x, y: q.y }; }));
   const busy = PINS.map(p => [p.x - fs * 0.4, p.y - fs * 0.4, fs * 0.8, fs * 0.8]).concat(rt.map((p, i) => [X(p.x) - fs * (i ? 0.7 : 1.3), Y(p.y) - fs * 0.7, fs * (i ? 1.4 : 2.6), fs * (i ? 1.4 : 2.7)]), (m.work || []).map(r => [Math.max(X(r.x), 0), Math.max(Y(r.y), fs * 1.35) - fs * 1.35, g.measureText('작업위치').width + 20, fs * 1.35]));
   const hit = (a, b) => Math.max(0, Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]));
+  if (dots) PINS.forEach(p => { g.fillStyle = p.c; g.strokeStyle = '#fff'; g.lineWidth = fs / 8; g.beginPath(); g.arc(p.x, p.y, fs * 0.55, 0, Math.PI * 2); g.fill(); g.stroke(); });
+  else {
   PINS.forEach(p => {
     const tw = g.measureText(p.l).width + fs, th = fs * 1.5; let best = null;
     for (let d = 0; d < 5 && !(best && best.s === 0); d++) for (const [ux, uy] of [[0, -1], [0, 1], [1, 0], [-1, 0], [1, -1], [-1, -1], [1, 1], [-1, 1]]) {
@@ -656,40 +659,45 @@ async function planCanvas(f, w = 1100, aspect = null, fill = false) {
     g.fillStyle = p.c; g.strokeStyle = '#fff'; g.lineWidth = Math.max(3, fs / 12); g.beginPath(); g.arc(p.x, p.y, fs * 0.34, 0, Math.PI * 2); g.fill(); g.stroke();
     const [x, y, tw, th] = p.bx; g.beginPath(); g.roundRect ? g.roundRect(x, y, tw, th, th / 2) : g.rect(x, y, tw, th); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.fillText(p.l, x + fs / 2, y + th / 2 + 1);
   });
+  }
   // 이동경로 순번은 맨 위에(이름표에 가리지 않게)
   rt.forEach((p, i) => { const r = fs * 0.62, q = edge(X(p.x), Y(p.y), r + 2, r + 2); g.fillStyle = '#7a3fd1'; g.beginPath(); g.arc(q.x, q.y, r, 0, Math.PI * 2); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(String(i + 1), q.x, q.y + 1); g.textAlign = 'left';
-    if (i === 0) { const t = '출발' + (q.a ? ' ' + q.a : ''), tw = g.measureText(t).width + 16, tx = Math.min(Math.max(q.x - tw / 2, 0), w - tw), ty = q.y + r + fs * 0.75 > h - fs * 0.6 ? q.y - r - fs * 0.75 : q.y + r + fs * 0.75; g.fillStyle = '#7a3fd1'; g.fillRect(tx, ty - fs * 0.6, tw, fs * 1.2); g.fillStyle = '#fff'; g.fillText(t, tx + 8, ty); } });
+    if (i === 0 && !dots) { const t = '출발' + (q.a ? ' ' + q.a : ''), tw = g.measureText(t).width + 16, tx = Math.min(Math.max(q.x - tw / 2, 0), w - tw), ty = q.y + r + fs * 0.75 > h - fs * 0.6 ? q.y - r - fs * 0.75 : q.y + r + fs * 0.75; g.fillStyle = '#7a3fd1'; g.fillRect(tx, ty - fs * 0.6, tw, fs * 1.2); g.fillStyle = '#fff'; g.fillText(t, tx + 8, ty); } });
   return cv;
 }
 const cvBlob = cv => new Promise((r, j) => { try { cv.toBlob(r, 'image/png'); } catch (e) { j(e); } });
 async function planPng(...a) { return cvBlob(await planCanvas(...a)); }
 /* 인쇄용 작업계획도(현장 요청): 배치도 전체를 칸 높이에 꽉 차게 왼쪽에 놓고, 남는 오른쪽에 색깔별로 누구인지 적음. aspect = 칸의 가로/세로 */
 async function planSheet(f, aspect, H = 1200) {
-  const mp = await planCanvas(f, 1900), W = Math.round(H * aspect), mw = Math.round(H * mp.width / mp.height), side = W - mw;
-  if (!(side > H * 0.35)) return cvBlob(mp);   // 옆자리가 좁으면 배치도만
+  const mp = await planCanvas(f, 1900, null, false, true), W = Math.round(H * aspect), mw = Math.round(H * mp.width / mp.height), side = W - mw;
+  if (!(side > H * 0.35)) return planPng(f, 1900);   // 옆자리가 좁으면 이름표를 붙인 배치도만
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const g = cv.getContext('2d'), m = f.map, has = k => (m[k] || []).length > 0, F = (n, b) => `${b ? 'bold ' : ''}${n}px "Malgun Gothic", sans-serif`;
   g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(mp, 0, 0, mw, H);
-  // [구분, 색, 이름, 덧붙임]. 양식의 성명 칸은 '신호수(유도자)' 하나라 유도원만 찍었으면 그 이름을 유도원에 적음
+  // [구분, 색, 이름, 덧붙임]. 이름을 안 적었으면 표시한 수(2명·3대)를 적음. 양식의 성명 칸은 '신호수(유도자)' 하나라 유도원만 찍었으면 그 이름을 유도원에 적음
+  const who = (k, name, u = '명') => { const n = m[k].length, t = String(name || '').trim(); return t ? [t, n > 1 && !/[,·\/]/.test(t) ? n + u : ''] : [n + u, '']; };
   const rows = [
     has('work') && ['작업위치', '#d93025', f.place, ''],
-    has('director') && ['작업지휘자', '#11845b', f.director, ''],
-    has('signal') && ['신호수', '#b36b00', f.signal, ''],
-    has('guide') && ['유도원', '#0b6bcb', has('signal') ? '' : f.signal, ''],
-    has('equip') && ['장비', '#334155', f.machine, f.operator ? '운전원 ' + f.operator : ''],
+    has('director') && ['작업지휘자', '#11845b', ...who('director', f.director)],
+    has('signal') && ['신호수', '#b36b00', ...who('signal', f.signal)],
+    has('guide') && ['유도원', '#0b6bcb', ...who('guide', has('signal') ? '' : f.signal)],
+    has('equip') && (([a, b]) => ['장비', '#334155', a, [b, f.operator ? '운전원 ' + f.operator : ''].filter(Boolean).join(' · ')])(who('equip', f.machine, '대')),
     (m.route || []).length > 1 && ['이동경로', '#7a3fd1', '번호 순서대로 이동', ''],
   ].filter(Boolean);
-  const pad = 26, x0 = mw + pad, cw = side - pad * 2, rh = Math.min(H / Math.max(rows.length, 1), 260), top = (H - rh * rows.length) / 2;
-  const chipF = Math.min(64, Math.floor(cw / 9.5)), chipW = chipF * 6.1, tx = x0 + chipW + 22, tw = x0 + cw - tx;
+  const pad = 30, x0 = mw + pad, cw = side - pad * 2, rh = Math.min(H / Math.max(rows.length, 1), 260), top = (H - rh * rows.length) / 2;
+  const roleF = Math.min(70, Math.floor(cw / 11)), sym = roleF * 1.7, tx = x0 + sym + roleF * 5.5, tw = x0 + cw - tx;
   g.textBaseline = 'middle';
   // 글이 칸보다 길면 두 줄까지 나누고, 그래도 길면 글자를 줄임
   const fit = (t, max, min, b, lines) => { for (let n = max; ; n -= 2) { g.font = F(n, b); const out = ['']; for (const ch of t) { if (g.measureText(out[out.length - 1] + ch).width > tw) out.push(''); out[out.length - 1] += ch; } if (out.length <= lines || n <= min) return { n, out: out.slice(0, lines).map(s => s.trim()) }; } };
   rows.forEach(([k, c, name, sub], i) => {
-    const y = top + rh * i, cy = y + rh / 2, chH = chipF * 1.7;
+    const y = top + rh * i, cy = y + rh / 2, sx = x0 + sym * 0.4, R = roleF * 0.5;
     if (i) { g.strokeStyle = '#c9ced6'; g.lineWidth = 2; g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 + cw, y); g.stroke(); }
-    g.fillStyle = c; g.beginPath(); g.roundRect ? g.roundRect(x0, cy - chH / 2, chipW, chH, chH / 2) : g.rect(x0, cy - chH / 2, chipW, chH); g.fill();
-    g.fillStyle = '#fff'; g.font = F(chipF, true); g.textAlign = 'center'; g.fillText(k, x0 + chipW / 2, cy + 2); g.textAlign = 'left';
-    const a = fit(String(name || '').trim() || '배치도에 표시', sub && rh < 230 ? 58 : 76, 30, true, 2), b = sub ? fit(sub, 46, 28, false, 1) : { n: 0, out: [] };
+    // 배치도에 그린 것과 같은 모양: 작업위치 = 빨간 네모, 이동경로 = 번호 동그라미, 나머지 = 색깔 점
+    g.fillStyle = g.strokeStyle = c;
+    if (k === '작업위치') { g.lineWidth = 9; g.strokeRect(sx - R, cy - R, R * 2, R * 2); }
+    else { g.beginPath(); g.arc(sx, cy, R, 0, Math.PI * 2); g.fill(); if (k === '이동경로') { g.fillStyle = '#fff'; g.font = F(roleF * 0.7, true); g.textAlign = 'center'; g.fillText('1', sx, cy + 2); g.textAlign = 'left'; } }
+    g.fillStyle = c; g.font = F(roleF, true); g.fillText(k, x0 + sym, cy + 2);
+    const a = fit(String(name || '').trim(), sub && rh < 230 ? 60 : 76, 30, true, 2), b = sub ? fit(sub, 48, 28, false, 1) : { n: 0, out: [] };
     const hh = a.out.length * a.n * 1.2 + b.out.length * b.n * 1.3; let yy = cy - hh / 2;
     g.fillStyle = '#111'; g.font = F(a.n, true); a.out.forEach(t => { g.fillText(t, tx, yy + a.n * 0.6); yy += a.n * 1.2; });
     g.fillStyle = '#333'; g.font = F(b.n || 20); b.out.forEach(t => { g.fillText(t, tx, yy + b.n * 0.65); yy += b.n * 1.3; });
