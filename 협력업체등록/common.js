@@ -772,7 +772,7 @@ function loginScreen(root, page, onDone) {
       <div class="chips lgkind" style="margin:10px 0 4px"><button type="button" data-k="hdc" class="${isHdc ? 'on' : ''}">당사</button><button type="button" data-k="co" class="${isHdc ? '' : 'on'}">협력업체</button></div>
       <label>${isHdc ? '사번' : '업체명'}<input id="lgId" ${isHdc ? 'inputmode="numeric" placeholder="예: 2807226"' : 'list="lgCo" placeholder="업체명 그대로"'} autocomplete="username"></label>
       <label>비밀번호<input id="lgPw" type="password" autocomplete="current-password"></label>
-      <button class="pri wide" id="lgGo">로그인</button>
+      <button class="pri wide" id="lgGo">로그인</button>${appBtn()}
       <p class="mut sm">처음 로그인할 때 비밀번호는 <b>0000</b> 입니다. 로그인하면 바로 새 비밀번호를 정합니다.<br>${isHdc ? '당사 직원은 사번으로 로그인하면 당사 관리 화면이 열립니다.' : '협력업체는 업체명으로 로그인하면 작업계획서 작성 화면이 열립니다. 당사 자료는 볼 수만 있고 고칠 수 없습니다.'}</p>
       ${isHdc ? '' : `<datalist id="lgCo">${C.companies.map(c => `<option value="${U.esc(c)}">`).join('')}</datalist>`}
     </div></div>`;
@@ -946,10 +946,34 @@ const NAV_ALL = '<button type="button" class="all" data-menu="1"><svg class="ico
 document.addEventListener('click', e => {
   if (!e.target.closest || !e.target.closest('[data-menu]')) return;
   const tabs = [...document.querySelectorAll('nav.tabs [data-tab]')], w = document.createElement('div'); w.className = 'modal';
-  w.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-label="전체 메뉴"><h2>전체 메뉴</h2><div class="menu">${tabs.map((b, i) => `<button type="button" data-i="${i}">${b.innerHTML}</button>`).join('')}</div><button type="button" class="wide" data-x="1">닫기</button></div>`;
+  w.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-label="전체 메뉴"><h2>전체 메뉴</h2><div class="menu">${tabs.map((b, i) => `<button type="button" data-i="${i}">${b.innerHTML}</button>`).join('')}</div>${appBtn()}<button type="button" class="wide" data-x="1">닫기</button></div>`;
   const close = () => { w.remove(); removeEventListener('keydown', esc); }, esc = ev => { if (ev.key === 'Escape') close(); };
-  w.onclick = ev => { const b = ev.target.closest('[data-i]'); if (b) { const k = tabs[+b.dataset.i].dataset.tab; close(); const t = document.querySelector(`nav.tabs [data-tab="${k}"]`); if (t) { t.click(); scrollTo(0, 0); } } else if (ev.target === w || ev.target.closest('[data-x]')) close(); };
+  w.onclick = ev => { const b = ev.target.closest('[data-i]'); if (ev.target.closest('[data-install]')) { close(); return; } if (b) { const k = tabs[+b.dataset.i].dataset.tab; close(); const t = document.querySelector(`nav.tabs [data-tab="${k}"]`); if (t) { t.click(); scrollTo(0, 0); } } else if (ev.target === w || ev.target.closest('[data-x]')) close(); };
   addEventListener('keydown', esc); document.body.appendChild(w); w.querySelector('button').focus();
 });
+/* ── 휴대폰 앱(홈 화면에 설치) ── manifest.json 을 연결한 화면(당사·협력업체)에서만 동작 */
+let installEvt = null;
+const APP_PAGE = !!document.querySelector('link[rel="manifest"]');
+const canInstall = () => APP_PAGE && matchMedia('(pointer:coarse)').matches && !matchMedia('(display-mode: standalone)').matches && navigator.standalone !== true;
+const appBtn = () => canInstall() ? '<button type="button" class="wide" data-install="1">휴대폰에 앱으로 설치</button>' : '';
+if (APP_PAGE) {
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+  addEventListener('appinstalled', () => { installEvt = null; document.querySelectorAll('[data-install]').forEach(b => b.remove()); U.toast('앱을 설치했습니다. 홈 화면에서 여세요'); });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.info('앱 파일 보관을 쓰지 않음:', e.message));
+  const ft = document.querySelector('.ft'); if (ft) ft.insertAdjacentHTML('beforeend', appBtn());
+  document.addEventListener('click', async e => {
+    if (!e.target.closest || !e.target.closest('[data-install]')) return;
+    if (installEvt) { const ev = installEvt; installEvt = null; ev.prompt(); return; }
+    const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), other = /SamsungBrowser|KAKAOTALK|NAVER|; wv\)/i.test(ua);
+    const w = document.createElement('div'); w.className = 'modal';
+    w.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-label="앱 설치 방법"><h2>앱 설치 방법</h2><ol class="how">${ios
+      ? '<li>Safari로 이 주소를 엽니다.</li><li>공유 버튼(네모에 위쪽 화살표)을 누릅니다.</li><li>‘홈 화면에 추가’를 누릅니다.</li>'
+      : (other ? '<li>아래 ‘Chrome으로 열기’를 누릅니다.</li>' : '') + '<li>Chrome 오른쪽 위 점 세 개(⋮)를 누릅니다.</li><li>‘홈 화면에 추가’ 또는 ‘앱 설치’를 누릅니다.</li>'}</ol>
+      ${!ios && other ? `<a class="btnlink" href="intent://${location.host}${location.pathname}#Intent;scheme=https;package=com.android.chrome;end">Chrome으로 열기</a>` : ''}<button type="button" class="wide" data-x="1">닫기</button></div>`;
+    const close = () => { w.remove(); removeEventListener('keydown', esc); }, esc = ev => { if (ev.key === 'Escape') close(); };
+    w.onclick = ev => { if (ev.target === w || ev.target.closest('[data-x]')) close(); };
+    addEventListener('keydown', esc); document.body.appendChild(w); w.querySelector('[data-x]').focus();
+  });
+}
 window.SP = { ICO, navBtn, NAV_ALL, C, U, DB, Auth, STATUS, badge, GONGS, gongChief, gongNames, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, DONG_HO, hoList, itemRegions, itemFloor, itemHo, DONG_UNITS, loadTemplate, mapImage, dailyCells, dailySheet, FormText, dailyTexts, equipCells, planPng, exportDaily, exportEquip, loginScreen, pwScreen, headerWho, pageOf, SOS, MapV, placed, convShape, deleteDoc, CoPick, CoFix, CoLock };
 })();

@@ -152,6 +152,12 @@ td.empty,.empty td{border:0}
 @media screen and (min-width:768px){body:has(.bar) .ft{padding-bottom:96px}}}
 @media screen and (max-width:1100px){.k6 .kpi b{font-size:36px}header.top h1 small{display:block;margin:0;font-size:12.5px}}
 
+@media screen{
+.how{margin:0 0 16px;padding-left:22px;font-size:16px;line-height:1.7}
+.btnlink{display:block;margin-bottom:8px;padding:12px;border-radius:4px;background:var(--ink);color:#fff;font-weight:700;text-align:center;text-decoration:none}
+.ft [data-install]{max-width:320px;margin-top:14px}
+
+}
 /* 휴대폰: 로고 위·이름 아래, 메뉴는 화면 아래 */
 @media screen and (max-width:767px){
 :root{--pad:16px;--hdr:56px}
