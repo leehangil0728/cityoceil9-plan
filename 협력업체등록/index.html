@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202612251441';
+window.APP_V='202612251602';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -27,7 +27,7 @@ window.APP_V='202612251441';
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="씨엘9 SWP">
 <title>시티오씨엘9단지 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202612251441">
+<link rel="stylesheet" href="common.css?v=202612251602">
 <style>
 /* VOICE: 협력업체가 휴대폰으로 빠르게 — 종이 양식 순서 그대로, 반복은 버튼 하나로
    IDEA: 명일 안전작업계획서·작업(변경)계획서 결재판
@@ -51,7 +51,7 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;p
 .sosbox label small{color:var(--mut);font-weight:400}
 </style>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="theme.css?v=202612251441">
+<link rel="stylesheet" href="theme.css?v=202612251602">
 </head>
 <body>
 <header class="top"><img class="logo" src="logo.png" alt="IPARK현대산업개발" width="822" height="88"><h1>시티오씨엘9단지 Safety Work Plan<small id="subT"></small></h1><div class="who" id="who"></div></header>
@@ -61,10 +61,11 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;p
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202612251441"></script>
-<script src="common.js?v=202612251441"></script>
-<script src="print.js?v=202612251441"></script>
-<script src="attach.js?v=202612251441"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
+<script src="config.js?v=202612251602"></script>
+<script src="common.js?v=202612251602"></script>
+<script src="print.js?v=202612251602"></script>
+<script src="attach.js?v=202612251602"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -411,7 +412,7 @@ async function act_(name) {
     const base = tab === 'daily' ? { [`coIndex/${me.key}/${date}`]: true } : (!doc || !doc.coKey ? null : {});
     if (base === null) await DB.set(P, { coKey: me.key, company: me.name, form, state: { status: 'draft' } });
     await DB.update({ ...(base || {}), [P + '/form']: form, [P + '/state']: { status: 'confirmed', confirmedAt: now, confirmedBy: me.name }, ...log('확정') });
-    showMiss = false; U.toast('확정했습니다'); if (tab === 'equip') loadEquipList();
+    SP.Push.ping('doc', P); showMiss = false; U.toast('확정했습니다'); if (tab === 'equip') loadEquipList();
   }
   if (name === 'delplan') {
     const what = tab === 'daily' ? `${date} 명일 안전작업계획서` : '이 작업(변경)계획서';
@@ -437,7 +438,7 @@ async function act_(name) {
     if (!r) return;
     const pid = DB.key();
     await DB.update({ [P + '/change']: { reason: r, at: now, by: me.name, stage: 'unlock' }, [P + '/state']: { ...(doc.state || {}), status: 'unlockReq', requestedAt: now, pendingId: pid, rejectReason: null, rejectedAt: null }, ['pending/' + pid]: pendingRec('unlock', r), ...log('수정요청', r) });
-    U.toast('수정 요청을 보냈습니다. 승인되면 고칠 수 있습니다');
+    SP.Push.ping('doc', P); U.toast('수정 요청을 보냈습니다. 승인되면 고칠 수 있습니다');
   }
   if (name === 'withdrawunlock') {
     if (!(await ask({ title: '수정 요청 철회', body: '요청을 거두고 확정 상태로 돌아갑니다.', okText: '철회' }))) return;
@@ -451,7 +452,7 @@ async function act_(name) {
     if (!r) return;
     const pid = DB.key();
     await DB.update({ [P + '/form']: form, [P + '/change']: { reason: r, at: now, by: me.name, stage: 'final' }, [P + '/state']: { ...(doc.state || {}), status: 'change', submittedAt: now, pendingId: pid, rejectReason: null, rejectedAt: null }, ['pending/' + pid]: pendingRec('final', r), ...log('수정제출', r) });
-    U.toast('수정 내용을 제출했습니다. 당사가 최종 승인하면 확정됩니다');
+    SP.Push.ping('doc', P); U.toast('수정 내용을 제출했습니다. 당사가 최종 승인하면 확정됩니다');
   }
   if (name === 'withdrawsubmit') {
     if (!(await ask({ title: '제출 철회', body: '제출을 거두고 다시 고칠 수 있는 상태로 돌아갑니다.', okText: '철회' }))) return;
@@ -606,7 +607,7 @@ function pickFav() {
 /* ── 시작 ── */
 (async () => {
   await Auth.init();
-  const done = m => { me = m; shell(); };
+  const done = m => { me = m; shell(); if (!admin) { SP.Push.draw(); SP.Push.start(); } };
   const r = await Auth.resume();
   // 당사가 admin.html 에서 '직접 수정'으로 연 경우: ?hdc=1&co=업체키&date=날짜 또는 &eq=장비ID
   if (r && r.kind === 'hdc' && Q.get('hdc') && Q.get('co')) {
@@ -631,6 +632,12 @@ function pickFav() {
   if (r && r.kind === 'hdc') { location.replace('admin.html'); return; }   // 당사 계정은 당사 관리 화면으로
   // 당사가 ‘협력업체 사용 중지’를 걸면 업체 화면을 막음(열어 둔 화면도 바로 막힘). 당사 직접 수정(위)은 막지 않음
   // 잠금 화면: 계획서 화면은 안 보이고 당사가 적은 문구만(비면 기본 한 줄). 한파 체크리스트 입구·로그아웃만 작게
+  // 휴대폰 알림을 눌러 들어온 경우: ?go=daily&date=날짜 또는 ?go=equip&eq=장비ID
+  if (Q.get('go')) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(Q.get('date') || '')) date = Q.get('date');
+    if (Q.get('go') === 'equip' && /^[\w-]+$/.test(Q.get('eq') || '')) { tab = 'equip'; eqId = Q.get('eq'); }
+    history.replaceState(null, '', location.pathname);
+  }
   const lockScreen = v => { if (window.__coLocked) return; try { flushSave(); } catch (e) {} window.__coLocked = true;
     root.innerHTML = `<div class="login card" style="text-align:center;padding:36px 24px"><div style="font-size:40px;line-height:1">🔒</div>
       <p style="white-space:pre-wrap;font-size:20px;font-weight:700;line-height:1.6;margin:16px 0 0">${U.esc(v.msg || '지금은 사용할 수 없습니다.')}</p>

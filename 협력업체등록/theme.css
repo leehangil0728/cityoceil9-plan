@@ -154,6 +154,9 @@ td.empty,.empty td{border:0}
 @media screen and (max-width:1100px){.k6 .kpi b{font-size:36px}header.top h1 small{display:block;margin:0;font-size:12.5px}}
 
 @media screen{
+#pushBox{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;margin:16px var(--pad);background:var(--soft);color:var(--ink);border-left-color:var(--ink)}
+#pushBox>b{flex:1 1 220px}#pushBox>span{flex:1 1 100%;order:3;font-size:14px;color:var(--mut)}#pushBox .perr{color:var(--red)}
+#pushBox>div{display:flex;gap:8px}
 .how{margin:0 0 16px;padding-left:22px;font-size:16px;line-height:1.7}
 .btnlink{display:block;margin-bottom:8px;padding:12px;border-radius:4px;background:var(--ink);color:#fff;font-weight:700;text-align:center;text-decoration:none}
 .ft [data-install]{max-width:320px;margin-top:14px}

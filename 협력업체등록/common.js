@@ -136,7 +136,7 @@ const Auth = {
     await DB.set('users/' + this.me.uid + '/mustChange', false);
     this.me.mustChange = false;
   },
-  async logout() { this.me = null; if (ONLINE) await fauth.signOut(); else sessionSet(null); },
+  async logout() { if (this.me) await Push.stop(); this.me = null; if (ONLINE) await fauth.signOut(); else sessionSet(null); },
 };
 function sessionGet() { try { return JSON.parse(sessionStorage.getItem('siteplan_session') || 'null'); } catch (e) { return window.__session || null; } }
 function sessionSet(v) { window.__session = v; try { v ? sessionStorage.setItem('siteplan_session', JSON.stringify(v)) : sessionStorage.removeItem('siteplan_session'); } catch (e) {} }
@@ -588,7 +588,7 @@ function pSet(doc, tc, text) {
 // 작업계획도 그림. aspect(가로/세로)를 주면 표시한 곳 둘레를 그 비율로 잘라 크게 보여 줌.
 //  fill=false: 표시가 모두 들어가게(모자라면 흰 여백) / fill=true: 칸을 꽉 채움(작업위치·장비·이동경로 가운데 기준).
 //  fill 일 때 그림 밖으로 나간 신호수·유도원 등은 가장자리로 끌어와 화살표(↑↓←→)로 방향을 알려 줌
-async function planPng(f, w = 1100, aspect = null, fill = false) {
+async function planCanvas(f, w = 1100, aspect = null, fill = false) {
   const img = await mapImage(MapV.kOf(f.mapK, f.from)), IW = img.naturalWidth, IH = img.naturalHeight, m = f.map;
   let crop = { x: 0, y: 0, w: 100, h: 100 };   // 잘라 낼 영역(배치도 % 좌표)
   const pinPts = MAP_PINS.flatMap(([k]) => m[k] || []);
@@ -620,7 +620,7 @@ async function planPng(f, w = 1100, aspect = null, fill = false) {
   const sx = crop.x / 100 * IW, sy = crop.y / 100 * IH, sw = crop.w / 100 * IW, sh = crop.h / 100 * IH;
   const h = Math.round(w * sh / sw), cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   const g = cv.getContext('2d'), X = v => (v - crop.x) / crop.w * w, Y = v => (v - crop.y) / crop.h * h, WX = v => v / crop.w * w, WY = v => v / crop.h * h;
-  const fs = Math.round(Math.max(26, w / 36));                               // 글자 크기(그림 폭 기준)
+  const fs = Math.round(Math.max(30, w / 28));                               // 글자 크기(그림 폭 기준)
   g.drawImage(img, sx, sy, sw, sh, 0, 0, w, h); g.lineWidth = Math.max(5, fs / 6); g.font = `bold ${fs}px sans-serif`; g.textBaseline = 'middle';
   // 그림 밖 표시는 가장자리 안쪽으로 끌어오고 방향 화살표를 붙임
   // 화살표는 표시가 실제로 그림 밖에 있을 때만. 안에 있어도 이름표가 잘리지 않게 위치만 안쪽으로 조금 옮김
@@ -637,14 +637,64 @@ async function planPng(f, w = 1100, aspect = null, fill = false) {
     for (let i = 1; i < rt.length; i++) { const ax = X(rt[i - 1].x), ay = Y(rt[i - 1].y), bx = X(rt[i].x), by = Y(rt[i].y), a = Math.atan2(by - ay, bx - ax), mx = (ax + bx) / 2, my = (ay + by) / 2, s = fs * 0.55;
       g.beginPath(); g.moveTo(mx + Math.cos(a) * s, my + Math.sin(a) * s); g.lineTo(mx + Math.cos(a + 2.5) * s, my + Math.sin(a + 2.5) * s); g.lineTo(mx + Math.cos(a - 2.5) * s, my + Math.sin(a - 2.5) * s); g.closePath(); g.fill(); }
   }
-  // 신호수·유도원·작업지휘자·장비
-  MAP_PINS.forEach(([k, l0, c]) => (m[k] || []).forEach(p => {
-    let l = k === 'equip' && f.machine ? f.machine : l0; const tw0 = g.measureText(l + ' ←').width + fs, q = edge(X(p.x), Y(p.y), tw0 / 2 + 2, fs * 0.8); if (q.a) l += ' ' + q.a;
-    const tw = g.measureText(l).width + fs; g.fillStyle = c; g.beginPath(); g.roundRect ? g.roundRect(q.x - tw / 2, q.y - fs * 0.75, tw, fs * 1.5, fs * 0.75) : g.rect(q.x - tw / 2, q.y - fs * 0.75, tw, fs * 1.5); g.fill(); g.fillStyle = '#fff'; g.fillText(l, q.x - tw / 2 + fs / 2, q.y + 1); }));
+  // 신호수·유도원·작업지휘자·장비: 찍은 자리는 점으로, 이름표는 다른 표시와 겹치지 않는 가까운 곳에(멀어지면 선으로 이음)
+  const PINS = MAP_PINS.flatMap(([k, l0, c]) => (m[k] || []).map(p => { const l = k === 'equip' && f.machine ? f.machine : l0, x = X(p.x), y = Y(p.y), q = edge(x, y, fs * 0.5, fs * 0.5); return { l: l + (q.a ? ' ' + q.a : ''), c, x: q.x, y: q.y }; }));
+  const busy = PINS.map(p => [p.x - fs * 0.4, p.y - fs * 0.4, fs * 0.8, fs * 0.8]).concat(rt.map((p, i) => [X(p.x) - fs * (i ? 0.7 : 1.3), Y(p.y) - fs * 0.7, fs * (i ? 1.4 : 2.6), fs * (i ? 1.4 : 2.7)]), (m.work || []).map(r => [Math.max(X(r.x), 0), Math.max(Y(r.y), fs * 1.35) - fs * 1.35, g.measureText('작업위치').width + 20, fs * 1.35]));
+  const hit = (a, b) => Math.max(0, Math.min(a[0] + a[2], b[0] + b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[1] + a[3], b[1] + b[3]) - Math.max(a[1], b[1]));
+  PINS.forEach(p => {
+    const tw = g.measureText(p.l).width + fs, th = fs * 1.5; let best = null;
+    for (let d = 0; d < 5 && !(best && best.s === 0); d++) for (const [ux, uy] of [[0, -1], [0, 1], [1, 0], [-1, 0], [1, -1], [-1, -1], [1, 1], [-1, 1]]) {
+      const cx = p.x + ux * (tw / 2 + fs * (0.5 + d * 0.8)), cy = p.y + uy * (th / 2 + fs * (0.5 + d * 0.9));
+      const bx = [Math.min(Math.max(cx - tw / 2, 4), w - tw - 4), Math.min(Math.max(cy - th / 2, 4), h - th - 4), tw, th];
+      const s = busy.reduce((n, o) => n + hit(bx, o), 0); if (!best || s < best.s - 1) best = { s, bx, d };
+      if (s === 0) break;
+    }
+    p.bx = best.bx; busy.push(best.bx);
+  });
+  PINS.forEach(p => { g.strokeStyle = p.c; g.lineWidth = Math.max(4, fs / 9); g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.bx[0] + p.bx[2] / 2, p.bx[1] + p.bx[3] / 2); g.stroke(); });
+  PINS.forEach(p => {
+    g.fillStyle = p.c; g.strokeStyle = '#fff'; g.lineWidth = Math.max(3, fs / 12); g.beginPath(); g.arc(p.x, p.y, fs * 0.34, 0, Math.PI * 2); g.fill(); g.stroke();
+    const [x, y, tw, th] = p.bx; g.beginPath(); g.roundRect ? g.roundRect(x, y, tw, th, th / 2) : g.rect(x, y, tw, th); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.fillText(p.l, x + fs / 2, y + th / 2 + 1);
+  });
   // 이동경로 순번은 맨 위에(이름표에 가리지 않게)
   rt.forEach((p, i) => { const r = fs * 0.62, q = edge(X(p.x), Y(p.y), r + 2, r + 2); g.fillStyle = '#7a3fd1'; g.beginPath(); g.arc(q.x, q.y, r, 0, Math.PI * 2); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(String(i + 1), q.x, q.y + 1); g.textAlign = 'left';
     if (i === 0) { const t = '출발' + (q.a ? ' ' + q.a : ''), tw = g.measureText(t).width + 16, tx = Math.min(Math.max(q.x - tw / 2, 0), w - tw), ty = q.y + r + fs * 0.75 > h - fs * 0.6 ? q.y - r - fs * 0.75 : q.y + r + fs * 0.75; g.fillStyle = '#7a3fd1'; g.fillRect(tx, ty - fs * 0.6, tw, fs * 1.2); g.fillStyle = '#fff'; g.fillText(t, tx + 8, ty); } });
-  return new Promise((r, j) => { try { cv.toBlob(r, 'image/png'); } catch (e) { j(e); } });
+  return cv;
+}
+const cvBlob = cv => new Promise((r, j) => { try { cv.toBlob(r, 'image/png'); } catch (e) { j(e); } });
+async function planPng(...a) { return cvBlob(await planCanvas(...a)); }
+/* 인쇄용 작업계획도(현장 요청): 배치도 전체를 칸 높이에 꽉 차게 왼쪽에 놓고, 남는 오른쪽에 색깔별로 누구인지 적음. aspect = 칸의 가로/세로 */
+async function planSheet(f, aspect, H = 1200) {
+  const mp = await planCanvas(f, 1900), W = Math.round(H * aspect), mw = Math.round(H * mp.width / mp.height), side = W - mw;
+  if (!(side > H * 0.35)) return cvBlob(mp);   // 옆자리가 좁으면 배치도만
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'), m = f.map, has = k => (m[k] || []).length > 0, F = (n, b) => `${b ? 'bold ' : ''}${n}px "Malgun Gothic", sans-serif`;
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(mp, 0, 0, mw, H);
+  // [구분, 색, 이름, 덧붙임]. 양식의 성명 칸은 '신호수(유도자)' 하나라 유도원만 찍었으면 그 이름을 유도원에 적음
+  const rows = [
+    has('work') && ['작업위치', '#d93025', f.place, ''],
+    has('director') && ['작업지휘자', '#11845b', f.director, ''],
+    has('signal') && ['신호수', '#b36b00', f.signal, ''],
+    has('guide') && ['유도원', '#0b6bcb', has('signal') ? '' : f.signal, ''],
+    has('equip') && ['장비', '#334155', f.machine, f.operator ? '운전원 ' + f.operator : ''],
+    (m.route || []).length > 1 && ['이동경로', '#7a3fd1', '번호 순서대로 이동', ''],
+  ].filter(Boolean);
+  const pad = 26, x0 = mw + pad, cw = side - pad * 2, rh = Math.min(H / Math.max(rows.length, 1), 260), top = (H - rh * rows.length) / 2;
+  const chipF = Math.min(64, Math.floor(cw / 9.5)), chipW = chipF * 6.1, tx = x0 + chipW + 22, tw = x0 + cw - tx;
+  g.textBaseline = 'middle';
+  // 글이 칸보다 길면 두 줄까지 나누고, 그래도 길면 글자를 줄임
+  const fit = (t, max, min, b, lines) => { for (let n = max; ; n -= 2) { g.font = F(n, b); const out = ['']; for (const ch of t) { if (g.measureText(out[out.length - 1] + ch).width > tw) out.push(''); out[out.length - 1] += ch; } if (out.length <= lines || n <= min) return { n, out: out.slice(0, lines).map(s => s.trim()) }; } };
+  rows.forEach(([k, c, name, sub], i) => {
+    const y = top + rh * i, cy = y + rh / 2, chH = chipF * 1.7;
+    if (i) { g.strokeStyle = '#c9ced6'; g.lineWidth = 2; g.beginPath(); g.moveTo(x0, y); g.lineTo(x0 + cw, y); g.stroke(); }
+    g.fillStyle = c; g.beginPath(); g.roundRect ? g.roundRect(x0, cy - chH / 2, chipW, chH, chH / 2) : g.rect(x0, cy - chH / 2, chipW, chH); g.fill();
+    g.fillStyle = '#fff'; g.font = F(chipF, true); g.textAlign = 'center'; g.fillText(k, x0 + chipW / 2, cy + 2); g.textAlign = 'left';
+    const a = fit(String(name || '').trim() || '배치도에 표시', sub && rh < 230 ? 58 : 76, 30, true, 2), b = sub ? fit(sub, 46, 28, false, 1) : { n: 0, out: [] };
+    const hh = a.out.length * a.n * 1.2 + b.out.length * b.n * 1.3; let yy = cy - hh / 2;
+    g.fillStyle = '#111'; g.font = F(a.n, true); a.out.forEach(t => { g.fillText(t, tx, yy + a.n * 0.6); yy += a.n * 1.2; });
+    g.fillStyle = '#333'; g.font = F(b.n || 20); b.out.forEach(t => { g.fillText(t, tx, yy + b.n * 0.65); yy += b.n * 1.3; });
+  });
+  return cvBlob(cv);
 }
 /* 작업(변경)계획서 칸 위치 (표의 행,열 — 원본양식 REV.3 기준). 값이 함수면 '작업 구분' 줄처럼 문단 단위로 바꿈 */
 function equipCells(form, meta) {
@@ -975,5 +1025,59 @@ if (APP_PAGE) {
     addEventListener('keydown', esc); document.body.appendChild(w); w.querySelector('[data-x]').focus();
   });
 }
-window.SP = { ICO, navBtn, NAV_ALL, C, U, DB, Auth, STATUS, badge, GONGS, gongChief, gongNames, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, DONG_HO, hoList, itemRegions, itemFloor, itemHo, DONG_UNITS, loadTemplate, mapImage, dailyCells, dailySheet, FormText, dailyTexts, equipCells, planPng, exportDaily, exportEquip, loginScreen, pwScreen, headerWho, pageOf, SOS, MapV, placed, convShape, deleteDoc, CoPick, CoFix, CoLock };
+/* ── 휴대폰 알림(앱을 닫아 두어도 옴) ──
+   기기 등록은 push/hdc/{사번 키}/{기기} · push/co/{업체 키}/{기기}. 누구에게 무엇을 보낼지는 알림서버(Apps Script)가 DB를 읽어 정함 */
+const Push = {
+  token: null, busy: false, err: '',
+  ready() { return !!(APP_PAGE && ONLINE && C.vapidKey && C.pushUrl && 'serviceWorker' in navigator && 'Notification' in window && 'PushManager' in window && firebase.messaging && firebase.messaging.isSupported()); },
+  path() { const m = Auth.me; return `push/${m.kind === 'hdc' ? 'hdc' : 'co'}/${m.key}/`; },
+  wait(p, ms, what) { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error(what)), ms); })]).finally(() => clearTimeout(t)); },
+  /* ask: 단추를 눌렀을 때만 허용 창을 띄움. 이미 허용한 기기는 앱을 열 때마다 조용히 다시 등록 */
+  async start(ask) {
+    if (this.busy || this.token || !this.ready() || !Auth.me || (!ask && Notification.permission !== 'granted')) return;
+    this.busy = true; this.err = ''; this.draw();
+    try {
+      const p = Notification.permission === 'granted' ? 'granted' : await this.wait(Notification.requestPermission(), 30000, '허용을 묻는 창이 응답하지 않습니다. Chrome으로 열어 보세요');
+      if (p !== 'granted') throw new Error(p === 'denied' ? '휴대폰이나 브라우저 설정에서 이 앱의 알림을 허용해 주세요' : '허용 창에서 ‘허용’을 눌러 주세요');
+      const reg = await this.wait(navigator.serviceWorker.ready, 15000, '앱 준비가 끝나지 않았습니다. 앱을 닫았다가 다시 열어 주세요');
+      const get = () => firebase.messaging().getToken({ vapidKey: C.vapidKey, serviceWorkerRegistration: reg });
+      const t = await this.wait(get().catch(async () => { const s = await reg.pushManager.getSubscription(); if (s) await s.unsubscribe(); return get(); }), 60000, '알림 등록이 늦어지고 있습니다. 잠시 뒤 다시 눌러 주세요');
+      await DB.set(this.path() + t, Date.now()); this.token = t;
+      if (ask) U.toast('이 기기의 알림을 켰습니다');
+    } catch (e) { console.warn('push', e); this.err = e.message || String(e); }
+    this.busy = false; this.draw();
+  },
+  async stop() {   // 로그아웃: 다음에 쓰는 사람에게 알림이 가지 않게 등록을 지움
+    const t = this.token; if (!t) return; this.token = null;
+    try { await this.wait(DB.set(this.path() + t, null).then(() => firebase.messaging().deleteToken()), 5000, '응답 없음'); } catch (e) { console.warn('push stop', e); }
+  },
+  /* 화면 맨 위 안내(켤 때까지, ‘나중에’를 누르면 7일 쉼) + PC 머리 단추 */
+  draw() {
+    const old = document.getElementById('pushBox'); if (old) old.remove();
+    const nt = document.getElementById('ntf'); if (nt && this.ready()) { nt.textContent = this.token ? '알림 켜짐' : this.busy ? '등록 중…' : '알림 켜기'; nt.disabled = this.busy || !!this.token; }
+    const bar = document.getElementById('daybar'); if (!bar || !Auth.me || this.token) return;
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1), iosWeb = ios && navigator.standalone !== true && !!(C.vapidKey && C.pushUrl);
+    if (!this.ready() && !iosWeb) return;
+    let off = 0; try { off = +localStorage.getItem('swp_push_later') || 0; } catch (e) {}
+    if (!this.err && !this.busy && Date.now() - off < 7 * 864e5) return;
+    if (this.busy && Notification.permission === 'granted' && !this.asked) return;   // 조용히 다시 등록하는 중
+    const b = document.createElement('div'); b.id = 'pushBox'; b.className = 'notice'; b.setAttribute('role', 'status');
+    b.innerHTML = iosWeb ? '<b>알림을 받으려면 앱으로 설치하세요</b><span>Safari 공유 버튼 → ‘홈 화면에 추가’ 뒤, 홈 화면의 앱으로 여세요.</span><div><button type="button" data-p="later">나중에</button></div>'
+      : `<b>${this.busy ? '알림을 등록하는 중입니다' : Auth.me.kind === 'hdc' ? '승인 요청을 휴대폰 알림으로 받으세요' : '승인·보완 요청을 휴대폰 알림으로 받으세요'}</b>${this.err ? `<span class="perr">켜지 못했습니다: ${U.esc(this.err)}</span>` : ''}<div><button type="button" class="pri" data-p="on" ${this.busy ? 'disabled' : ''}>${this.busy ? '등록 중…' : '알림 켜기'}</button><button type="button" data-p="later">나중에</button></div>`;
+    b.onclick = e => { const k = (e.target.closest('[data-p]') || { dataset: {} }).dataset.p; if (k === 'on') { this.asked = true; this.start(true); } if (k === 'later') { this.err = ''; try { localStorage.setItem('swp_push_later', Date.now()); } catch (x) {} b.remove(); } };
+    bar.after(b);
+  },
+  /* 알림서버에 '이 건이 바뀌었다'고만 알림. 실패해도 저장에는 영향 없음 */
+  async ping(kind, path) {
+    if (!ONLINE || !C.pushUrl) return;
+    try { const t = await fauth.currentUser.getIdToken(); await fetch(C.pushUrl, { method: 'POST', mode: 'no-cors', keepalive: true, body: JSON.stringify({ t, kind, path }) }); } catch (e) { console.warn('ping', e); }
+  },
+};
+if (APP_PAGE && 'serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {   // 앱이 열려 있을 때 알림을 누름
+  const to = e.data && e.data.go; if (!to || !to.startsWith(new URL('./', location.href).href)) return;
+  if (/[?&]hdc=1/.test(location.search) && !confirm('알림 화면으로 옮길까요?\n저장하지 않은 당사 수정 내용은 사라집니다.')) return;
+  location.href = to;
+});
+
+window.SP = { Push, ICO, navBtn, NAV_ALL, C, U, DB, Auth, STATUS, badge, GONGS, gongChief, gongNames, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, DONG_HO, hoList, itemRegions, itemFloor, itemHo, DONG_UNITS, loadTemplate, mapImage, dailyCells, dailySheet, FormText, dailyTexts, equipCells, planPng, planSheet, exportDaily, exportEquip, loginScreen, pwScreen, headerWho, pageOf, SOS, MapV, placed, convShape, deleteDoc, CoPick, CoFix, CoLock };
 })();

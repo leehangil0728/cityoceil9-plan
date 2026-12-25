@@ -15,6 +15,11 @@ window.PLAN_CONFIG = {
     appId: '1:233813653392:web:9c886fb04af593b9e32515',
   },
 
+  /* 휴대폰 알림 — 둘 다 채워야 ‘알림 켜기’가 나타남
+     vapidKey: Firebase 콘솔 → 프로젝트 설정 → 클라우드 메시징 → 웹 푸시 인증서 · pushUrl: 알림서버(Apps Script) 웹 앱 주소 */
+  vapidKey: 'BA5GWXHEjqMC0TM80Zo1N0DpweHdcZrARXUsm1yBjg2dTzKvIvTeTvWWVA9VqmxKvks_LHlpSBijlSjkwUCR2tw',
+  pushUrl: 'https://script.google.com/macros/s/AKfycbxW0RFFbhxNgFlMoJZegjf41jpURbM9DdYNoWuiKFlyxfydRzJPEkOO5PueUWlukG-xFw/exec',
+
   /* 로그인 계정용 내부 주소. database.rules.json 안의 'sos9.app' 과 같아야 합니다. 바꾸지 마세요. */
   emailDomain: 'sos9.app',
 

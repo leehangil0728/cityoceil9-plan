@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202612251441';
+window.APP_V='202612251602';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -27,7 +27,7 @@ window.APP_V='202612251441';
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="씨엘9 SWP">
 <title>시티오씨엘9단지 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202612251441">
+<link rel="stylesheet" href="common.css?v=202612251602">
 <style>
 /* VOICE: 당사 안전관리자의 아침 점검판 — 누가 냈고 무엇이 확정·승인대기인지, 어디가 위험한지 한눈에
    IDEA: 현장 상황판(배치도 + 업체별 상태 표 + 승인함)
@@ -74,7 +74,7 @@ a.btn{display:inline-flex;align-items:center;gap:4px;padding:8px 14px;border:1px
 .iss{display:block;font-size:12.5px;color:#b42318}.iss.ok{color:#11845b}.iss.w{color:#b54708}
 </style>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="theme.css?v=202612251441">
+<link rel="stylesheet" href="theme.css?v=202612251602">
 </head>
 <body>
 <header class="top"><img class="logo" src="logo.png" alt="IPARK현대산업개발" width="822" height="88"><h1>시티오씨엘9단지 Safety Work Plan<small id="subT"></small></h1><div class="who" id="who"></div></header>
@@ -85,15 +85,16 @@ a.btn{display:inline-flex;align-items:center;gap:4px;padding:8px 14px;border:1px
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202612251441"></script>
-<script src="common.js?v=202612251441"></script>
-<script src="print.js?v=202612251441"></script>
-<script src="attach.js?v=202612251441"></script>
-<script src="rest-admin.js?v=202612251441"></script>
-<script src="cold-items.js?v=202612251441"></script>
-<script src="health-admin.js?v=202612251441"></script>
-<script src="isafety-admin.js?v=202612251441"></script>
-<script src="form-text.js?v=202612251441"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
+<script src="config.js?v=202612251602"></script>
+<script src="common.js?v=202612251602"></script>
+<script src="print.js?v=202612251602"></script>
+<script src="attach.js?v=202612251602"></script>
+<script src="rest-admin.js?v=202612251602"></script>
+<script src="cold-items.js?v=202612251602"></script>
+<script src="health-admin.js?v=202612251602"></script>
+<script src="isafety-admin.js?v=202612251602"></script>
+<script src="form-text.js?v=202612251602"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, CHECKS, SURVEY, normDaily, normEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -118,7 +119,7 @@ const SITE_LL = { lat: 37.457, lon: 126.643 };   // 시티오씨엘 9단지 부�
 function shell() {
   $('subT').textContent = '당사 관리'; document.title = C.appName + ' · 당사 관리';
   SP.headerWho(me, `<span class="hide-sm" style="opacity:.8">${U.esc(me.title || '')}</span><button id="ntf" class="hide-sm">알림 켜기</button>`);
-  $('ntf').onclick = async () => { try { const p = await Notification.requestPermission(); U.toast(p === 'granted' ? '바탕화면 알림을 켰습니다' : '브라우저에서 알림이 허용되지 않았습니다'); } catch (e) { U.toast('이 브라우저는 바탕화면 알림을 지원하지 않습니다'); } };
+  $('ntf').onclick = async () => { if (SP.Push.ready()) { SP.Push.asked = true; SP.Push.start(true); return; } try { const p = await Notification.requestPermission(); U.toast(p === 'granted' ? '바탕화면 알림을 켰습니다' : '브라우저에서 알림이 허용되지 않았습니다'); } catch (e) { U.toast('이 브라우저는 바탕화면 알림을 지원하지 않습니다'); } };
   root.innerHTML = `<nav class="tabs" id="tabs"></nav><div class="daybar" id="daybar"></div><div id="topk"></div>
     <main><section id="main"></section><aside class="side"><div class="card"><h2>배치도 <small id="mapTitle"></small></h2><div class="chips sm mapk" id="mapKind"></div><div id="map"></div><div class="legend" id="legend"></div><div class="filter" id="filter"></div></div></aside></main>`;
   map = MapView($('map'));
@@ -154,7 +155,7 @@ function alertNew() {
     if (fresh.length) {
       beep(); const p = pending[fresh[0]];
       U.toast(`${stageName(p)}: ${p.company} · ${p.title}`);
-      try { if (Notification.permission === 'granted') new Notification(stageName(p), { body: `${p.company} · ${p.title}\n사유: ${p.reason}` }); } catch (e) {}
+      try { if (!SP.Push.token && Notification.permission === 'granted') new Notification(stageName(p), { body: `${p.company} · ${p.title}\n사유: ${p.reason}` }); } catch (e) {}
     }
   }
   seenPending = new Set(ids);
@@ -415,7 +416,7 @@ async function decide(id, ok) {
     if (ok && doc.change) { upd[P + '/form'] = doc.change.form; upd[P + '/state'] = { ...st, status: 'confirmed', approvedAt: now, approvedBy: me.name, pendingId: null, rejectReason: null }; }
     else upd[P + '/state'] = { ...st, status: 'confirmed', rejectReason: reason, rejectedAt: now, rejectedBy: me.name, pendingId: null };
   }
-  await DB.update(upd); U.toast(ok ? logType + ' 했습니다' : '반려했습니다');
+  await DB.update(upd); SP.Push.ping('doc', P); U.toast(ok ? logType + ' 했습니다' : '반려했습니다');
 }
 /* ── 보완 요청(확정 전·수정 중 자료에 당사가 남기는 메모) ── */
 const reviewTag = d => d && d.review && d.review.msg && ['draft', 'editing', undefined].includes((d.state || {}).status) ?(d.review.doneAt ? ' <span class="tag" style="background:#e4f4ec;color:#11845b">보완 반영</span>' : ' <span class="tag" style="background:#fdecea;color:#8f1d15">보완 요청</span>') : '';
@@ -429,7 +430,7 @@ async function sendReview(path) {
   if (!msg) return;
   const now = Date.now();
   await DB.update({ [path + '/review']: { msg, by: me.name, at: now }, [`${path}/log/${DB.key()}`]: { type: '보완 요청', reason: msg, by: me.name, at: now } });
-  U.toast('보완 요청을 보냈습니다 — 업체 화면에 바로 표시됩니다');
+  SP.Push.ping('doc', path); U.toast('보완 요청을 보냈습니다 — 업체 화면에 바로 표시됩니다');
 }
 function askReason(title, ph, o = {}) {
   return new Promise(res => {
@@ -797,7 +798,7 @@ async function onClick(e) {
 
 (async () => {
   await Auth.init();
-  const done = m => { me = m; shell(); };
+  const done = m => { me = m; shell(); SP.Push.draw(); SP.Push.start(); };
   const r = await Auth.resume();
   if (r && r.kind === 'co') { location.replace('index.html'); return; }   // 협력업체 계정은 작성 화면으로(당사 관리 화면은 열리지 않음)
   if (r && r.kind === 'hdc') r.mustChange ? SP.pwScreen(root, done) : done(r);

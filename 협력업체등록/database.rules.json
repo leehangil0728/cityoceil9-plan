@@ -130,6 +130,27 @@
       ".write": "auth != null && auth.token.email != null && auth.token.email.endsWith('@hdc.sos9.app') && root.child('staff').child(auth.token.email.replace('@hdc.sos9.app', '')).exists() && root.child('users').child(auth.uid).child('mustChange').val() === false"
     },
 
+    "push": {
+      "hdc": {
+        "$emp": {
+          ".read": "auth != null && auth.token.email === $emp + '@hdc.sos9.app'",
+          "$t": {
+            ".write": "auth != null && auth.token.email === $emp + '@hdc.sos9.app' && (!newData.exists() || root.child('staff').child($emp).exists())",
+            ".validate": "newData.isNumber() && $t.length <= 400"
+          }
+        }
+      },
+      "co": {
+        "$co": {
+          ".read": "auth != null && auth.token.email === $co + '@co.sos9.app'",
+          "$t": {
+            ".write": "auth != null && auth.token.email === $co + '@co.sos9.app' && (!newData.exists() || root.child('companies').child($co).exists())",
+            ".validate": "newData.isNumber() && $t.length <= 400"
+          }
+        }
+      }
+    },
+
     "pub": {
       "coNames": {
         ".read": "auth != null",

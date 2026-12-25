@@ -472,11 +472,11 @@ async function printEquip(form, meta, opt = {}) {
   // 양식 파일에 들어 있는 예시 서명 그림(image3~5)은 빼고 작업계획도(image6)만 씀
   const html = await pptxPage(zip, 'ppt/slides/slide1.xml', v, { images, onlyImages: ['image6.png'], fitMode: 'max', foot: stamp() + (meta.status ? ' · ' + meta.status : '') });
   const box = stage(html);
-  // 범례를 지운 넓어진 칸 비율에 맞춰, 작업 구간 둘레를 크게 잘라 다시 그림
+  // 양식 범례를 지워 넓어진 칸에 맞춰 다시 그림
   const im = box.querySelector('img[data-fit]');
   if (im && parseFloat(im.style.height) > 0) {
-    try { const a = parseFloat(im.style.width) / parseFloat(im.style.height), png = await SP.planPng(form, 1800);   // 현장 요청: 자르지 않고 배치도 전체를 칸에 맞춰 넣음(a는 쓰지 않음)
-      void a; im.src = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(png); }); } catch (e) { console.warn('작업계획도 확대 실패', e); }
+    try { const a = parseFloat(im.style.width) / parseFloat(im.style.height), png = await SP.planSheet(form, a);   // 현장 요청: 배치도 전체를 칸 높이에 꽉 차게 + 오른쪽 빈 자리에 색깔별 담당자
+      im.src = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(png); }); } catch (e) { console.warn('작업계획도 확대 실패', e); }
   }
   return go(box, opt.dry);
 }
@@ -497,7 +497,7 @@ async function printEquipMany(list, opt = {}) {
   const pages = [...box.querySelectorAll('.pp-page')];
   for (let i = 0; i < pages.length && i < list.length; i++) {
     const im = pages[i].querySelector('img[data-fit]'); if (!im || !(parseFloat(im.style.height) > 0)) continue;
-    try { const png = await SP.planPng(list[i].form, 1800); if (png) im.src = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(png); }); } catch (e) { console.warn('작업계획도 확대 실패', e); }
+    try { const png = await SP.planSheet(list[i].form, parseFloat(im.style.width) / parseFloat(im.style.height)); if (png) im.src = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(png); }); } catch (e) { console.warn('작업계획도 확대 실패', e); }
   }
   return go(box, opt.dry);
 }
