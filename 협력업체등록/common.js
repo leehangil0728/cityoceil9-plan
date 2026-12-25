@@ -931,5 +931,14 @@ const CoFix = {
   },
 };
 
-window.SP = { C, U, DB, Auth, STATUS, badge, GONGS, gongChief, gongNames, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, DONG_HO, hoList, itemRegions, itemFloor, itemHo, DONG_UNITS, loadTemplate, mapImage, dailyCells, dailySheet, FormText, dailyTexts, equipCells, planPng, exportDaily, exportEquip, loginScreen, pwScreen, headerWho, pageOf, SOS, MapV, placed, convShape, deleteDoc, CoPick, CoFix, CoLock };
+/* 메뉴 아이콘(선 그림) — SP.navBtn(키, 이름, 켜짐, 숫자 html) */
+const ICO = {
+  day: '<path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 7h6V4h-6z"/>', reg: '<path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/>', chk: '<path d="M9 5H6v16h12V5h-3M9 3h6v4H9zM9 14l2 2 4-4"/>',
+  chg: '<path d="M4 13l3-8h10l3 8v6H4zM4 13h5l1 3h4l1-3h5"/>', isafety: '<path d="M7 3h7l4 4v14H7zM14 3v4h4M10 12h5M10 16h5"/>', hi: '<path d="M12 4l9 16H3zM12 10v4M12 17v.01"/>',
+  rest: '<path d="M4 9h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 11h1a2.500 2.500 0 0 1 0 5h-1M8 3v3M12 3v3"/>', health: '<path d="M12 20s-8-4.700-8-10.500A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 8 2.500C20 15.300 12 20 12 20z"/>', map: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>',
+  form: '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>', acct: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.500-6 8-6s8 2 8 6"/>',
+  daily: '<path d="M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4"/>', equip: '<path d="M3 16h11v-6H8l-2 3H3zM14 12l4-7 3 3-2 4"/><circle cx="6" cy="18.500" r="1.800"/><circle cx="12" cy="18.500" r="1.800"/>', hist: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3 2"/>', cold: '<path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9"/>',
+};
+const navBtn = (k, label, on, cnt = '') => `<button type="button" data-tab="${k}" class="${on ? 'on' : ''}" ${on ? 'aria-current="page"' : ''}><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ICO[k] || ''}</svg><span>${label}</span>${cnt}</button>`;
+window.SP = { ICO, navBtn, C, U, DB, Auth, STATUS, badge, GONGS, gongChief, gongNames, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, DONG_HO, hoList, itemRegions, itemFloor, itemHo, DONG_UNITS, loadTemplate, mapImage, dailyCells, dailySheet, FormText, dailyTexts, equipCells, planPng, exportDaily, exportEquip, loginScreen, pwScreen, headerWho, pageOf, SOS, MapV, placed, convShape, deleteDoc, CoPick, CoFix, CoLock };
 })();

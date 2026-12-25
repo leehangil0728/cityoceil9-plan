@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202612151821';
+window.APP_V='202612251349';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -22,7 +22,7 @@ window.APP_V='202612151821';
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시티오 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202612151821">
+<link rel="stylesheet" href="common.css?v=202612251349">
 <style>
 /* VOICE: 당사 안전관리자의 아침 점검판 — 누가 냈고 무엇이 확정·승인대기인지, 어디가 위험한지 한눈에
    IDEA: 현장 상황판(배치도 + 업체별 상태 표 + 승인함)
@@ -68,6 +68,8 @@ main.wide{grid-template-columns:1fr}main.wide .side{display:none}
 a.btn{display:inline-flex;align-items:center;gap:4px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--navy);font-weight:700;text-decoration:none;cursor:grab}
 .iss{display:block;font-size:12.5px;color:#b42318}.iss.ok{color:#11845b}.iss.w{color:#b54708}
 </style>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="theme.css?v=202612251349">
 </head>
 <body>
 <header class="top"><h1>시티오 Safety Work Plan<small id="subT"></small></h1><div class="who" id="who"></div></header>
@@ -77,15 +79,15 @@ a.btn{display:inline-flex;align-items:center;gap:4px;padding:8px 14px;border:1px
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202612151821"></script>
-<script src="common.js?v=202612151821"></script>
-<script src="print.js?v=202612151821"></script>
-<script src="attach.js?v=202612151821"></script>
-<script src="rest-admin.js?v=202612151821"></script>
-<script src="cold-items.js?v=202612151821"></script>
-<script src="health-admin.js?v=202612151821"></script>
-<script src="isafety-admin.js?v=202612151821"></script>
-<script src="form-text.js?v=202612151821"></script>
+<script src="config.js?v=202612251349"></script>
+<script src="common.js?v=202612251349"></script>
+<script src="print.js?v=202612251349"></script>
+<script src="attach.js?v=202612251349"></script>
+<script src="rest-admin.js?v=202612251349"></script>
+<script src="cold-items.js?v=202612251349"></script>
+<script src="health-admin.js?v=202612251349"></script>
+<script src="isafety-admin.js?v=202612251349"></script>
+<script src="form-text.js?v=202612251349"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, CHECKS, SURVEY, normDaily, normEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -176,9 +178,10 @@ function wxHtml() {
 function render() {
   if (!map) return;
   const n = Object.keys(pending).length, ni = ISafetyAdmin.badgeCount();
-  $('tabs').innerHTML = [['day', '일일 현황'], ['reg', '등록'], ['chk', '계획서 확인'], ['chg', '승인함' + (n ? `<span class="cnt">${n}</span>` : '')], ['isafety', 'PTW·작업계획서' + (ni ? `<span class="cnt" style="background:var(--red)">${ni}</span>` : '')], ['hi', '상등급 점검일지'], ['rest', '휴게관리'], ['health', '한파·건강'], ['map', '배치도 관리'], ['form', '양식 문구'], ['acct', '계정 관리']].map(([k, l]) => `<button data-tab="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('');
+  const TABS = [['day', '일일 현황'], ['reg', '등록'], ['chk', '계획서 확인'], ['chg', '승인함', n ? `<span class="cnt">${n}</span>` : ''], ['isafety', 'PTW·작업계획서', ni ? `<span class="cnt" style="background:var(--red)">${ni}</span>` : ''], ['hi', '상등급 점검일지'], ['rest', '휴게관리'], ['health', '한파·건강'], ['map', '배치도 관리'], ['form', '양식 문구'], ['acct', '계정 관리']];
+  const ts = $('tabs').scrollTop, tl = $('tabs').scrollLeft; $('tabs').innerHTML = TABS.map(([k, l, c]) => SP.navBtn(k, l, tab === k, c)).join(''); $('tabs').scrollTop = ts; $('tabs').scrollLeft = tl;
   root.querySelector('main').classList.toggle('wide', tab === 'chk' || tab === 'acct' || tab === 'map' || tab === 'rest' || tab === 'health' || tab === 'isafety' || tab === 'form');   // 계획서 확인·계정 관리는 배치도 없이 넓게
-  $('daybar').innerHTML = ['day', 'reg', 'chk', 'hi', 'isafety'].includes(tab) ?`<button class="sm" data-d="-1" aria-label="전날">‹</button><input type="date" id="dDate" value="${date}"><button class="sm" data-d="1" aria-label="다음날">›</button><span class="mut">(${U.dow(date)})</span><button class="sm" data-d="0">내일</button>` : '';
+  $('daybar').innerHTML = `<h2 class="pgt">${TABS.find(x => x[0] === tab)[1]}</h2>` + (['day', 'reg', 'chk', 'hi', 'isafety'].includes(tab) ?`<button class="sm" data-d="-1" aria-label="전날">‹</button><input type="date" id="dDate" value="${date}"><button class="sm" data-d="1" aria-label="다음날">›</button><span class="mut">(${U.dow(date)})</span><button class="sm" data-d="0">내일</button>` : '');
   const dd = $('dDate'); if (dd) dd.onchange = e => { if (e.target.value) { date = e.target.value; sel = null; watchDay(); render(); } };
   $('filter').innerHTML = '';
   if (tab !== 'day') { const hl = document.querySelector('#map .hs-layer'); if (hl) hl.remove(); }   // 동·호 누르기는 일일 현황에서만
@@ -247,7 +250,9 @@ function renderDay() {
   const coHtml = `<div class="card"><h2>${date} (${U.dow(date)}) 업체별 작성 내용 <small>업체를 누르면 배치도에 그 업체 작업만 · 아래에 작성 내용 · 다시 누르면 전체</small></h2><table class="t"><thead><tr><th>업체</th><th>상태</th><th>작업</th><th>인원</th><th>장비</th><th>위험</th></tr></thead><tbody>
     ${rows.map(r => { const ne = eqActive().filter(([, e]) => e.coKey === r.k && (e.state || {}).status !== 'cancelled').length; return `<tr class="click ${sel === r.k ? 'sel' : ''}" data-sel="${r.k}"><td><b>${U.esc(r.name)}</b></td><td>${r.st === 'none' ? '<span class="tag">미제출</span>' : badge(r.st)}${reviewTag(r.p)}</td><td>${r.f ? r.f.items.filter(i => i.content || i.sub).length + '건' : '-'}</td><td>${r.f ? r.workers + '명' : '-'}</td><td>${ne ? ne + '대' : '-'}</td><td>${r.risks.some(x => x.hi.length) ? '<span class="rk hi">상등급</span>' : ''}${r.risks.some(x => x.hr.length) ? '<span class="rk hr">고위험</span>' : ''}</td></tr>`; }).join('') || '<tr><td colspan="6" class="empty">등록된 업체가 없습니다. ‘계정 관리’에서 업체를 등록하세요.</td></tr>'}
   </tbody></table></div><div id="detail"></div>`;
-  $('main').innerHTML = `${wxHtml()}${dongHtml}${coHtml}`;
+  const kp = (n, t, c) => `<div class="kpi"><b${n && c ? ` style="color:${c}"` : ''}>${n}</b>${t}</div>`, live = rows.filter(r => r.st !== 'none' && r.st !== 'cancelled');   // 맨 위 요약 숫자
+  const kpiHtml = `<div class="kpis k6">${kp(live.length, '작성 업체')}${kp(rows.filter(r => r.st === 'none').length, '미제출', 'var(--red)')}${kp(live.filter(r => r.st === 'confirmed').length, '확정', 'var(--ok)')}${kp(all.length, '작업')}${kp(live.reduce((s, r) => s + r.workers, 0), '투입 인원')}${kp(all.filter(x => x.rk.hi.length).length, '상등급 작업', 'var(--red)')}</div>`;
+  $('main').innerHTML = `${kpiHtml}${wxHtml()}${dongHtml}${coHtml}`;
   if (sel && companies[sel] || sel && plans[sel]) { const p = plans[sel] || {}; $('detail').innerHTML = dailyDetail(sel, p); if (p.form) loadAtt(`attach/d/${date}/${sel}`); }
   // 배치도: 확정·승인대기·수정 중·작성중 작업 구간 + 장비 작업계획도 + 상등급 위치(빨강)
   const shapes = hiZoneShapes(date), legend = [];

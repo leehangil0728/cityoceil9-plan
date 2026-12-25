@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인 */
-window.APP_V='202612151821';
+window.APP_V='202612251349';
 (function(){
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -18,21 +18,21 @@ window.APP_V='202612151821';
 /* 근로자가 QR을 찍으면 열리는 화면: 처음 한 번 등록(인적사항·평소 건강 상태) → 매일 4문항만 답하고 제출
    첨부4 「작업 전 건강상태 자가진단표」 9문항을 그대로 씀. 한국어·中文·Tiếng Việt·English·Русский */
 *{box-sizing:border-box}
-body{margin:0;font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo","Microsoft YaHei","PingFang SC",sans-serif;background:#f2f4f7;color:#1d2433}
+body{margin:0;font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo","Microsoft YaHei","PingFang SC",sans-serif;background:#f6f6f4;color:#16181c;letter-spacing:-.2px}
 .wrap{max-width:460px;margin:0 auto;padding:14px 14px 40px}
 .brand{text-align:center;font-size:13px;color:#667085;font-weight:700}
 .langs{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:10px 0 4px}
-.langs button{border:1.5px solid #cfd5df;background:#fff;color:#1d2433;border-radius:999px;padding:7px 12px;font-size:15px;font-weight:700;min-height:40px}
-.langs button.on{background:#1d2433;color:#fff;border-color:#1d2433}
-.card{background:#fff;border-radius:16px;padding:20px 16px;margin-top:14px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.langs button{border:1.5px solid #dfdfda;background:#fff;color:#16181c;border-radius:999px;padding:7px 12px;font-size:15px;font-weight:700;min-height:40px}
+.langs button.on{background:#16181c;color:#fff;border-color:#16181c}
+.card{background:#fff;border:1px solid #e8e8e4;border-radius:20px;padding:20px 16px;margin-top:14px;box-shadow:none}
 .hidden{display:none!important}
 h1{font-size:22px;margin:0 0 6px}
 h2{font-size:17px;margin:22px 0 4px}
 p.sub{margin:0 0 14px;color:#5b6475;font-size:15px;line-height:1.5}
 label.f{display:block;font-weight:600;font-size:15px;margin:14px 0 6px}
-input[type=text],input[type=tel],select{width:100%;font-size:18px;padding:13px 12px;border:1.5px solid #cfd5df;border-radius:10px;background:#fff;color:#1d2433}
-input:focus{outline:none;border-color:#2563eb}
-.wxbar{margin:0 0 12px;padding:10px 12px;border-radius:10px;font-weight:700;font-size:15px;background:#f6f8fb}
+input[type=text],input[type=tel],select{width:100%;font-size:18px;padding:13px 12px;border:1.5px solid #dfdfda;border-radius:10px;background:#fff;color:#16181c}
+input:focus{outline:none;border-color:#2459e0}
+.wxbar{margin:0 0 12px;padding:10px 12px;border-radius:10px;font-weight:700;font-size:15px;background:#f6f6f4}
 .wxbar.adv{background:#fff4e0;color:#b54708}.wxbar.warn{background:#fdecea;color:#b42318}
 .q{border-top:1px solid #eef0f4;padding:14px 0 12px}
 .q:first-of-type{border-top:0}
@@ -40,21 +40,21 @@ input:focus{outline:none;border-color:#2563eb}
 .q .t b{color:#667085;margin-right:4px}
 .q .t small{display:block;color:#667085;font-size:13.5px}
 .yn{display:flex;gap:8px}
-.yn button{flex:1;font-size:18px;font-weight:800;padding:13px 6px;border-radius:12px;border:2px solid #cfd5df;background:#fff;color:#1d2433}
+.yn button{flex:1;font-size:18px;font-weight:800;padding:13px 6px;border-radius:12px;border:2px solid #dfdfda;background:#fff;color:#16181c}
 .yn button.on.y{background:#f59e0b;border-color:#f59e0b;color:#fff}
 .yn button.on.n{background:#16a34a;border-color:#16a34a;color:#fff}
 .q.miss .t{color:#dc2626}
-.fixsum{margin:6px 0 4px;padding:10px 12px;border-radius:10px;background:#f6f8fb;font-size:14.5px;line-height:1.5}
-.fixsum a{color:#2563eb;font-weight:700}
-.consent{margin-top:18px;background:#f6f8fb;border-radius:10px;padding:12px;font-size:13px;color:#4a5264;line-height:1.55}
-.consent label{display:flex;gap:8px;align-items:flex-start;margin:10px 0 0;font-size:15px;color:#1d2433}
+.fixsum{margin:6px 0 4px;padding:10px 12px;border-radius:10px;background:#f6f6f4;font-size:14.5px;line-height:1.5}
+.fixsum a{color:#2459e0;font-weight:700}
+.consent{margin-top:18px;background:#f6f6f4;border-radius:10px;padding:12px;font-size:13px;color:#4a5264;line-height:1.55}
+.consent label{display:flex;gap:8px;align-items:flex-start;margin:10px 0 0;font-size:15px;color:#16181c}
 .consent input{width:22px;height:22px;flex:none;margin-top:1px}
-button.main{width:100%;margin-top:20px;font-size:19px;font-weight:700;padding:16px;border:0;border-radius:12px;background:#2563eb;color:#fff}
+button.main{width:100%;margin-top:20px;font-size:19px;font-weight:700;padding:16px;border:0;border-radius:14px;background:#2459e0;color:#fff}
 button.main:disabled{opacity:.5}
-button.sub{width:100%;margin-top:10px;font-size:16px;font-weight:700;padding:13px;border:1.5px solid #cfd5df;border-radius:12px;background:#fff;color:#1d2433}
+button.sub{width:100%;margin-top:10px;font-size:16px;font-weight:700;padding:13px;border:1.5px solid #dfdfda;border-radius:12px;background:#fff;color:#16181c}
 .err{color:#dc2626;font-weight:600;margin-top:12px;font-size:15px}
 .center{text-align:center}
-.spinner{width:44px;height:44px;border:4px solid #dbe2ec;border-top-color:#2563eb;border-radius:50%;margin:16px auto;animation:spin 1s linear infinite}
+.spinner{width:44px;height:44px;border:4px solid #dbe2ec;border-top-color:#2459e0;border-radius:50%;margin:16px auto;animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .res{border-radius:16px;padding:26px 16px 20px;color:#fff;text-align:center}
 .res.ok{background:#16a34a}.res.sens{background:#d97706}.res.chk{background:#dc2626}.res.err{background:#667085}
@@ -62,17 +62,17 @@ button.sub{width:100%;margin-top:10px;font-size:16px;font-weight:700;padding:13p
 .res .tt{font-size:28px;font-weight:800;margin:8px 0 4px}
 .res .dt{font-size:20px;font-weight:700;opacity:.95}
 .res .nm{font-size:17px;margin-top:6px;opacity:.95}
-.msg{margin-top:14px;font-size:16px;line-height:1.6;background:#f6f8fb;border-radius:10px;padding:12px}
+.msg{margin-top:14px;font-size:16px;line-height:1.6;background:#f6f6f4;border-radius:10px;padding:12px}
 .msg.adm{background:#e6effc;color:#0b3d91}
 .who{margin-top:18px;font-size:14px;color:#5b6475;text-align:center;line-height:1.7}
-.who a{color:#2563eb}
+.who a{color:#2459e0}
 .note{margin-top:14px;font-size:13px;color:#5b6475;text-align:center;line-height:1.5}
 .team{list-style:none;padding:0;margin:8px 0 0}
 .team li{display:flex;align-items:center;gap:8px;padding:12px 0;border-top:1px solid #eef0f4}
 .team li b{flex:1;font-size:16px}
 .team .st{font-size:13px;font-weight:700;border-radius:999px;padding:4px 10px}
 .st.ok{background:#e4f4ec;color:#11845b}.st.sens{background:#fff4e0;color:#b54708}.st.chk{background:#fdecea;color:#b42318}.st.no{background:#f2f4f7;color:#667085}
-.team button{font-size:15px;font-weight:700;padding:9px 12px;border-radius:10px;border:1.5px solid #cfd5df;background:#fff}
+.team button{font-size:15px;font-weight:700;padding:9px 12px;border-radius:10px;border:1.5px solid #dfdfda;background:#fff}
 </style>
 </head>
 <body>
@@ -87,8 +87,8 @@ button.sub{width:100%;margin-top:10px;font-size:16px;font-weight:700;padding:13p
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202612151821"></script>
-<script src="common.js?v=202612151821"></script>
+<script src="config.js?v=202612251349"></script>
+<script src="common.js?v=202612251349"></script>
 <script>
 /* 저장 위치(Firebase)
    health/day/{날짜}        = { wx: none|adv|warn|etc, etc }  ← 당사가 그날 기상특보를 정함(근로자는 고르지 않음)

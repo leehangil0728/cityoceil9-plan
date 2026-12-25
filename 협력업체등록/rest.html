@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인 */
-window.APP_V='202612151821';
+window.APP_V='202612251349';
 (function(){
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -18,42 +18,42 @@ window.APP_V='202612151821';
 /* 근로자가 휴게실 QR을 찍으면 열리는 화면: 처음 한 번 등록 → 이후 QR만 찍으면 입실·퇴실 기록
    한국어·中文·Tiếng Việt·English·Русский (휴대폰 언어로 자동, 위 단추로 바꿈 — 이 휴대폰에 기억) */
 *{box-sizing:border-box}
-body{margin:0;font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo","Microsoft YaHei","PingFang SC",sans-serif;background:#f2f4f7;color:#1d2433}
+body{margin:0;font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo","Microsoft YaHei","PingFang SC",sans-serif;background:#f6f6f4;color:#16181c;letter-spacing:-.2px}
 .wrap{max-width:440px;margin:0 auto;padding:14px 16px 40px}
 .brand{text-align:center;font-size:13px;color:#667085;font-weight:700}
 .langs{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:10px 0 4px}
-.langs button{border:1.5px solid #cfd5df;background:#fff;color:#1d2433;border-radius:999px;padding:7px 12px;font-size:15px;font-weight:700;min-height:40px}
-.langs button.on{background:#1d2433;color:#fff;border-color:#1d2433}
+.langs button{border:1.5px solid #dfdfda;background:#fff;color:#16181c;border-radius:999px;padding:7px 12px;font-size:15px;font-weight:700;min-height:40px}
+.langs button.on{background:#16181c;color:#fff;border-color:#16181c}
 .badge{display:inline-block;padding:6px 14px;border-radius:999px;font-weight:700;font-size:15px;color:#fff}
-.badge.in{background:#16a34a}.badge.out{background:#2563eb}
-.card{background:#fff;border-radius:16px;padding:22px 20px;margin-top:14px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.badge.in{background:#16a34a}.badge.out{background:#2459e0}
+.card{background:#fff;border:1px solid #e8e8e4;border-radius:20px;padding:22px 20px;margin-top:14px;box-shadow:none}
 .hidden{display:none!important}
 h1{font-size:22px;margin:0 0 6px}
 p.sub{margin:0 0 18px;color:#5b6475;font-size:15px;line-height:1.5}
 label{display:block;font-weight:600;font-size:15px;margin:14px 0 6px}
-input[type=text],input[type=tel],select{width:100%;font-size:18px;padding:13px 12px;border:1.5px solid #cfd5df;border-radius:10px;background:#fff;color:#1d2433}
-input:focus{outline:none;border-color:#2563eb}
-.consent{margin-top:18px;background:#f6f8fb;border-radius:10px;padding:12px;font-size:13px;color:#4a5264;line-height:1.55}
-.consent label{display:flex;gap:8px;align-items:center;margin:10px 0 0;font-size:15px;color:#1d2433}
+input[type=text],input[type=tel],select{width:100%;font-size:18px;padding:13px 12px;border:1.5px solid #dfdfda;border-radius:10px;background:#fff;color:#16181c}
+input:focus{outline:none;border-color:#2459e0}
+.consent{margin-top:18px;background:#f6f6f4;border-radius:10px;padding:12px;font-size:13px;color:#4a5264;line-height:1.55}
+.consent label{display:flex;gap:8px;align-items:center;margin:10px 0 0;font-size:15px;color:#16181c}
 .consent input{width:22px;height:22px;flex:none}
-button.main{width:100%;margin-top:20px;font-size:19px;font-weight:700;padding:16px;border:0;border-radius:12px;background:#2563eb;color:#fff}
+button.main{width:100%;margin-top:20px;font-size:19px;font-weight:700;padding:16px;border:0;border-radius:14px;background:#2459e0;color:#fff}
 button.main:disabled{opacity:.5}
 .err{color:#dc2626;font-weight:600;margin-top:12px;font-size:15px}
 .center{text-align:center}
-.spinner{width:44px;height:44px;border:4px solid #dbe2ec;border-top-color:#2563eb;border-radius:50%;margin:16px auto;animation:spin 1s linear infinite}
+.spinner{width:44px;height:44px;border:4px solid #dbe2ec;border-top-color:#2459e0;border-radius:50%;margin:16px auto;animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .res-icon{width:76px;height:76px;border-radius:50%;margin:6px auto 12px;display:flex;align-items:center;justify-content:center;font-size:40px;color:#fff;font-weight:700}
-.res-icon.in{background:#16a34a}.res-icon.out{background:#2563eb}.res-icon.warn{background:#f59e0b}.res-icon.error{background:#dc2626}
+.res-icon.in{background:#16a34a}.res-icon.out{background:#2459e0}.res-icon.warn{background:#f59e0b}.res-icon.error{background:#dc2626}
 .res-title{font-size:26px;font-weight:800;margin:0}
 .res-time{font-size:44px;font-weight:800;margin:10px 0 4px;letter-spacing:1px}
 .res-room{font-size:17px;color:#4a5264}
-.res-msg{margin-top:16px;font-size:16px;line-height:1.55;background:#f6f8fb;border-radius:10px;padding:12px}
+.res-msg{margin-top:16px;font-size:16px;line-height:1.55;background:#f6f6f4;border-radius:10px;padding:12px}
 .stats{display:flex;gap:10px;margin-top:16px}
-.stat{flex:1;background:#f6f8fb;border-radius:10px;padding:12px 6px}
+.stat{flex:1;background:#f6f6f4;border-radius:10px;padding:12px 6px}
 .stat b{display:block;font-size:22px;margin-top:4px}
 .stat span{font-size:13px;color:#5b6475}
 .who{margin-top:18px;font-size:14px;color:#5b6475;text-align:center}
-.who a{color:#2563eb}
+.who a{color:#2459e0}
 .note{margin-top:14px;font-size:13px;color:#5b6475;text-align:center;line-height:1.5}
 </style>
 </head>
@@ -96,8 +96,8 @@ button.main:disabled{opacity:.5}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202612151821"></script>
-<script src="common.js?v=202612151821"></script>
+<script src="config.js?v=202612251349"></script>
+<script src="common.js?v=202612251349"></script>
 <script>
 /* 저장 위치(Firebase): rest/rooms/{코드} 휴게실 · rest/workers/{uid} 근로자 · rest/last/{uid} 마지막 기록 위치
    rest/log/{입실 날짜}/{uid}/{id} = { room, rn, in, out, st: open|done|missing|fixed, n, co, tr, age, p4 }
