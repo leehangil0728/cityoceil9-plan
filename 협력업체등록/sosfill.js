@@ -1,8 +1,8 @@
-/* 시티오 Safety Work Plan → S.O.S 입력 도우미
+/* 시티오씨엘9단지 Safety Work Plan → S.O.S 입력 도우미
    S.O.S 화면에서 즐겨찾기(⭐ SOS 입력 도우미)를 누르면 이 파일이 불려 옵니다.
    S.O.S는 고치지 않습니다: S.O.S의 ‘작업등록’ 입력칸을 S.O.S 자신의 기능(fillFormFromTask)으로 채우기만 하고,
    저장은 사람이 내용을 확인한 뒤 S.O.S의 [✓ 작업 등록하기]와 S.O.S 비밀번호로 합니다.
-   목록은 이 창을 연 당사 화면(시티오 Safety Work Plan)에서 받고, 등록이 끝나면 당사 화면에 ‘입력 완료’를 알려 줍니다. */
+   목록은 이 창을 연 당사 화면(시티오씨엘9단지 Safety Work Plan)에서 받고, 등록이 끝나면 당사 화면에 ‘입력 완료’를 알려 줍니다. */
 (function () {
   'use strict';
   if (window.__swpFill) { window.__swpFill.show(); return; }
@@ -23,7 +23,7 @@
   function draw(msg) {
     var h = '<div style="background:#1b2a4a;color:#fff;padding:9px 12px;border-radius:9px 9px 0 0;display:flex;justify-content:space-between;align-items:center"><b>⭐ S.O.S 입력 도우미</b><span><button data-a="min" style="' + bs('#33456b') + '">접기</button> <button data-a="x" style="' + bs('#33456b') + '">닫기</button></span></div><div data-body style="padding:10px 12px">';
     if (msg) h += '<div style="background:#fff7e6;border:1px solid #f5c26b;border-radius:8px;padding:8px;margin-bottom:8px">' + msg + '</div>';
-    if (!queue.length) h += '<p style="color:#667085;margin:4px 0 8px">시티오 Safety Work Plan 당사 화면에서 <b>‘S.O.S 열고 입력 시작’</b>으로 이 창을 열면 목록이 자동으로 들어옵니다.</p><button data-a="clip" style="' + bs('#2f6fde') + '">복사한 목록 붙여넣기</button>';
+    if (!queue.length) h += '<p style="color:#667085;margin:4px 0 8px">시티오씨엘9단지 Safety Work Plan 당사 화면에서 <b>‘S.O.S 열고 입력 시작’</b>으로 이 창을 열면 목록이 자동으로 들어옵니다.</p><button data-a="clip" style="' + bs('#2f6fde') + '">복사한 목록 붙여넣기</button>';
     else {
       var left = queue.filter(function (q) { return !doneKeys[q.key]; }).length;
       h += '<div style="margin-bottom:6px;color:#475467">' + queue.length + '건 중 <b>' + left + '건</b> 남음 · 채운 뒤 내용을 확인하고 S.O.S의 <b>✓ 작업 등록하기</b>(수정은 <b>✎ 수정 완료</b>)를 누르세요.</div>';

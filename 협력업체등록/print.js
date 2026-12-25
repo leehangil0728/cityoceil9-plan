@@ -1,4 +1,4 @@
-/* 시티오 Safety Work Plan — 인쇄
+/* 시티오씨엘9단지 Safety Work Plan — 인쇄
    templates/ 의 원본 양식 파일(xlsx·pptx)을 직접 읽어 칸·병합·테두리·글꼴·글상자를 같은 배치의 A4 HTML로 그린 뒤
    window.print() 합니다. 양식 파일을 바꾸면 인쇄물도 그대로 따라 바뀝니다(칸 위치는 common.js 의 dailyCells·equipCells). */
 (function () {

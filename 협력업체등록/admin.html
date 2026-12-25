@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202612251410';
+window.APP_V='202612251425';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -21,8 +21,8 @@ window.APP_V='202612251410';
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>시티오 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202612251410">
+<title>시티오씨엘9단지 Safety Work Plan</title>
+<link rel="stylesheet" href="common.css?v=202612251425">
 <style>
 /* VOICE: 당사 안전관리자의 아침 점검판 — 누가 냈고 무엇이 확정·승인대기인지, 어디가 위험한지 한눈에
    IDEA: 현장 상황판(배치도 + 업체별 상태 표 + 승인함)
@@ -69,10 +69,10 @@ a.btn{display:inline-flex;align-items:center;gap:4px;padding:8px 14px;border:1px
 .iss{display:block;font-size:12.5px;color:#b42318}.iss.ok{color:#11845b}.iss.w{color:#b54708}
 </style>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="theme.css?v=202612251410">
+<link rel="stylesheet" href="theme.css?v=202612251425">
 </head>
 <body>
-<header class="top"><img class="logo" src="logo.png" alt="IPARK현대산업개발" width="822" height="88"><h1>시티오 Safety Work Plan<small id="subT"></small></h1><div class="who" id="who"></div></header>
+<header class="top"><img class="logo" src="logo.png" alt="IPARK현대산업개발" width="822" height="88"><h1>시티오씨엘9단지 Safety Work Plan<small id="subT"></small></h1><div class="who" id="who"></div></header>
 <div class="alert" id="alert" role="status"></div>
 <div id="root"></div>
 <footer class="ft"><img src="slogan.png" alt="IPARK 삶을 바꾸는 비전" width="724" height="72"><span>시티오씨엘 9단지 안전작업계획</span></footer>
@@ -80,15 +80,15 @@ a.btn{display:inline-flex;align-items:center;gap:4px;padding:8px 14px;border:1px
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202612251410"></script>
-<script src="common.js?v=202612251410"></script>
-<script src="print.js?v=202612251410"></script>
-<script src="attach.js?v=202612251410"></script>
-<script src="rest-admin.js?v=202612251410"></script>
-<script src="cold-items.js?v=202612251410"></script>
-<script src="health-admin.js?v=202612251410"></script>
-<script src="isafety-admin.js?v=202612251410"></script>
-<script src="form-text.js?v=202612251410"></script>
+<script src="config.js?v=202612251425"></script>
+<script src="common.js?v=202612251425"></script>
+<script src="print.js?v=202612251425"></script>
+<script src="attach.js?v=202612251425"></script>
+<script src="rest-admin.js?v=202612251425"></script>
+<script src="cold-items.js?v=202612251425"></script>
+<script src="health-admin.js?v=202612251425"></script>
+<script src="isafety-admin.js?v=202612251425"></script>
+<script src="form-text.js?v=202612251425"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, CHECKS, SURVEY, normDaily, normEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;

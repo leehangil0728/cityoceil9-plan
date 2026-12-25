@@ -1,4 +1,4 @@
-/* 시티오 Safety Work Plan — 종이 양식 첨부 · 글자 인식(초안 만들기)
+/* 시티오씨엘9단지 Safety Work Plan — 종이 양식 첨부 · 글자 인식(초안 만들기)
    · 저장: Firebase 무료 요금제(Spark)는 Storage를 쓸 수 없어, 그림을 긴 변 1600px JPEG(품질 0.7)로 줄여
      Realtime Database 에 글자(base64)로 저장합니다.  목록(작은 그림·인식 글)은 attach/, 원본 크기 그림·PDF는 attachData/.
    · 인식: 글자가 들어 있는 PDF → pdf.js 로 글자 추출 / 사진·스캔 → Tesseract.js(한국어+영어) 글자 인식.

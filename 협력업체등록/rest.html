@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인 */
-window.APP_V='202612251410';
+window.APP_V='202612251425';
 (function(){
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -13,7 +13,7 @@ window.APP_V='202612251410';
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>휴게실 QR 체크 · 시티오 Safety Work Plan</title>
+<title>휴게실 QR 체크 · 시티오씨엘9단지 Safety Work Plan</title>
 <style>
 /* 근로자가 휴게실 QR을 찍으면 열리는 화면: 처음 한 번 등록 → 이후 QR만 찍으면 입실·퇴실 기록
    한국어·中文·Tiếng Việt·English·Русский (휴대폰 언어로 자동, 위 단추로 바꿈 — 이 휴대폰에 기억) */
@@ -97,8 +97,8 @@ button.main:disabled{opacity:.5}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202612251410"></script>
-<script src="common.js?v=202612251410"></script>
+<script src="config.js?v=202612251425"></script>
+<script src="common.js?v=202612251425"></script>
 <script>
 /* 저장 위치(Firebase): rest/rooms/{코드} 휴게실 · rest/workers/{uid} 근로자 · rest/last/{uid} 마지막 기록 위치
    rest/log/{입실 날짜}/{uid}/{id} = { room, rn, in, out, st: open|done|missing|fixed, n, co, tr, age, p4 }
@@ -107,7 +107,7 @@ button.main:disabled{opacity:.5}
 
 /* ── 화면 글: 언어별 ── */
 const T = {
-  ko: { label: '한국어', brand: '시티오 Safety Work Plan · 휴게시간 기록', in: '입실', out: '퇴실', qr: x => `${x} QR`, loading: '처리 중입니다...',
+  ko: { label: '한국어', brand: '시티오씨엘9단지 Safety Work Plan · 휴게시간 기록', in: '입실', out: '퇴실', qr: x => `${x} QR`, loading: '처리 중입니다...',
     regTitle: '근로자 등록', regSub: '처음 한 번만 입력하면 됩니다.<br>다음부터는 QR만 찍으면 자동으로 기록됩니다.',
     company: '협력업체명', trade: '공종', tradePh: '예: 철근, 형틀, 전기', name: '이름', birth: '출생연도 (4자리)', birthPh: '예: 1975', phone4: '휴대폰 번호 뒷자리 4자리', phone4Ph: '동명이인 구분용',
     cTitle: '개인정보 수집·이용 동의', cItems: '수집 항목: 협력업체명, 공종, 이름, 출생연도, 휴대폰 뒷자리 4자리, 휴게실 입·퇴실 시각', cPurpose: '목적: 현장 근로자 휴게시간 기록 및 관리', cKeep: '보유 기간: 공사 종료 시까지 (이후 파기)', cAgree: '위 내용에 동의합니다',
@@ -122,7 +122,7 @@ const T = {
     failT: '기록되지 않았습니다', failM: '잠시 후 QR을 다시 찍어 주세요.', who: n => `${n} 님`, reReg: '본인이 아니거나 정보가 바뀌었나요? 다시 등록',
     note: '휴게시간에 대한 불이익은 없습니다.<br>보건관리자만 휴게시간 이행 여부 확인용으로 활용합니다.',
     dur: (h, m) => h ? `${h}시간 ${m}분` : `${m}분`, room: n => `제${n}휴게실` },
-  zh: { label: '中文', brand: '시티오 Safety Work Plan · 休息时间记录', in: '入室', out: '退室', qr: x => `${x}二维码`, loading: '正在处理…',
+  zh: { label: '中文', brand: '시티오씨엘9단지 Safety Work Plan · 休息时间记录', in: '入室', out: '退室', qr: x => `${x}二维码`, loading: '正在处理…',
     regTitle: '工人登记', regSub: '只需首次填写一次。<br>以后扫描二维码即可自动记录。',
     company: '协力公司名称', trade: '工种', tradePh: '例：钢筋、模板、电气', name: '姓名', birth: '出生年份（4位数）', birthPh: '例：1975', phone4: '手机号码后4位', phone4Ph: '用于区分同名者',
     cTitle: '个人信息收集及使用同意', cItems: '收集项目：协力公司名称、工种、姓名、出生年份、手机号码后4位、休息室入室/退室时间', cPurpose: '目的：记录和管理现场工人的休息时间', cKeep: '保存期限：至工程结束为止（之后销毁）', cAgree: '我同意以上内容',
@@ -137,7 +137,7 @@ const T = {
     failT: '记录失败', failM: '请稍后重新扫描二维码。', who: n => n, reReg: '不是本人或信息有变？重新登记',
     note: '休息时间不会给您带来任何不利影响。<br>仅供保健管理者确认休息时间落实情况使用。',
     dur: (h, m) => h ? `${h}小时${m}分钟` : `${m}分钟`, room: n => `第${n}休息室` },
-  vi: { label: 'Tiếng Việt', brand: '시티오 Safety Work Plan · Ghi nhận thời gian nghỉ', in: 'Vào', out: 'Ra', qr: x => `Mã QR ${x.toLowerCase()}`, loading: 'Đang xử lý...',
+  vi: { label: 'Tiếng Việt', brand: '시티오씨엘9단지 Safety Work Plan · Ghi nhận thời gian nghỉ', in: 'Vào', out: 'Ra', qr: x => `Mã QR ${x.toLowerCase()}`, loading: 'Đang xử lý...',
     regTitle: 'Đăng ký người lao động', regSub: 'Chỉ cần nhập một lần đầu tiên.<br>Từ lần sau, chỉ cần quét mã QR là được ghi nhận tự động.',
     company: 'Tên công ty (nhà thầu phụ)', trade: 'Loại công việc', tradePh: 'VD: cốt thép, cốp pha, điện', name: 'Họ tên', birth: 'Năm sinh (4 chữ số)', birthPh: 'VD: 1975', phone4: '4 số cuối điện thoại', phone4Ph: 'Để phân biệt người trùng tên',
     cTitle: 'Đồng ý thu thập và sử dụng thông tin cá nhân', cItems: 'Thông tin thu thập: tên công ty, loại công việc, họ tên, năm sinh, 4 số cuối điện thoại, giờ vào/ra phòng nghỉ', cPurpose: 'Mục đích: ghi nhận và quản lý thời gian nghỉ của người lao động tại công trường', cKeep: 'Thời gian lưu giữ: đến khi kết thúc công trình (sau đó hủy bỏ)', cAgree: 'Tôi đồng ý với nội dung trên',
@@ -152,7 +152,7 @@ const T = {
     failT: 'Chưa được ghi nhận', failM: 'Vui lòng quét lại mã QR sau ít phút.', who: n => n, reReg: 'Không phải bạn hoặc thông tin đã thay đổi? Đăng ký lại',
     note: 'Nghỉ giải lao sẽ không gây bất kỳ bất lợi nào cho bạn.<br>Chỉ cán bộ quản lý sức khỏe sử dụng để kiểm tra việc thực hiện thời gian nghỉ.',
     dur: (h, m) => h ? `${h} giờ ${m} phút` : `${m} phút`, room: n => `Phòng nghỉ số ${n}` },
-  en: { label: 'English', brand: '시티오 Safety Work Plan · Rest time record', in: 'Entry', out: 'Exit', qr: x => `${x} QR`, loading: 'Processing...',
+  en: { label: 'English', brand: '시티오씨엘9단지 Safety Work Plan · Rest time record', in: 'Entry', out: 'Exit', qr: x => `${x} QR`, loading: 'Processing...',
     regTitle: 'Worker registration', regSub: 'You only need to fill this in once.<br>After that, just scan the QR code and it is recorded automatically.',
     company: 'Company (subcontractor) name', trade: 'Trade', tradePh: 'e.g. rebar, formwork, electrical', name: 'Name', birth: 'Year of birth (4 digits)', birthPh: 'e.g. 1975', phone4: 'Last 4 digits of your phone number', phone4Ph: 'To tell apart people with the same name',
     cTitle: 'Consent to collection and use of personal information', cItems: 'Items collected: company name, trade, name, year of birth, last 4 digits of phone number, rest room entry/exit times', cPurpose: 'Purpose: recording and managing rest time of site workers', cKeep: 'Kept until: the end of construction (then destroyed)', cAgree: 'I agree to the above',
@@ -167,7 +167,7 @@ const T = {
     failT: 'Not recorded', failM: 'Please scan the QR again in a moment.', who: n => n, reReg: 'Not you, or your details changed? Register again',
     note: 'Taking breaks will never be held against you.<br>Only the health manager uses this to check that breaks are taken.',
     dur: (h, m) => h ? `${h} h ${m} min` : `${m} min`, room: n => `Rest room ${n}` },
-  ru: { label: 'Русский', brand: '시티오 Safety Work Plan · Учёт времени отдыха', in: 'Вход', out: 'Выход', qr: x => `QR-код «${x}»`, loading: 'Обработка...',
+  ru: { label: 'Русский', brand: '시티오씨엘9단지 Safety Work Plan · Учёт времени отдыха', in: 'Вход', out: 'Выход', qr: x => `QR-код «${x}»`, loading: 'Обработка...',
     regTitle: 'Регистрация работника', regSub: 'Заполните только один раз.<br>Дальше достаточно отсканировать QR-код — отметка сохранится автоматически.',
     company: 'Название компании (субподрядчик)', trade: 'Вид работ', tradePh: 'напр.: арматура, опалубка, электрика', name: 'Имя и фамилия', birth: 'Год рождения (4 цифры)', birthPh: 'напр.: 1975', phone4: 'Последние 4 цифры телефона', phone4Ph: 'Чтобы различать людей с одинаковым именем',
     cTitle: 'Согласие на сбор и использование персональных данных', cItems: 'Собираемые данные: компания, вид работ, имя, год рождения, последние 4 цифры телефона, время входа и выхода из комнаты отдыха', cPurpose: 'Цель: учёт и контроль времени отдыха работников на объекте', cKeep: 'Срок хранения: до окончания строительства (затем удаляются)', cAgree: 'Я согласен(на) с вышеизложенным',

@@ -1,7 +1,7 @@
-/* 시티오 Safety Work Plan — 현장 설정 파일 (이 파일만 고칩니다. 설치_안내.md 참고)
+/* 시티오씨엘9단지 Safety Work Plan — 현장 설정 파일 (이 파일만 고칩니다. 설치_안내.md 참고)
    firebase 값이 비어 있으면 '시험 모드'로 열리고, 모든 내용은 이 기기에만 저장됩니다. */
 window.PLAN_CONFIG = {
-  appName: '시티오 Safety Work Plan',
+  appName: '시티오씨엘9단지 Safety Work Plan',
   siteName: '시티오씨엘 9단지(공동3블록)',
 
   /* Firebase 콘솔 → 프로젝트 설정 → 내 앱(웹) → firebaseConfig 붙여넣기 (이 플랫폼 전용 프로젝트) */

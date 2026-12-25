@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인 */
-window.APP_V='202612251410';
+window.APP_V='202612251425';
 (function(){
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -13,7 +13,7 @@ window.APP_V='202612251410';
 })();
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>작업 전 건강상태 자가진단 · 시티오 Safety Work Plan</title>
+<title>작업 전 건강상태 자가진단 · 시티오씨엘9단지 Safety Work Plan</title>
 <style>
 /* 근로자가 QR을 찍으면 열리는 화면: 처음 한 번 등록(인적사항·평소 건강 상태) → 매일 4문항만 답하고 제출
    첨부4 「작업 전 건강상태 자가진단표」 9문항을 그대로 씀. 한국어·中文·Tiếng Việt·English·Русский */
@@ -88,8 +88,8 @@ button.sub{width:100%;margin-top:10px;font-size:16px;font-weight:700;padding:13p
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202612251410"></script>
-<script src="common.js?v=202612251410"></script>
+<script src="config.js?v=202612251425"></script>
+<script src="common.js?v=202612251425"></script>
 <script>
 /* 저장 위치(Firebase)
    health/day/{날짜}        = { wx: none|adv|warn|etc, etc }  ← 당사가 그날 기상특보를 정함(근로자는 고르지 않음)
@@ -113,7 +113,7 @@ const QT = {
 
 /* ── 화면 글: 언어별 ── */
 const T = {
-  ko: { label: '한국어', brand: '시티오 Safety Work Plan · 작업 전 건강상태 자가진단', loading: '불러오는 중입니다...',
+  ko: { label: '한국어', brand: '시티오씨엘9단지 Safety Work Plan · 작업 전 건강상태 자가진단', loading: '불러오는 중입니다...',
     regTitle: '처음 한 번 등록', regSub: '인적사항과 평소 건강 상태를 한 번만 입력하면 됩니다.<br>다음부터는 QR을 찍고 <b>오늘 상태 4문항</b>만 답하면 됩니다.',
     company: '소속(협력업체명)', trade: '공종', tradePh: '예: 철근, 형틀, 전기', name: '이름', birth: '생년월일 (6자리)', birthPh: '예: 750315', phone4: '휴대폰 번호 뒷자리 4자리', phone4Ph: '동명이인 구분용',
     dis: '개인지병 (없으면 비워 두세요)', disPh: '예: 고혈압, 당뇨', fixTitle: '평소 건강 상태', fixSub: '처음 한 번만 답합니다. 바뀌면 언제든 고칠 수 있습니다.',
@@ -133,7 +133,7 @@ const T = {
     show: '이 화면을 TBM 때 팀장에게 보여 주세요.', at: (d, t) => `${d} ${t} 제출`, redo: '답을 고치기', locked: '관리자가 확인한 기록이라 고칠 수 없습니다.',
     adm: (a, by) => `관리자 확인: <b>${a}</b>${by ? ' (' + by + ')' : ''}`, who: n => `${n} 님`, reReg: '본인이 아니거나 정보가 바뀌었나요? 다시 등록', proxy: '휴대폰 없는 팀원 대신 입력 (팀장용)',
     note: '보건관리자·안전관리자만 한랭질환 예방 목적으로 확인합니다.', failT: '저장되지 않았습니다', failM: '잠시 후 QR을 다시 찍어 주세요.' },
-  zh: { label: '中文', brand: '시티오 Safety Work Plan · 作业前健康状态自我检查', loading: '正在加载…',
+  zh: { label: '中文', brand: '시티오씨엘9단지 Safety Work Plan · 作业前健康状态自我检查', loading: '正在加载…',
     regTitle: '首次登记', regSub: '个人信息和平时健康状况只需填写一次。<br>以后扫描二维码，只回答<b>今天状态4个问题</b>即可。',
     company: '所属（协力公司名称）', trade: '工种', tradePh: '例：钢筋、模板、电气', name: '姓名', birth: '出生日期（6位）', birthPh: '例：750315（年月日）', phone4: '手机号码后4位', phone4Ph: '用于区分同名者',
     dis: '个人疾病（没有请留空）', disPh: '例：高血压、糖尿病', fixTitle: '平时健康状况', fixSub: '只需首次回答。有变化可随时修改。',
@@ -153,7 +153,7 @@ const T = {
     show: 'TBM时请把此画面给班长看。', at: (d, t) => `${d} ${t} 已提交`, redo: '修改回答', locked: '管理者已确认的记录不能修改。',
     adm: (a, by) => `管理者确认：<b>${a}</b>${by ? '（' + by + '）' : ''}`, who: n => n, reReg: '不是本人或信息有变？重新登记', proxy: '代替没有手机的组员填写（班长用）',
     note: '仅保健·安全管理者为预防寒冷疾病而查看。', failT: '未能保存', failM: '请稍后重新扫描二维码。' },
-  vi: { label: 'Tiếng Việt', brand: '시티오 Safety Work Plan · Tự kiểm tra sức khỏe trước khi làm việc', loading: 'Đang tải...',
+  vi: { label: 'Tiếng Việt', brand: '시티오씨엘9단지 Safety Work Plan · Tự kiểm tra sức khỏe trước khi làm việc', loading: 'Đang tải...',
     regTitle: 'Đăng ký lần đầu', regSub: 'Thông tin cá nhân và tình trạng sức khỏe thường ngày chỉ cần nhập một lần.<br>Từ lần sau, quét mã QR và chỉ trả lời <b>4 câu về hôm nay</b>.',
     company: 'Đơn vị (tên công ty)', trade: 'Loại công việc', tradePh: 'VD: cốt thép, cốp pha, điện', name: 'Họ tên', birth: 'Ngày sinh (6 chữ số)', birthPh: 'VD: 750315 (năm-tháng-ngày)', phone4: '4 số cuối điện thoại', phone4Ph: 'Để phân biệt người trùng tên',
     dis: 'Bệnh cá nhân (không có thì để trống)', disPh: 'VD: tăng huyết áp, tiểu đường', fixTitle: 'Sức khỏe thường ngày', fixSub: 'Chỉ trả lời lần đầu. Có thay đổi thì sửa bất cứ lúc nào.',
@@ -173,7 +173,7 @@ const T = {
     show: 'Hãy cho tổ trưởng xem màn hình này lúc TBM.', at: (d, t) => `Đã nộp ${d} ${t}`, redo: 'Sửa câu trả lời', locked: 'Bản ghi đã được quản lý xác nhận nên không sửa được.',
     adm: (a, by) => `Quản lý xác nhận: <b>${a}</b>${by ? ' (' + by + ')' : ''}`, who: n => n, reReg: 'Không phải bạn hoặc thông tin thay đổi? Đăng ký lại', proxy: 'Nhập thay cho tổ viên không có điện thoại (tổ trưởng)',
     note: 'Chỉ cán bộ y tế·an toàn xem để phòng bệnh do lạnh.', failT: 'Chưa lưu được', failM: 'Vui lòng quét lại mã QR sau ít phút.' },
-  en: { label: 'English', brand: '시티오 Safety Work Plan · Pre-work health self-check', loading: 'Loading...',
+  en: { label: 'English', brand: '시티오씨엘9단지 Safety Work Plan · Pre-work health self-check', loading: 'Loading...',
     regTitle: 'First-time registration', regSub: 'Enter your details and usual health once.<br>After that, scan the QR and answer just <b>4 questions about today</b>.',
     company: 'Company (subcontractor)', trade: 'Trade', tradePh: 'e.g. rebar, formwork, electrical', name: 'Name', birth: 'Date of birth (6 digits)', birthPh: 'e.g. 750315 (YYMMDD)', phone4: 'Last 4 digits of your phone number', phone4Ph: 'To tell apart people with the same name',
     dis: 'Medical conditions (leave blank if none)', disPh: 'e.g. high blood pressure, diabetes', fixTitle: 'Your usual health', fixSub: 'Answer once. You can change it any time.',
@@ -193,7 +193,7 @@ const T = {
     show: 'Show this screen to your team leader at the TBM.', at: (d, t) => `Submitted ${d} ${t}`, redo: 'Change my answers', locked: 'A manager has checked this record, so it cannot be changed.',
     adm: (a, by) => `Manager check: <b>${a}</b>${by ? ' (' + by + ')' : ''}`, who: n => n, reReg: 'Not you, or your details changed? Register again', proxy: 'Enter for a team member without a phone (team leader)',
     note: 'Only the health and safety managers see this, to prevent cold-related illness.', failT: 'Not saved', failM: 'Please scan the QR again in a moment.' },
-  ru: { label: 'Русский', brand: '시티오 Safety Work Plan · Самопроверка здоровья перед работой', loading: 'Загрузка...',
+  ru: { label: 'Русский', brand: '시티오씨엘9단지 Safety Work Plan · Самопроверка здоровья перед работой', loading: 'Загрузка...',
     regTitle: 'Первая регистрация', regSub: 'Данные о себе и обычном здоровье вводятся один раз.<br>Дальше сканируйте QR и отвечайте только на <b>4 вопроса о сегодняшнем дне</b>.',
     company: 'Компания (субподрядчик)', trade: 'Вид работ', tradePh: 'напр.: арматура, опалубка, электрика', name: 'Имя и фамилия', birth: 'Дата рождения (6 цифр)', birthPh: 'напр.: 750315 (ГГММДД)', phone4: 'Последние 4 цифры телефона', phone4Ph: 'Чтобы различать людей с одинаковым именем',
     dis: 'Хронические болезни (если нет — оставьте пустым)', disPh: 'напр.: гипертония, диабет', fixTitle: 'Обычное состояние здоровья', fixSub: 'Отвечаете один раз. Если изменится — можно исправить.',

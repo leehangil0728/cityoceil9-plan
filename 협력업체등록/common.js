@@ -1,10 +1,10 @@
-/* 시티오 Safety Work Plan — 공통 모듈
+/* 시티오씨엘9단지 Safety Work Plan — 공통 모듈
    로그인(당사: 사번 / 업체: 업체명, 초기 비밀번호 0000) · 저장(Firebase 또는 시험 모드) ·
    양식 항목 · 필수 항목 검사 · 상태 · 위험 표시(상등급·고위험) · 배치도 · 원본 양식(xlsx/pptx)으로 내보내기 */
 (function () {
 'use strict';
 const C = window.PLAN_CONFIG;
-C.appName = C.appName || '시티오 Safety Work Plan';
+C.appName = C.appName || '시티오씨엘9단지 Safety Work Plan';
 const FB = C.firebase || {};
 const ONLINE = !!(FB.apiKey && FB.databaseURL && window.firebase);
 const PW_SUFFIX = '#sos9';                       // Firebase 최소 6자 규칙 때문에 내부적으로 덧붙임
@@ -766,7 +766,7 @@ function loginScreen(root, page, onDone) {
   let kind = page;
   const draw = () => {
     const isHdc = kind === 'hdc';
-    root.innerHTML = `<div class="gate"><header class="lhead" hidden><img class="lg-k" src="logo.png" alt="IPARK현대산업개발" loading="lazy" width="822" height="88"><img class="lg-w" src="logo-w.png" alt="IPARK현대산업개발" loading="lazy" width="822" height="88"><div><h1>${U.esc(C.appName)}</h1><p>시티오씨엘 9단지 안전작업계획을 함께 봅니다</p></div><img class="slog" src="slogan-w.png" alt="IPARK 삶을 바꾸는 비전" loading="lazy" width="724" height="72"></header><div class="login card">
+    root.innerHTML = `<div class="gate"><header class="lhead" hidden><img class="lg-k" src="logo.png" alt="IPARK현대산업개발" loading="lazy" width="822" height="88"><img class="lg-w" src="logo-w.png" alt="IPARK현대산업개발" loading="lazy" width="822" height="88"><div><h1>${U.esc(C.appName)}</h1><p>안전작업계획을 함께 봅니다</p></div><img class="slog" src="slogan-w.png" alt="IPARK 삶을 바꾸는 비전" loading="lazy" width="724" height="72"></header><div class="login card">
       <p class="brand">${U.esc(C.appName)}</p>
       <p class="mut" style="margin-top:-4px">${U.esc(C.siteName)}${DB.online ? '' : ' · <b style="color:#b36b00">시험 모드(이 기기에만 저장)</b>'}</p>
       <div class="chips lgkind" style="margin:10px 0 4px"><button type="button" data-k="hdc" class="${isHdc ? 'on' : ''}">당사</button><button type="button" data-k="co" class="${isHdc ? '' : 'on'}">협력업체</button></div>
