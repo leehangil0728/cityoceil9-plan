@@ -201,3 +201,15 @@ table.cot td{order:3;padding:0;border:0}
 .cot td.empty{flex:1;text-align:center;font-size:14.5px}
 }
 @supports selector(:has(*)){@media screen and (max-width:767px){body:has(.bar) .ft{padding-bottom:160px}}}
+
+/* 계정 관리: 협력업체 사용 중지 칸 */
+.lkst{display:flex;align-items:center;justify-content:space-between;gap:12px 24px;padding:16px 20px;margin-bottom:20px;border-radius:4px;background:var(--soft)}
+.lkst b{display:block;font-size:18px;font-weight:800;line-height:1.4}.lkst b::before{content:"";display:inline-block;width:10px;height:10px;margin-right:8px;border-radius:50%;background:currentColor}
+.lkst span{font-size:15px}.lkst button{flex:none;min-height:44px;padding:0 20px}
+.lkst.on{background:#fdf1f2}.lkst.on b{color:var(--red)}.lkst.later{background:#fdf5e8}.lkst.later b{color:#8a4b00}.lkst.off b{color:#11845b}
+.lkf{display:grid;grid-template-columns:180px 180px minmax(0,1fr) auto;gap:12px;align-items:end}
+.lkf label{display:grid;gap:6px;margin:0}.lkf input{width:100%;height:44px;margin:0}.lkf button{height:44px;padding:0 20px;white-space:nowrap}
+.lk .hint{margin:8px 0 0}.lkd{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);font-size:14px;color:var(--mut)}
+.lkd summary{cursor:pointer;font-weight:600;color:var(--ink)}.lkd ul{margin:8px 0 0;padding-left:20px;line-height:1.7}
+@media(max-width:900px){.lkf{grid-template-columns:1fr 1fr}.lkf .lkm,.lkf button{grid-column:1/-1}}
+@media(max-width:560px){.lkst{flex-direction:column;align-items:stretch;padding:16px}}
