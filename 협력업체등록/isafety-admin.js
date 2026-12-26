@@ -1,7 +1,7 @@
 /* 시티오 Safety Work Plan — 당사 ‘PTW·작업계획서’ 탭 (I-Safety 2.0 자료, 보기 전용)
    I-Safety 2.0의 사전작업허가서(PTW)·작업계획서를 하루 5번(06:30·09:00·11:00·15:00·17:00) 자동으로 가져와 보여 줌.
    가져오기는 Claude 예약 작업이 I-Safety(로그인된 브라우저)에서 읽고 → 이 화면의 ISafetyAdmin.sync(자료)로 Firebase에 올림.
-   저장 위치(당사만 읽음): isafety/ptw/{ID} · isafety/wp/{ID} · isafety/meta
+   저장 위치(당사만 읽음): isafety/ptw/{ID} · isafety/wp/{ID} · isafety/meta · isafety/read/{직원}(그 직원이 확인한 시각: all=모두 확인, p·w+ID=한 건)
      ptw = { dt, co, ty, pl, ws, mg, wk, eq, sup, cmg, st, seen(처음 들어온 시각), upd(바뀐 시각), pst(바뀌기 전 상태) }
      wp  = { fr, to, co, ty, mc, sp, pl, ws, sup, cd, hv, st, seen, upd, pst } */
 (function () {
@@ -16,7 +16,7 @@ const today = () => kstDay(Date.now());
 const fmt = t => t ? new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
 const types = s => String(s || '').split('|').map(x => x.trim()).filter(Boolean);
 
-let ptw = {}, wp = {}, meta = {}, watching = false, co = '', ty = '', q = '', rerender = () => {}, isOn = () => false;
+let ptw = {}, wp = {}, meta = {}, rd = {}, watching = false, co = '', ty = '', q = '', rerender = () => {}, isOn = () => false;
 let openId = null, wpAll = false, WfShown = [];   // 작업계획서: 기본은 새·바뀐 것만(많아서), 누르면 모두
 
 function watch() {
@@ -25,15 +25,25 @@ function watch() {
   DB.watch('isafety/ptw', v => { ptw = v || {}; on(); });
   DB.watch('isafety/wp', v => { wp = v || {}; on(); });
   DB.watch('isafety/meta', v => { meta = v || {}; on(); });
+  if (meKey()) DB.watch('isafety/read/' + meKey(), v => { rd = v || {}; on(); });
   ready = true;
 }
 const isNew = r => r.seen && kstDay(r.seen) === today();                       // 오늘 새로 들어옴
 const isChg = r => r.pst && r.upd && kstDay(r.upd) === today();                // 오늘 상태 바뀜
 const ptwOn = d => Object.entries(ptw).filter(([, r]) => r.dt === d);
 const wpOn = d => Object.entries(wp).filter(([, r]) => r.fr && r.fr <= d && d <= (r.to || r.fr));
-// 탭 이름 옆 숫자: 오늘·내일 PTW 중 오늘 새로 들어오거나 상태가 바뀐 것
-function badgeCount() { const t = today(), tm = U.addDays(t, 1); return Object.values(ptw).filter(r => (r.dt === t || r.dt === tm) && (isNew(r) || isChg(r))).length + Object.values(wp).filter(r => isNew(r) || isChg(r)).length; }
-
+/* 직원별 확인: 줄을 누르면 그 건만, ‘모두 확인’은 지금까지 것 전부 — 내 숫자에서만 빠짐. 확인한 뒤 상태가 또 바뀌면 다시 셈 */
+const meKey = () => (SP.Auth.me || {}).key || '';
+const unread = (id, r) => (isNew(r) || isChg(r)) && Math.max(r.seen || 0, r.upd || 0) > Math.max(rd.all || 0, rd[id] || 0);
+// 탭 이름 옆 숫자: 오늘·내일 PTW와 작업계획서 중 오늘 새로 들어오거나 상태가 바뀌었고, 내가 아직 확인하지 않은 것
+function unreadIds() { const t = today(), tm = U.addDays(t, 1); return [...Object.entries(ptw).filter(([, r]) => r.dt === t || r.dt === tm).map(([id, r]) => ['p' + id, r]), ...Object.entries(wp).map(([id, r]) => ['w' + id, r])].filter(([id, r]) => unread(id, r)).map(([id]) => id); }
+const badgeCount = () => unreadIds().length;
+const recOf = id => (id[0] === 'p' ? ptw : wp)[id.slice(1)];
+async function markRead(id) {
+  if (!meKey()) return;
+  try { await (id ? DB.set(`isafety/read/${meKey()}/${id}`, Date.now()) : DB.set('isafety/read/' + meKey(), { all: Date.now() })); }   // 모두 확인은 한 건씩 남긴 기록도 비움
+  catch (x) { U.toast('확인 표시를 저장하지 못했습니다'); }
+}
 function nextRun() {
   const now = new Date(Date.now() + 9 * 3600000), hm = now.toISOString().slice(11, 16);
   const n = RUNS.find(r => r > hm); return n ? `오늘 ${n}` : `내일 ${RUNS[0]}`;
@@ -57,10 +67,12 @@ function render(main, ctx) {
   const Wf = W.filter(([, r]) => (!co || r.co === co) && hit(r)).sort((a, b) => (isNew(b[1]) - isNew(a[1])) || (a[1].co || '').localeCompare(b[1].co || '', 'ko'));
   const n = st => P.filter(([, r]) => r.st === st).length;
   const kpi = (v, l, c) => `<div class="kpi"><b${c ? ` style="color:${c}"` : ''}>${v}</b>${l}</div>`;
-  const newTag = r => isNew(r) ? `<span class="tag" style="background:#d93025;color:#fff">새 ${new Date(r.seen + 9 * 3600000).toISOString().slice(11, 16)}</span>` : isChg(r) ? `<span class="tag" style="background:#7a3fd1;color:#fff">상태 바뀜</span>` : '';
+  const newTag = (id, r) => isNew(r) ? `<span class="tag" style="${unread(id, r) ? 'background:#d93025;color:#fff' : 'background:#f2f4f7;color:#667085'}">새 ${new Date(r.seen + 9 * 3600000).toISOString().slice(11, 16)}</span>` : isChg(r) ? `<span class="tag" style="${unread(id, r) ? 'background:#7a3fd1;color:#fff' : 'background:#f2f4f7;color:#667085'}">상태 바뀜</span>` : '';
   const people = r => [r.mg ? `관리 ${r.mg}` : '', r.wk ? `작업 ${r.wk}` : '', r.eq ? `장비 ${r.eq}` : ''].filter(Boolean).join(' · ');
   const clip = (s, n) => { s = String(s || ''); return s.length > n ? U.esc(s.slice(0, n)) + '…' : U.esc(s); };
+  const nu = badgeCount();
   main.innerHTML = `${statusLine()}
+  ${nu ? `<div class="notice" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span>아직 확인하지 않은 것 <b>${nu}건</b> · 줄을 누르면 그 건만 확인됩니다</span><button class="sm pri" data-isread="1" style="margin-left:auto">모두 확인</button></div>` : ''}
   <div class="kpis">${kpi(P.length + '건', `${d.slice(5)} PTW`)}${kpi(n('ON_APPROVAL'), '결재중', 'var(--amber)')}${kpi(n('COMPLETE'), '승인', 'var(--ok)')}${kpi(W.length + '건', '사용 중 작업계획서')}${kpi([...P, ...W].filter(([, r]) => isNew(r)).length, '오늘 새로 들어옴', 'var(--red)')}${kpi([...P, ...W].filter(([, r]) => isChg(r)).length, '오늘 상태 바뀜', 'var(--purple)')}</div>
   <div class="card"><div class="g"><label>업체<select id="isCo"><option value="">전체</option>${cos.map(c => `<option ${c === co ? 'selected' : ''}>${U.esc(c)}</option>`).join('')}</select></label>
     <label class="s2">검색<input id="isQ" value="${U.esc(q)}" placeholder="장소 · 작업 내용 · 장비 · 감독자"></label>
@@ -68,21 +80,22 @@ function render(main, ctx) {
     ${tys.length ? `<div class="chips sm" style="margin-top:8px;flex-wrap:wrap"><button type="button" data-isty="" class="${ty ? '' : 'on'}">허가 종류 전체</button>${tys.map(t => `<button type="button" data-isty="${U.esc(t)}" class="${ty === t ? 'on' : ''}">${U.esc(t)} ${P.filter(([, r]) => types(r.ty).includes(t)).length}</button>`).join('')}</div>` : ''}</div>
   <div class="card"><h2>사전작업허가서(PTW) <small>${d} (${U.dow(d)}) 작업분 · ${Pf.length}건${Pf.length !== P.length ? ` / 전체 ${P.length}건` : ''} · 줄을 누르면 작업 내용 전체</small></h2>
     <div style="overflow-x:auto"><table class="t" style="min-width:860px"><thead><tr><th>상태</th><th>업체</th><th>허가 종류</th><th>장소</th><th>작업 내용</th><th>인원·장비</th><th>감독자 / 업체 관리자</th></tr></thead><tbody>
-    ${Pf.map(([id, r]) => `<tr class="click ${openId === 'p' + id ? 'sel' : ''}" data-isopen="p${id}"${isNew(r) ? ' style="background:#fff5f4"' : ''}><td style="white-space:nowrap">${stTag(r.st)} ${newTag(r)}</td><td><b>${U.esc(r.co)}</b></td><td>${types(r.ty).map(t => `<span class="tag" style="margin:1px">${U.esc(t)}</span>`).join(' ')}</td><td>${U.esc(r.pl)}</td><td class="pre">${openId === 'p' + id ? U.esc(r.ws) : clip(r.ws, 70)}</td><td class="sm" style="white-space:nowrap">${people(r)}</td><td class="sm">${U.esc(r.sup || '')}${r.cmg ? ' / ' + U.esc(r.cmg) : ''}</td></tr>`).join('') || `<tr><td colspan="7" class="empty">${meta.at ? '이 날 I-Safety에 등록된 PTW가 없습니다.' : 'I-Safety 자료를 아직 가져오지 않았습니다.'}</td></tr>`}</tbody></table></div></div>
+    ${Pf.map(([id, r]) => `<tr class="click ${openId === 'p' + id ? 'sel' : ''}" data-isopen="p${id}"${unread('p' + id, r) ? ' style="background:#fff5f4"' : ''}><td style="white-space:nowrap">${stTag(r.st)} ${newTag('p' + id, r)}</td><td><b>${U.esc(r.co)}</b></td><td>${types(r.ty).map(t => `<span class="tag" style="margin:1px">${U.esc(t)}</span>`).join(' ')}</td><td>${U.esc(r.pl)}</td><td class="pre">${openId === 'p' + id ? U.esc(r.ws) : clip(r.ws, 70)}</td><td class="sm" style="white-space:nowrap">${people(r)}</td><td class="sm">${U.esc(r.sup || '')}${r.cmg ? ' / ' + U.esc(r.cmg) : ''}</td></tr>`).join('') || `<tr><td colspan="7" class="empty">${meta.at ? '이 날 I-Safety에 등록된 PTW가 없습니다.' : 'I-Safety 자료를 아직 가져오지 않았습니다.'}</td></tr>`}</tbody></table></div></div>
   <div class="card"><h2>작업계획서 <small>${d}에 사용 기간이 걸친 장비 작업계획서 · ${Wf.length}건</small></h2>
     ${(() => { const by = {}; Wf.forEach(([, r]) => { by[r.co] = (by[r.co] || 0) + 1; }); return Wf.length ? `<p class="sm" style="margin:0 0 8px">${Object.entries(by).sort((a, b) => b[1] - a[1]).map(([c, k]) => `<span class="tag" style="margin:1px">${U.esc(c)} ${k}</span>`).join(' ')}</p>` : ''; })()}
     ${(() => { const fil = co || ty || qq, hot = Wf.filter(([, r]) => isNew(r) || isChg(r)); WfShown = wpAll || fil ? Wf : hot;
       return Wf.length && !wpAll && !fil ? `<p class="mut sm" style="margin:0 0 6px">오늘 새로 들어오거나 상태가 바뀐 것 ${hot.length}건만 보입니다 <button class="sm" data-iswp="1">작업계획서 ${Wf.length}건 모두 보기</button></p>` : wpAll && !fil ? `<p style="margin:0 0 6px"><button class="sm" data-iswp="0">새·바뀐 것만 보기</button></p>` : ''; })()}
     ${WfShown.length ? `<div style="overflow-x:auto"><table class="t" style="min-width:860px"><thead><tr><th>상태</th><th>업체</th><th>종류</th><th>장비 · 규격</th><th>사용 장소</th><th>작업 내용</th><th>사용 기간</th><th>감독자 / 작업지휘자</th></tr></thead><tbody>
-    ${WfShown.map(([id, r]) => `<tr class="click ${openId === 'w' + id ? 'sel' : ''}" data-isopen="w${id}"${isNew(r) ? ' style="background:#fff5f4"' : ''}><td style="white-space:nowrap">${stTag(r.st)} ${newTag(r)}</td><td><b>${U.esc(r.co)}</b></td><td class="sm">${U.esc(r.ty)}${r.hv === 'Y' ? ' <span class="rk hr">중량물</span>' : ''}</td><td><b>${U.esc(r.mc)}</b> <span class="sm mut">${U.esc(r.sp)}</span></td><td>${U.esc(r.pl)}</td><td class="pre">${openId === 'w' + id ? U.esc(r.ws) : clip(r.ws, 60)}</td><td class="sm" style="white-space:nowrap">${U.esc(r.fr)}<br>~ ${U.esc(r.to)}</td><td class="sm">${U.esc(r.sup || '')}${r.cd ? ' / ' + U.esc(r.cd) : ''}</td></tr>`).join('')}</tbody></table></div>` : Wf.length ? '' : '<p class="empty">이 날 사용하는 작업계획서가 없습니다.</p>'}</div>
-  <p class="hint">· I-Safety 2.0 자료를 보기만 합니다(여기서 고치지 않음 — 고칠 것은 I-Safety에서). · 매일 ${RUNS.join(' · ')}에 자동 갱신됩니다(이 PC의 Claude가 켜져 있고 I-Safety 로그인이 유지돼 있을 때). · ‘새’는 오늘 처음 들어온 것, ‘상태 바뀜’은 오늘 결재 상태가 바뀐 것입니다.</p>`;
+    ${WfShown.map(([id, r]) => `<tr class="click ${openId === 'w' + id ? 'sel' : ''}" data-isopen="w${id}"${unread('w' + id, r) ? ' style="background:#fff5f4"' : ''}><td style="white-space:nowrap">${stTag(r.st)} ${newTag('w' + id, r)}</td><td><b>${U.esc(r.co)}</b></td><td class="sm">${U.esc(r.ty)}${r.hv === 'Y' ? ' <span class="rk hr">중량물</span>' : ''}</td><td><b>${U.esc(r.mc)}</b> <span class="sm mut">${U.esc(r.sp)}</span></td><td>${U.esc(r.pl)}</td><td class="pre">${openId === 'w' + id ? U.esc(r.ws) : clip(r.ws, 60)}</td><td class="sm" style="white-space:nowrap">${U.esc(r.fr)}<br>~ ${U.esc(r.to)}</td><td class="sm">${U.esc(r.sup || '')}${r.cd ? ' / ' + U.esc(r.cd) : ''}</td></tr>`).join('')}</tbody></table></div>` : Wf.length ? '' : '<p class="empty">이 날 사용하는 작업계획서가 없습니다.</p>'}</div>
+  <p class="hint">· I-Safety 2.0 자료를 보기만 합니다(여기서 고치지 않음 — 고칠 것은 I-Safety에서). · 매일 ${RUNS.join(' · ')}에 자동 갱신됩니다(이 PC의 Claude가 켜져 있고 I-Safety 로그인이 유지돼 있을 때). · ‘새’는 오늘 처음 들어온 것, ‘상태 바뀜’은 오늘 결재 상태가 바뀐 것입니다. 확인하면 회색이 되고 내 숫자에서만 빠집니다.</p>`;
   const qi = main.querySelector('#isQ'); if (qi) { qi.oninput = e => { q = e.target.value; }; qi.onkeydown = e => { if (e.key === 'Enter') rerender(); }; }
 }
 
 function click(e, ctx) {
   const b = e.target.closest('button,tr[data-isopen]'); if (!b) return false; const d = b.dataset;
   if (d.isty != null) { ty = d.isty; rerender(); return true; }
-  if (d.isopen) { openId = openId === d.isopen ? null : d.isopen; rerender(); return true; }
+  if (d.isread) { markRead(); return true; }
+  if (d.isopen) { const r = recOf(d.isopen); if (r && unread(d.isopen, r)) markRead(d.isopen); openId = openId === d.isopen ? null : d.isopen; rerender(); return true; }
   if (d.isday) { ctx.setDate(d.isday); return true; }
   if (d.iswp) { wpAll = d.iswp === '1'; rerender(); return true; }
   return false;
