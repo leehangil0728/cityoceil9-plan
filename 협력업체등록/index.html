@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202612261514';
+window.APP_V='202612261522';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -27,7 +27,7 @@ window.APP_V='202612261514';
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="씨엘9 SWP">
 <title>시티오씨엘9단지 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202612261514">
+<link rel="stylesheet" href="common.css?v=202612261522">
 <style>
 /* VOICE: 협력업체가 휴대폰으로 빠르게 — 종이 양식 순서 그대로, 반복은 버튼 하나로
    IDEA: 명일 안전작업계획서·작업(변경)계획서 결재판
@@ -51,7 +51,7 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;p
 .sosbox label small{color:var(--mut);font-weight:400}
 </style>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="theme.css?v=202612261514">
+<link rel="stylesheet" href="theme.css?v=202612261522">
 </head>
 <body>
 <header class="top"><img class="logo" src="logo.png" alt="IPARK현대산업개발" width="822" height="88"><h1>시티오씨엘9단지 Safety Work Plan<small id="subT"></small></h1><div class="who" id="who"></div></header>
@@ -62,10 +62,10 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;p
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
-<script src="config.js?v=202612261514"></script>
-<script src="common.js?v=202612261514"></script>
-<script src="print.js?v=202612261514"></script>
-<script src="attach.js?v=202612261514"></script>
+<script src="config.js?v=202612261522"></script>
+<script src="common.js?v=202612261522"></script>
+<script src="print.js?v=202612261522"></script>
+<script src="attach.js?v=202612261522"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -212,7 +212,7 @@ function renderDaily() {
     ${ed ? '<button data-add="equip">+ 장비 추가</button>' : ''}
     <p class="hint">장비 제출 서류: 건설기계 등록증 · 장비보험(대인:무한, 대물:2억이상) · 장비기사 면허·기초안전교육 · 사업자등록증 · 임대차계약서 · 비파괴 관련 서류</p></div>
   <div class="card"><h2>결재라인 <small>인쇄·내려받기 양식 맨 아래 칸에 들어갑니다</small></h2><div class="g">
-    <label>협력회사책임자<input value="${U.esc(f.chief)}" disabled title="기본 정보의 ‘책임자’"></label>${gongSel()}${nameSel('sign.sigong', `${f.sign.gong ? `(${U.esc(f.sign.gong)}) ` : ''}시공 책임자`)}${inp('sign.safety', '안전보건책임자', '', 'placeholder="성명"')}${inp('sign.site', '현장소장', '', 'placeholder="성명"')}</div>
+    <label>협력회사책임자<input value="${U.esc(f.chief)}" disabled title="기본 정보의 ‘책임자’"></label>${gongSel()}${nameSel('sign.sigong', '공종 책임자')}${inp('sign.safety', '안전보건책임자', '', 'placeholder="성명"')}${inp('sign.site', '현장소장', '', 'placeholder="성명"')}</div>
     <p class="hint" style="margin:6px 0 0">협력회사책임자는 위 ‘기본 정보’의 책임자가 들어갑니다. 서명(인)은 인쇄한 종이에 합니다.</p></div>
   ${attCard()}${lists()}`;
 }
@@ -283,7 +283,7 @@ function renderEquip() {
   <div class="card"><h2>작업계획도</h2><p class="hint" style="margin:0">배치도에 작업위치·신호수·유도원·작업지휘자·장비·장비이동경로를 표시하세요. 속도제한 20km/h 이하. 인쇄할 때는 표시한 곳 둘레를 크게 키워 넣습니다(작업위치를 해당 구역만큼만 그리면 더 크게 나옵니다).</p>
     <p class="mut ${mc('map.work')}" style="margin:6px 0 0">작업위치 ${f.map.work.length} · ${SP.MAP_PINS.map(([k, l]) => `${l} ${(f.map[k] || []).length}`).join(' · ')} · 이동경로 ${f.map.route.length}점</p></div>
   <div class="card"><h2>결재라인 <small>인쇄·내려받기 양식 맨 아래 칸에 들어갑니다</small></h2><div class="g">
-    ${inp('sign.chief', '협력회사 소장')}${gongSel()}${nameSel('sign.construct', f.sign.gong ? `(${U.esc(f.sign.gong)})담당` : '공종담당')}${nameSel('sign.part', `(${U.esc(f.sign.gong || '공종')})책임자`)}${inp('sign.safety', '안전보건책임자')}${inp('sign.site', '현장소장', 's2')}</div>
+    ${inp('sign.chief', '협력회사 소장')}${gongSel()}${nameSel('sign.construct', '공종 담당자')}${nameSel('sign.part', '공종 책임자')}${inp('sign.safety', '안전보건책임자')}${inp('sign.site', '현장소장', 's2')}</div>
     <p class="hint" style="margin:6px 0 0">서명(인)은 인쇄한 종이에 합니다.</p></div>
   ${attCard()}
   ${lists()}`;

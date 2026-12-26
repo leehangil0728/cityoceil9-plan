@@ -281,7 +281,7 @@ function normEquip(f) { const b = blankEquip(); f = Object.assign(b, U.clone(f) 
 const blank = v => v == null || String(v).trim() === '';
 function validateDaily(f) {
   const m = [], need = (p, l) => { if (blank(U.getPath(f, p))) m.push({ path: p, label: l }); };
-  need('workType', '공종'); need('writer', '작성자'); need('chief', '책임자'); need('sign.gong', '결재라인 공종 구분'); need('sign.sigong', '결재라인 시공 책임자'); need('sign.safety', '결재라인 안전보건책임자'); need('sign.site', '결재라인 현장소장');
+  need('workType', '공종'); need('writer', '작성자'); need('chief', '책임자'); need('sign.gong', '결재라인 공종 구분'); need('sign.sigong', '결재라인 공종 책임자'); need('sign.safety', '결재라인 안전보건책임자'); need('sign.site', '결재라인 현장소장');
   const items = f.items.filter(i => !blank(i.loc) || !blank(i.sub) || !blank(i.content));
   if (!items.length) m.push({ path: 'items.0.content', label: '작업내용 1건 이상' });
   f.items.forEach((it, i) => {
@@ -319,12 +319,12 @@ function validateEquip(f) {
   if (!f.map.equip.length) m.push({ path: 'map.equip', label: '작업계획도: 장비 위치' });
   if (f.map.route.length < 2) m.push({ path: 'map.route', label: '작업계획도: 장비 이동경로(2점 이상)' });
 
-  need('sign.chief', '결재라인 협력회사 소장'); need('sign.gong', '결재라인 공종 구분'); need('sign.construct', '결재라인 공종담당'); need('sign.part', '결재라인 (공종)책임자'); need('sign.safety', '결재라인 안전보건책임자'); need('sign.site', '결재라인 현장소장');
+  need('sign.chief', '결재라인 협력회사 소장'); need('sign.gong', '결재라인 공종 구분'); need('sign.construct', '결재라인 공종 담당자'); need('sign.part', '결재라인 공종 책임자'); need('sign.safety', '결재라인 안전보건책임자'); need('sign.site', '결재라인 현장소장');
   return m;
 }
 /* 변경 전/후 비교 → [{label, before, after}] */
 function diff(a, b, prefix = '') {
-  const out = [], LAB = { workType: '공종', writer: '작성자', chief: '책임자', loc: '작업위치', sub: '세부공종', content: '작업 내용', measure: '안전관리대책', workers: '인원', leader: '작업팀장', isNew: '신규자', regions: '배치도 구간', role: '구분', name: '이름/장비명', phone: '연락처', duty: '담당업무', count: '대수', newCount: '신규', plan: '작업계획서', docs: '서류', ndt: '비파괴', machine: '건설기계명', regNo: '등록번호', from: '사용 시작', to: '사용 종료', place: '사용장소', director: '작업지휘자', signal: '신호수', operator: '운전원', licenseType: '면허종류', licenseNo: '면허번호', method: '세부작업방법', kinds: '작업 구분', items: '작업', staff: '책임자', equip: '장비', lifts: '양중물', checks: '점검', survey: '사전조사', map: '작업계획도', kind: '종류', max: '최대중량', ok: '안전성', tStart: '작업 시작', tEnd: '작업 종료', early: '조출 여부', earlyTime: '조출 시간', guard: '감시단 배치', guardName: '감시단 성명', equipUse: '사용 장비', platform: '작업대 수량', cutTool: '절단공구 수량', hazmat: '유해위험물질', cctv: '이동식 CCTV', hazardType: '재해유형', exclusion: '작업제외구역', remarks: '비고', mapK: '배치도 종류', hi: '상등급 여부', hiHz: '상등급 위험요인', hiCm: '상등급 개선대책', writeDate: '작성일자', sign: '결재라인', construct: '공종담당', gong: '공종 구분', part: '(공종)책임자', safety: '안전보건책임자', site: '현장소장', sigong: '시공 책임자' };
+  const out = [], LAB = { workType: '공종', writer: '작성자', chief: '책임자', loc: '작업위치', sub: '세부공종', content: '작업 내용', measure: '안전관리대책', workers: '인원', leader: '작업팀장', isNew: '신규자', regions: '배치도 구간', role: '구분', name: '이름/장비명', phone: '연락처', duty: '담당업무', count: '대수', newCount: '신규', plan: '작업계획서', docs: '서류', ndt: '비파괴', machine: '건설기계명', regNo: '등록번호', from: '사용 시작', to: '사용 종료', place: '사용장소', director: '작업지휘자', signal: '신호수', operator: '운전원', licenseType: '면허종류', licenseNo: '면허번호', method: '세부작업방법', kinds: '작업 구분', items: '작업', staff: '책임자', equip: '장비', lifts: '양중물', checks: '점검', survey: '사전조사', map: '작업계획도', kind: '종류', max: '최대중량', ok: '안전성', tStart: '작업 시작', tEnd: '작업 종료', early: '조출 여부', earlyTime: '조출 시간', guard: '감시단 배치', guardName: '감시단 성명', equipUse: '사용 장비', platform: '작업대 수량', cutTool: '절단공구 수량', hazmat: '유해위험물질', cctv: '이동식 CCTV', hazardType: '재해유형', exclusion: '작업제외구역', remarks: '비고', mapK: '배치도 종류', hi: '상등급 여부', hiHz: '상등급 위험요인', hiCm: '상등급 개선대책', writeDate: '작성일자', sign: '결재라인', construct: '공종 담당자', gong: '공종 구분', part: '공종 책임자', safety: '안전보건책임자', site: '현장소장', sigong: '공종 책임자' };
   const keys = new Set([...Object.keys(a || {}), ...Object.keys(b || {})]);
   keys.forEach(k => {
     const x = (a || {})[k], y = (b || {})[k], lab = (prefix ? prefix + ' ' : '') + (/^\d+$/.test(k) ? (+k + 1) + '번' : (LAB[k] || k));
@@ -480,10 +480,10 @@ function dailyCells(form, meta, opt = {}) {
   const R = r => r <= 28 ? r : r <= 37 ? r + dS : r + dS + dE;   // 원본 줄 번호 → 출력 줄 번호(책임자·장비 칸 아래)
   const layout = [...Array.from({ length: 28 }, (_, i) => i + 1), ...blockRows(29, 34, nS), 35, 36, 37, ...blockRows(38, 42, nE), ...Array.from({ length: 18 }, (_, i) => 43 + i)];
   v.B3 = '현장명 : ' + C.siteName; v.H3 = `작업일 : ${y.slice(2)} 년 ${mo} 월 ${d} 일`;
-  v.D4 = meta.company; v.G4 = form.workType; v.J4 = (form.writer || '') + '   (인)'; v['C' + R(50)] = (form.chief || '') + '   (인)'; v['D' + R(50)] = '시공 책임자';   // 결재라인: 공사팀장 → 시공 책임자(현장 요청)
+  v.D4 = meta.company; v.G4 = form.workType; v.J4 = (form.writer || '') + '   (인)'; v['C' + R(50)] = (form.chief || '') + '   (인)'; v['D' + R(50)] = '공종 책임자';   // 결재라인: 공사팀장 → 공종 책임자(현장 요청)
   // 결재라인 이름(작성 화면에서 입력). 비우면 양식에 적힌 이름 그대로
-  // 공종(토목·건축·전기·설비)을 고르면 ‘(건축) 시공 책임자’처럼 표시하고, 이름을 비우면 그 공종 담당자 이름
-  const sg = form.sign || {}, r50 = R(50); if (sg.gong) { v['D' + r50] = `(${sg.gong}) 시공 책임자`; v['E' + r50] = (sg.sigong || gongChief(sg.gong)) + '   (인)'; } else if (sg.sigong) v['E' + r50] = sg.sigong + '   (인)'; if (sg.safety) v['G' + r50] = sg.safety + '   (인)'; if (sg.site) v['J' + r50] = sg.site + '   (인)';
+  // 공종(토목·건축·전기·설비)을 고르면 ‘건축 책임자’처럼 표시하고, 이름을 비우면 그 공종 담당자 이름
+  const sg = form.sign || {}, r50 = R(50); if (sg.gong) { v['D' + r50] = `${sg.gong} 책임자`; v['E' + r50] = (sg.sigong || gongChief(sg.gong)) + '   (인)'; } else if (sg.sigong) v['E' + r50] = sg.sigong + '   (인)'; if (sg.safety) v['G' + r50] = sg.safety + '   (인)'; if (sg.site) v['J' + r50] = sg.site + '   (인)';
   if (meta.date >= SIGN_REQ) { v['E' + r50] = (sg.sigong || '') + '   (인)'; v['G' + r50] = (sg.safety || '') + '   (인)'; v['J' + r50] = (sg.site || '') + '   (인)'; }
   const fill = (rr, list) => {
     const extra = list.slice(rr.length);
@@ -750,7 +750,7 @@ function equipCells(form, meta) {
   v['17,0'] = form.method;
   form.checks.forEach((x, i) => { v[(17 + i) + ',10'] = (x === '양호' ? '■' : '□') + ' 양호'; v[(17 + i) + ',12'] = (x === '불량' ? '■' : '□') + ' 불량'; });
   const sg = form.sign || {};   // 결재라인(작성 화면에서 입력)
-  v['25,0'] = `협력회사 소장 :  ${sg.chief || meta.chief || ''}  (인)`; v['25,3'] = `${sg.gong ? `(${sg.gong})담당` : '공종담당'} :  ${sg.construct || ''}  (인)`; v['25,5'] = `(${sg.gong || '공종'})책임자 :  ${sg.part || (sg.gong && (form.from || '') < SIGN_REQ ? gongChief(sg.gong) : '')}  (인)`; v['25,7'] = `안전보건책임자 :  ${sg.safety || ''}  (인)`; v['25,10'] = `현장소장 :  ${sg.site || ''}  (인)`;
+  v['25,0'] = `협력회사 소장 :  ${sg.chief || meta.chief || ''}  (인)`; v['25,3'] = `${sg.gong || '공종'} 담당자 :  ${sg.construct || ''}  (인)`; v['25,5'] = `${sg.gong || '공종'} 책임자 :  ${sg.part || (sg.gong && (form.from || '') < SIGN_REQ ? gongChief(sg.gong) : '')}  (인)`; v['25,7'] = `안전보건책임자 :  ${sg.safety || ''}  (인)`; v['25,10'] = `현장소장 :  ${sg.site || ''}  (인)`;
   return v;
 }
 async function exportEquip(form, meta) {
