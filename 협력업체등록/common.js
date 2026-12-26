@@ -750,7 +750,7 @@ function equipCells(form, meta) {
   v['17,0'] = form.method;
   form.checks.forEach((x, i) => { v[(17 + i) + ',10'] = (x === '양호' ? '■' : '□') + ' 양호'; v[(17 + i) + ',12'] = (x === '불량' ? '■' : '□') + ' 불량'; });
   const sg = form.sign || {};   // 결재라인(작성 화면에서 입력)
-  v['25,0'] = `협력회사 소장 :  ${sg.chief || meta.chief || ''}  (인)`; v['25,3'] = `${sg.gong || '공종'} 담당자 :  ${sg.construct ? sg.construct + '  (인)' : ''}`; v['25,5'] = `${sg.gong || '공종'} 책임자 :  ${sg.part || (sg.gong && (form.from || '') < SIGN_REQ ? gongChief(sg.gong) : '')}  (인)`; v['25,7'] = `안전보건책임자 :  ${sg.safety || ''}  (인)`; v['25,10'] = `현장소장 :  ${sg.site || ''}  (인)`;
+  v['25,0'] = `협력회사 소장 :  ${sg.chief || meta.chief || ''}  (인)`; v['25,3'] = `${sg.gong || '공종'} 담당자 :  ${sg.construct ? sg.construct + '  (인)' : 'N/A'}`; v['25,5'] = `${sg.gong || '공종'} 책임자 :  ${sg.part || (sg.gong && (form.from || '') < SIGN_REQ ? gongChief(sg.gong) : '')}  (인)`; v['25,7'] = `안전보건책임자 :  ${sg.safety || ''}  (인)`; v['25,10'] = `현장소장 :  ${sg.site || ''}  (인)`;
   return v;
 }
 async function exportEquip(form, meta) {
