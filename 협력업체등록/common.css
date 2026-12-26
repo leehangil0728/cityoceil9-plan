@@ -61,6 +61,10 @@ input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid v
 input:disabled,select:disabled,textarea:disabled{background:#f6f7f9;color:#344054;border-color:#eceff3}
 textarea{min-height:72px;resize:vertical}
 .miss{border-color:var(--red)!important;background:#fff6f5!important}
+label:has(>.miss)::after{content:'필수사항 미기재';display:block;color:var(--red);font-size:12.5px;font-weight:700;margin-top:3px}
+.paper{position:relative;overflow:hidden;width:100%;max-width:794px;margin:10px auto;aspect-ratio:210/297;background:#fff;border:1px solid var(--line)}
+.paper iframe{position:absolute;left:0;top:0;width:794px;height:1123px;border:0;transform-origin:0 0}
+.paper p{padding:24px;text-align:center}
 .g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .g .s2{grid-column:span 2}.g .s4{grid-column:1/-1}
 @media(max-width:600px){.g{grid-template-columns:repeat(2,minmax(0,1fr))}}

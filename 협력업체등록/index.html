@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202612261343';
+window.APP_V='202612261454';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -27,7 +27,7 @@ window.APP_V='202612261343';
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="씨엘9 SWP">
 <title>시티오씨엘9단지 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202612261343">
+<link rel="stylesheet" href="common.css?v=202612261454">
 <style>
 /* VOICE: 협력업체가 휴대폰으로 빠르게 — 종이 양식 순서 그대로, 반복은 버튼 하나로
    IDEA: 명일 안전작업계획서·작업(변경)계획서 결재판
@@ -51,7 +51,7 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;p
 .sosbox label small{color:var(--mut);font-weight:400}
 </style>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="theme.css?v=202612261343">
+<link rel="stylesheet" href="theme.css?v=202612261454">
 </head>
 <body>
 <header class="top"><img class="logo" src="logo.png" alt="IPARK현대산업개발" width="822" height="88"><h1>시티오씨엘9단지 Safety Work Plan<small id="subT"></small></h1><div class="who" id="who"></div></header>
@@ -62,17 +62,17 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;p
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
-<script src="config.js?v=202612261343"></script>
-<script src="common.js?v=202612261343"></script>
-<script src="print.js?v=202612261343"></script>
-<script src="attach.js?v=202612261343"></script>
+<script src="config.js?v=202612261454"></script>
+<script src="common.js?v=202612261454"></script>
+<script src="print.js?v=202612261454"></script>
+<script src="attach.js?v=202612261454"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
 const $ = id => document.getElementById(id), root = $('root');
 const Q = new URLSearchParams(location.search);
 let me, admin = null, tab = 'daily', date = U.addDays(U.iso(new Date()), 1);
-let doc = null, form = null, showMiss = false, act = null, mapMode = 'rect', unwatch = null, unAtt = null, atts = {}, saveT = null, lastSaved = 0;
+let doc = null, form = null, showMiss = false, act = null, mapMode = 'rect', unwatch = null, unAtt = null, atts = {}, lastSaved = 0;
 let eqId = null, eqList = {}, map = null, favs = {};
 
 /* ── 화면 틀 ── */
@@ -82,7 +82,7 @@ function shell() {
   if (admin) {
     SP.headerWho({ name: admin.name }, `<button id="backAdm">← 당사 화면</button>`);
     $('subT').textContent = '당사 직접 수정';
-    $('backAdm').onclick = () => { flushSave(); location.href = `admin.html?tab=reg&kind=${tab === 'equip' ? 'equip' : 'daily'}&date=${date}${tab === 'equip' ? (eqId && doc && doc.coKey ? '&sel=' + encodeURIComponent(eqId) : '') : '&sel=' + encodeURIComponent(me.key)}`; };
+    $('backAdm').onclick = () => { location.href = `admin.html?tab=reg&kind=${tab === 'equip' ? 'equip' : 'daily'}&date=${date}${tab === 'equip' ? (eqId && doc && doc.coKey ? '&sel=' + encodeURIComponent(eqId) : '') : '&sel=' + encodeURIComponent(me.key)}`; };
     document.title = `${C.appName} · 당사 직접 수정 · ${me.name}`;
   } else { SP.headerWho(me); $('subT').textContent = '협력업체 · ' + me.name; document.title = C.appName + ' · ' + me.name; }
   root.innerHTML = `${admin ? `<div class="adminbar">당사 직접 수정 — ${U.esc(me.name)} · 고친 뒤 아래 ‘당사 수정 저장’을 누르면 기록이 남습니다</div>` : ''}
@@ -91,7 +91,7 @@ function shell() {
     <main><section id="form"></section><aside class="side"><div class="card"><h2>배치도 <small id="mapTitle"></small></h2><div class="chips sm mapk" id="mapKind"></div><div id="map"></div><div class="maptools" id="tools"></div><p class="hint" id="hint"></p><div id="attRef"></div></div></aside></main>
     <div class="bar" id="bar"></div>`;
   map = MapView($('map'), { onChange: () => { autosave(); render(); } });
-  root.querySelector('.tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b && b.dataset.tab === 'cold') { flushSave(); location.href = 'cold.html'; return; } if (b) { tab = b.dataset.tab; act = null; showMiss = false; open(); } };
+  root.querySelector('.tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b && b.dataset.tab === 'cold') { location.href = 'cold.html'; return; } if (b) { tab = b.dataset.tab; act = null; showMiss = false; open(); } };
   bindForm();
   if (!admin) DB.watch('prefs/' + me.key + '/fav', v => { favs = v || {}; });
   Risk.watch(() => { if (form) render(); });
@@ -99,7 +99,6 @@ function shell() {
   open();
 }
 function open() {
-  flushSave();
   SP.MapV.use(date, false, null).then(ch => { if (ch && form) render(); });   // 그 날짜에 적용되는 배치도(계획서를 열면 그 계획서가 고른 배치도로)
   root.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   if (unwatch) { unwatch(); unwatch = null; } if (unAtt) { unAtt(); unAtt = null; }
@@ -121,12 +120,40 @@ function open() {
 const attOpt = () => ({ kind: tab, date, coKey: me.key, eqId, company: me.name });
 // 서버 내용 반영: 처음 열 때, 또는 잠긴 상태(확정·승인대기·취소)일 때만 덮어씀 — 작성 중 입력은 지키기
 let preset = null, copyIn = null;   // copyIn: 당사 ‘이전 내용 복사’로 가져온 지난 날짜 내용(기존 내용보다 먼저)
+/* 저장 전 입력(업체): 필수사항이 빠지면 서버에 저장하지 않으므로, 쓰던 내용은 이 기기에만 임시로 둠.
+   base = 쓰기 시작할 때 서버에 있던 내용. 그 뒤 서버 내용이 달라졌으면(당사 수정·다른 기기 저장) 임시 내용은 버림 */
+const TK = p => 'swpTmp:' + me.key + ':' + (p || basePath());
+const Tmp = {
+  get(p) { try { return JSON.parse(localStorage.getItem(TK(p)) || 'null'); } catch (e) { return null; } },
+  set() { try { localStorage.setItem(TK(), JSON.stringify({ form, base, at: Date.now() })); return true; } catch (e) { return false; } },
+  del(p) { try { localStorage.removeItem(TK(p)); } catch (e) {} },
+  equips() { const o = {}, h = TK('equip/'); try { Object.keys(localStorage).filter(k => k.startsWith(h)).forEach(k => { const t = this.get('equip/' + k.slice(h.length)); if (t && t.form) o[k.slice(h.length)] = t; }); } catch (e) {} return o; },
+  clean() { try { Object.keys(localStorage).filter(k => k.startsWith('swpTmp:')).forEach(k => { const t = JSON.parse(localStorage.getItem(k) || 'null'); if (!t || Date.now() - t.at > 30 * 864e5) localStorage.removeItem(k); }); } catch (e) {} },
+};
+// 내용 비교용: 항목 순서·빈칸 차이는 무시(서버는 빈 값을 지우고 순서를 바꿔 돌려줌)
+const canon = v => { const c = x => Array.isArray(x) ? x.map(c) : x && typeof x === 'object' ? Object.keys(x).sort().reduce((o, k) => { const y = c(x[k]); if (y != null && y !== '' && !(typeof y === 'object' && !Object.keys(y).length)) o[k] = y; return o; }, {}) : x; return v ? JSON.stringify(c(v)) : ''; };
+let dirty = false, base = '';
 function sync(norm) {
-  if (!form) { form = norm(copyIn || doc.form || preset); if (copyIn) U.toast('이전 내용을 가져왔습니다 — 확인·수정 후 ‘당사 수정 저장’을 누르세요'); copyIn = null; preset = null; }
-  else if (!editable()) form = norm(doc.form);
+  const sv = doc.form ? canon(norm(doc.form)) : '';
+  if (!form) {
+    const made = !doc.form && preset;
+    form = norm(copyIn || doc.form || preset); if (copyIn) U.toast('이전 내용을 가져왔습니다 — 확인·수정 후 ‘당사 수정 저장’을 누르세요'); copyIn = null; preset = null;
+    base = sv; dirty = false; lastSaved = 0;
+    if (!admin) {
+      const t = Tmp.get();
+      if (t && editable() && t.base === sv) { form = norm(t.form); dirty = true; }
+      else if (t) { Tmp.del(); if (editable()) U.toast('저장된 내용이 그 사이 바뀌어, 이 기기의 저장 전 내용 대신 최신 내용을 보여 줍니다'); }
+      if (made && made.machine) autosave();
+    }
+  }
+  else if (!editable()) { form = norm(doc.form); base = sv; if (!admin) { dirty = false; Tmp.del(); } }
+  else if (!admin && sv !== base) { form = norm(doc.form); base = sv; if (dirty) U.toast('당사 또는 다른 기기에서 내용이 바뀌어 최신 내용으로 바꿨습니다'); dirty = false; Tmp.del(); }
   render();
 }
-async function loadEquipList() { eqList = await DB.byCompany('equip', me.key); }
+async function loadEquipList() {
+  eqList = await DB.byCompany('equip', me.key) || {};
+  if (!admin) Object.entries(Tmp.equips()).forEach(([id, t]) => { if (eqList[id]) eqList[id].unsaved = true; else if (t.form.machine || t.form.regNo) eqList[id] = { coKey: me.key, company: me.name, form: t.form, state: { status: 'draft' }, unsaved: true, onlyHere: true }; });
+}
 
 /* ── 상태 판단 ── */
 const status = () => (doc && doc.state && doc.state.status) || 'draft';
@@ -140,6 +167,7 @@ let missSet = new Set();
 const dis = () => editable() ? '' : 'disabled';
 const mc = p => showMiss && missSet.has(p) ? 'miss' : '';
 const inp = (p, label, cls = '', extra = '') => `<label class="${cls}">${label}<input data-p="${p}" value="${U.esc(U.getPath(form, p))}" class="${mc(p)}" ${extra} ${dis()}></label>`;
+const missBox = () => { if (!showMiss || admin || !editable()) return ''; const m = missing(); return m.length ? `<div class="notice hi" role="alert"><b>필수사항 미기재 ${m.length}개</b> — 모두 채워야 저장·인쇄할 수 있습니다.<div class="sm" style="margin-top:4px">${m.slice(0, 15).map(x => U.esc(x.label)).join(' · ')}${m.length > 15 ? ` 외 ${m.length - 15}개` : ''}</div></div>` : ''; };
 const area = (p, label, cls = 's4', extra = '') => `<label class="${cls}">${label}<textarea data-p="${p}" class="${mc(p)}" ${extra} ${dis()}>${U.esc(U.getPath(form, p))}</textarea></label>`;
 const chips = (p, opts, bad) => `<span class="chips ${mc(p)}" data-chipwrap="${p}">${opts.map(v => `<button type="button" class="${U.getPath(form, p) === v ? 'on' : ''} ${v === bad ? 'bad' : ''}" data-chip="${p}" data-v="${v}" ${dis()}>${v}</button>`).join('')}</span>`;
 const quick = extra => editable() ? `<div class="quick">${extra || ''}<button data-q="attach">📄 종이 양식 첨부·인식</button></div>` : '';
@@ -157,7 +185,7 @@ function renderDaily() {
   <div class="card"><h2>작업내용 <small>인원 합계 ${tot}명 · 고위험 작업은 PTW도 작성</small></h2>
     ${f.items.map((it, i) => { const rk = risks[i], sugg = ed && !it.regions.length ? zonesIn(it.loc).filter(SP.placed) : []; return `<div class="row ${act === i ? 'act' : ''} ${rk.hi.length ? 'hi' : ''}" style="border-left-color:${COLORS[i % 10]}">
       <div class="rowh"><span><span class="num" style="background:${COLORS[i % 10]}">${i + 1}</span>${Risk.badges(rk)} ${it.isNew ? '<span class="tag">신규자 투입</span>' : ''} <span class="tag ${mc('items.' + i + '.regions')}" style="${it.regions.length || (f.workType !== '토목' && zonesIn(it.loc).filter(SP.placed).length) ? 'background:#e4f4ec;color:#11845b' : ''}">${it.regions.length ? '구간 ' + it.regions.length + '곳' : f.workType !== '토목' && zonesIn(it.loc).filter(SP.placed).length ? '자동: ' + zonesIn(it.loc).filter(SP.placed).map(z => z.n).join('·') : '구간 미표시'}</span></span>
-        <span>${ed ? `${sugg.map(z => `<button class="sm pri" data-sugg="${i}" data-z="${U.esc(z.n)}">${U.esc(z.n)} 구간 넣기</button> `).join('')}<button class="sm" data-act="${i}">${act === i ? '✎ 지금 그리는 중' : '배치도에 구간 표시'}</button> ${admin ? '' : `<button class="sm" data-fav="${i}" title="자주 쓰는 작업으로 저장">★</button> `}<button class="sm" data-dup="${i}">복제</button> <button class="sm warn" data-delitem="${i}">삭제</button>` : ''}</span></div>
+        <span>${ed ? `${sugg.map(z => `<button class="sm pri" data-sugg="${i}" data-z="${U.esc(z.n)}">${U.esc(z.n)} 구간 넣기</button> `).join('')}<button class="sm" data-act="${i}">${act === i ? '✎ 지금 그리는 중' : '배치도에 구간 표시'}</button> ${admin ? '' : `<button class="sm" data-fav="${i}" title="자주 쓰는 작업으로 저장">★</button> `}<button class="sm" data-fillna="${i}" title="층·호·사용 장비·작업제외구역·비고는 ‘해당 없음’, 수량은 0으로">빈 칸 해당 없음</button> <button class="sm" data-dup="${i}">복제</button> <button class="sm warn" data-delitem="${i}">삭제</button>` : ''}</span></div>
       <div class="g">${inp(`items.${i}.loc`, '작업위치', '', 'list="zoneList" placeholder="예: 905동"')}${inp(`items.${i}.floor`, '층', '', 'list="floorList" placeholder="예: 12층, 3~5층, 기초층"')}${inp(`items.${i}.ho`, '호', '', 'list="hoList" placeholder="예: 1호, 1~3호, 전체"')}${inp(`items.${i}.sub`, '세부공종', '', 'placeholder="예: SCW 천공"')}${inp(`items.${i}.workers`, '인원(명)', '', 'type="number" min="0" inputmode="numeric"')}${inp(`items.${i}.leader`, '작업팀장', '', 'list="leaderList"')}
         ${area(`items.${i}.content`, '작업 내용')}${area(`items.${i}.measure`, '안전관리대책')}
         <label class="chk s4"><input type="checkbox" data-p="items.${i}.isNew" ${it.isNew ? 'checked' : ''} ${dis()}> 신규자 투입 작업</label></div>
@@ -166,11 +194,11 @@ function renderDaily() {
         <label>조출 여부${chips(`items.${i}.early`, ['정규', '조출'])}</label>${it.early === '조출' ? inp(`items.${i}.earlyTime`, '조출 시간', '', 'type="time"') : '<span></span>'}
         ${inp(`items.${i}.director`, '작업지휘자', '', 'list="leaderList" placeholder="성명"')}
         <label>감시단·안전전담자${chips(`items.${i}.guard`, ['배치', '미배치'], '미배치')}</label>${it.guard !== '미배치' ? inp(`items.${i}.guardName`, '감시단·안전전담자 성명') : '<span></span>'}
-        ${inp(`items.${i}.equipUse`, '사용 장비', 's2', `list="eqUseList" placeholder="${U.esc(f.equip.filter(e => e.name).map(e => e.name).join(', ') || '없으면 비움 (예: 굴착기 06W)')}"`)}
+        ${inp(`items.${i}.equipUse`, '사용 장비', 's2', `list="eqUseList" placeholder="${U.esc(f.equip.filter(e => e.name).map(e => e.name).join(', ') || '예: 굴착기 06W, 없으면 해당 없음')}"`)}
         ${inp(`items.${i}.platform`, '작업대 수량 <small>말비계·안전사다리</small>', '', 'type="number" min="0" inputmode="numeric"')}${inp(`items.${i}.cutTool`, '절단공구 수량 <small>그라인더 등</small>', '', 'type="number" min="0" inputmode="numeric"')}
         <label>유해위험물질${chips(`items.${i}.hazmat`, ['미반입', '반입'])}</label><label>이동식 CCTV${chips(`items.${i}.cctv`, ['미설치', '설치'])}</label>
         ${inp(`items.${i}.hazardType`, '재해유형', '', 'list="hazList" placeholder="예: 추락, 협착"')}${inp(`items.${i}.exclusion`, '작업제외구역(이격거리)', '', 'placeholder="예: 5m 이격 통제"')}
-        ${inp(`items.${i}.remarks`, '비고', 's4', 'placeholder="특이사항"')}</div></div></div>`; }).join('')}
+        ${inp(`items.${i}.remarks`, '비고', 's4', 'placeholder="특이사항, 없으면 해당 없음"')}</div></div></div>`; }).join('')}
     ${ed ? '<button data-add="item">+ 작업 추가</button>' : ''}</div>
   <div class="card"><h2>상주 책임자 및 관리감독자 배치</h2>
     ${f.staff.map((s, i) => `<div class="g" style="margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--line)">${inp(`staff.${i}.role`, '구분', '', 'list="roleList"')}${inp(`staff.${i}.name`, '근무자')}${inp(`staff.${i}.phone`, '비상연락처', '', 'inputmode="tel"')}
@@ -202,6 +230,7 @@ const wpNeed = (f, st) => st === 'cancelled' ? '' : SP.WpReg.need(me.key, f);   
 const eqOpenD = new Set();
 const eqCount = () => { const n = document.querySelectorAll('.eqpick:checked').length; document.querySelectorAll('.nPrEq').forEach(s => { s.textContent = n; }); };
 const eqGroups = ids => { const m = new Map(); ids.forEach(id => { const d = (eqList[id].form || {}).from || ''; if (!m.has(d)) m.set(d, []); m.get(d).push(id); }); return [...m.entries()]; };
+const hiList = () => Risk.active(me.name, form.from).sort((a, b) => (a.dt || '').localeCompare(b.dt || ''));
 function renderEquip() {
   if (!eqId) {
     const ids = Object.keys(eqList).sort((a, b) => ((eqList[b].form || {}).from || '').localeCompare((eqList[a].form || {}).from || ''));
@@ -211,7 +240,7 @@ function renderEquip() {
     $('form').innerHTML = `<div class="card"><h2>작업(변경)계획서 <small>장비별로 1장</small></h2>
       ${ids.some(id => canP(eqList[id])) ? `<div class="btns" style="margin:0 0 8px;align-items:center;flex-wrap:wrap"><button class="pri" data-printeqs="1">🖨 체크한 계획서 한번에 인쇄 (<span class="nPrEq">${nOn}</span>장)</button>${admin ? '' : `<button data-copyeqs="1">📋 체크한 계획서 복사해서 새로 (<span class="nPrEq">${nOn}</span>장)</button>`}<button class="sm" data-eqchk="all">모두 체크</button><button class="sm" data-eqchk="now">사용 중인 것만</button><button class="sm" data-eqchk="none">모두 해제</button></div><p class="hint" style="margin:0 0 8px">필요한 계획서만 체크하세요. ‘복사해서 새로’는 체크한 계획서를 사용기간 ${date}로 새로 만들고 점검 결과는 비웁니다(작성중으로 저장).</p>` : ''}<div class="list">
       ${ids.length ? eqGroups(ids).map(([d, gids]) => `<details class="eqd" data-eqd="${U.esc(d)}" ${eqOpenD.has(d) ? 'open' : ''}><summary>📅 ${d ? `${U.esc(d)} (${U.dow(d)})` : '날짜 없음'} <small>사용 시작 · ${gids.length}건 · ${U.esc([...new Set(gids.map(id => (eqList[id].form || {}).machine).filter(Boolean))].slice(0, 4).join(', '))}</small></summary>
-        ${gids.map(id => { const e = eqList[id], f = e.form || {}; return `<div class="it"><span>${canP(e) ? `<input type="checkbox" class="eqpick" value="${id}" ${defOn(e) ? 'checked' : ''} style="width:18px;height:18px;vertical-align:middle;margin-right:6px"> ` : ''}<b>${U.esc(f.machine || '장비명 없음')}</b> ${U.esc(f.regNo || '')} <span class="tag">${U.esc(f.from || '')} ~ ${U.esc(f.to || '')}</span> ${badge(e.state && e.state.status)}${(f.to || f.from || '') >= td && wpNeed(f, (e.state || {}).status) ? '<span class="rk hi">I-Safety 작성 필요</span>' : ''}${e.form ? Risk.badges(Risk.equip(SP.normEquip(e.form), me.name, date)) : ''}</span><span><button class="sm" data-open="${id}">열기</button>${admin ? '' : ` <button class="sm" data-copyeq="${id}">복사해서 새로</button>`}</span></div>`; }).join('')}</details>`).join('') : '<p class="empty">아직 작성한 작업계획서가 없습니다.</p>'}
+        ${gids.map(id => { const e = eqList[id], f = e.form || {}; return `<div class="it"><span>${canP(e) ? `<input type="checkbox" class="eqpick" value="${id}" ${defOn(e) ? 'checked' : ''} style="width:18px;height:18px;vertical-align:middle;margin-right:6px"> ` : ''}<b>${U.esc(f.machine || '장비명 없음')}</b> ${U.esc(f.regNo || '')} <span class="tag">${U.esc(f.from || '')} ~ ${U.esc(f.to || '')}</span> ${badge(e.state && e.state.status)}${e.unsaved ? ' <span class="tag" style="background:#fff4e0;color:#7a4700">저장 전 · 이 기기에만</span>' : ''}${(f.to || f.from || '') >= td && wpNeed(f, (e.state || {}).status) ? '<span class="rk hi">I-Safety 작성 필요</span>' : ''}${e.form ? Risk.badges(Risk.equip(SP.normEquip(e.form), me.name, date)) : ''}</span><span><button class="sm" data-open="${id}">열기</button>${admin ? '' : ` <button class="sm" data-copyeq="${id}">복사해서 새로</button>`}</span></div>`; }).join('')}</details>`).join('') : '<p class="empty">아직 작성한 작업계획서가 없습니다.</p>'}
       </div><button class="pri" data-neweq="1" style="margin-top:10px">+ 새 작업계획서${admin ? '(당사 작성)' : ''}</button></div>`;
     $('form').querySelectorAll('details.eqd').forEach(dt => { dt.ontoggle = () => { dt.open ? eqOpenD.add(dt.dataset.eqd) : eqOpenD.delete(dt.dataset.eqd); }; });
     $('form').querySelectorAll('.eqpick').forEach(c => { c.onchange = eqCount; });
@@ -221,8 +250,11 @@ function renderEquip() {
   const f = form, rk = Risk.equip(f, me.name, f.from), sugg = editable() && !f.map.work.length ? zonesIn(f.place).filter(SP.placed) : [];
   $('form').innerHTML = notice() + `<div class="quick"><button data-close="1">← 목록</button>${editable() ? '<button data-q="attach">📄 종이 양식 첨부·인식</button>' : ''}</div>
   ${wpNeed(f, status()) ? `<div class="notice hi" role="status"><b>I-Safety 2.0 작업계획서 작성 필요</b><div style="margin-top:6px">${U.esc(wpNeed(f, status()))} I-Safety 2.0에 작업계획서를 등록해 주세요.</div><div class="sm" style="margin-top:4px">I-Safety 자료 ${SP.WpReg.at()} 기준 · 그 뒤에 등록했다면 다음 갱신 때 사라집니다</div></div>` : ''}
-  ${rk.hi.length ? `<div class="notice hi"><b>위험성평가 상등급 작업</b> ${Risk.badges(rk)}${rk.hi.map(h => `<div style="margin-top:6px"><b>· ${U.esc(h.dt || h.wk)}</b>: ${U.esc(h.hz)}<div style="white-space:pre-wrap">${U.esc(h.cm || '')}</div></div>`).join('')}</div>` : ''}
+
   <div class="card"><h2>작업 구분 ${Risk.badges(rk)}</h2><span class="chips ${mc('kinds')}">${EQ_KINDS.map(k => `<button type="button" class="${f.kinds.includes(k) ? 'on' : ''}" data-kind="${k}" ${dis()}>${k}</button>`).join('')}</span></div>
+  <div class="card"><h2>위험성평가 상등급 <small>이 장비 작업이 상등급인지 직접 정하세요</small></h2><div class="g">
+    <label class="s2">상등급 여부${chips('hi', ['해당', '해당 없음'], '해당')}</label>
+    ${f.hi === '해당' ? `${editable() && hiList().length ? `<label class="s4">I-Safety 상등급 목록에서 고르기 (${hiList().length}건)<select data-hipick="1"><option value="">선택하면 아래 칸에 들어갑니다</option>${hiList().map(h => `<option value="${U.esc(h.id)}">${U.esc([(h.dt || h.wk || '').trim(), h.hz].filter(Boolean).join(' — ').slice(0, 90))}</option>`).join('')}</select></label>` : ''}${area('hiHz', '위험요인')}${area('hiCm', '개선대책')}` : ''}</div></div>
   <div class="card"><h2>장비 · 인원</h2><div class="g">
     ${inp('machine', '건설기계명', 's2', 'placeholder="예: 굴착기(장비오거)"')}${inp('regNo', '등록번호(차량번호)', 's2')}
     ${inp('from', '사용 시작', '', 'type="date"')}${inp('to', '사용 종료', '', 'type="date"')}${inp('writeDate', '작성일자', 's2', 'type="date"')}
@@ -239,7 +271,7 @@ function renderEquip() {
   <div class="card"><h2>작업계획도</h2><p class="hint" style="margin:0">배치도에 작업위치·신호수·유도원·작업지휘자·장비·장비이동경로를 표시하세요. 속도제한 20km/h 이하. 인쇄할 때는 표시한 곳 둘레를 크게 키워 넣습니다(작업위치를 해당 구역만큼만 그리면 더 크게 나옵니다).</p>
     <p class="mut ${mc('map.work')}" style="margin:6px 0 0">작업위치 ${f.map.work.length} · ${SP.MAP_PINS.map(([k, l]) => `${l} ${(f.map[k] || []).length}`).join(' · ')} · 이동경로 ${f.map.route.length}점</p></div>
   <div class="card"><h2>결재라인 <small>인쇄·내려받기 양식 맨 아래 칸에 들어갑니다</small></h2><div class="g">
-    ${inp('sign.chief', '협력회사 소장')}${inp('sign.construct', '공사담당')}${gongSel()}${inp('sign.part', `(${U.esc((f.sign || {}).gong || '공종')})책임자`, '', `list="gongList"${(f.sign || {}).gong && SP.gongChief(f.sign.gong) ? ` placeholder="비우면 ${SP.gongChief(f.sign.gong)}"` : ''}`)}${inp('sign.safety', '안전보건책임자')}${inp('sign.site', '현장소장', 's2')}</div>
+    ${inp('sign.chief', '협력회사 소장')}${inp('sign.construct', '공사담당', '', 'placeholder="비우면 N/A"')}${gongSel()}${inp('sign.part', `(${U.esc((f.sign || {}).gong || '공종')})책임자`, '', `list="gongList"${(f.sign || {}).gong && SP.gongChief(f.sign.gong) ? ` placeholder="비우면 ${SP.gongChief(f.sign.gong)}"` : ''}`)}${inp('sign.safety', '안전보건책임자')}${inp('sign.site', '현장소장', 's2')}</div>
     <p class="hint" style="margin:6px 0 0">서명(인)은 인쇄한 종이에 합니다.</p></div>
   ${attCard()}
   ${lists()}`;
@@ -259,9 +291,9 @@ async function renderHist() {
 /* ── 안내문 ── */
 function notice() {
   const s = doc && doc.state || {}, ch = doc && doc.change || {};
-  let h = '';
-  if (admin) h += `<div class="notice edit"><b>당사 직접 수정</b> — 현재 상태: ${(STATUS[s.status || 'draft'] || STATUS.draft).t}. 상태는 그대로 두고 내용만 고칩니다.${s.hdcEditedAt ? ` (최근 당사 수정 ${U.fmtTime(s.hdcEditedAt)} ${U.esc(s.hdcEditedBy || '')})` : ''}</div>`;
-  if (s.status === 'confirmed') h += `<div class="notice lock"><b>확정됨</b> ${U.fmtTime(s.confirmedAt)} — 내용을 고칠 수 없습니다. 고칠 내용이 있으면 ‘수정 요청’을 누르세요(당사 승인 → 수정 → 당사 최종 승인).${s.approvedAt ? ` (최종 승인 ${U.fmtTime(s.approvedAt)})` : ''}${s.hdcEditedAt ? ` · 당사 수정 ${U.fmtTime(s.hdcEditedAt)}` : ''}</div>`;
+  let h = missBox();
+  if (admin) h += `<div class="notice edit"><b>당사 직접 수정</b> — 현재 상태: ${(STATUS[s.status || 'draft'] || STATUS.draft).t}. 저장하면 업체 계획서도 바로 바뀌고, 업체가 다시 고치려면 당사 승인을 받아야 합니다.${s.hdcEditedAt ? ` (최근 당사 수정 ${U.fmtTime(s.hdcEditedAt)} ${U.esc(s.hdcEditedBy || '')})` : ''}</div>`;
+  if (s.status === 'confirmed') h += `<div class="notice lock"><b>확정됨</b> ${U.fmtTime(s.confirmedAt)} — 내용을 고칠 수 없습니다. 고칠 내용이 있으면 ‘수정 요청’을 누르세요(당사 승인 → 수정 → 당사 최종 승인).${s.approvedAt ? ` (최종 승인 ${U.fmtTime(s.approvedAt)})` : ''}${s.hdcEditedAt ? ` · <b>당사가 수정한 계획서입니다</b> ${U.fmtTime(s.hdcEditedAt)}` : ''}</div>`;
   if (s.status === 'unlockReq') h += `<div class="notice chg"><b>수정 요청 — 당사 승인 대기</b> ${U.fmtTime(s.requestedAt)} · 사유: ${U.esc(ch.reason)}<br>당사 안전관리자가 승인하면 잠금이 풀려 고칠 수 있습니다.</div>`;
   if (s.status === 'editing') h += `<div class="notice edit"><b>수정 중(잠금 해제됨)</b> ${U.fmtTime(s.unlockedAt)} ${U.esc(s.unlockedBy || '')} 승인 — 고친 뒤 아래 ‘수정 제출’을 누르면 당사가 최종 승인합니다.</div>`;
   if (s.status === 'change') h += isLegacyChange() ? `<div class="notice chg"><b>변경 승인 대기</b> ${U.fmtTime(s.requestedAt)} — 사유: ${U.esc(ch.reason)}<br>당사 안전관리자가 검토 중입니다. 아래는 확정된 기존 내용입니다.</div>` : `<div class="notice chg"><b>최종 승인 대기</b> ${U.fmtTime(s.submittedAt)} — ${U.esc(ch.reason)}<br>당사 안전관리자가 수정 내용을 확인하고 있습니다. 아래는 제출한 수정 내용입니다.</div>`;
@@ -269,7 +301,7 @@ function notice() {
   const rv = doc && doc.review;
   if (rv && rv.msg && (!s.status || s.status === 'draft' || s.status === 'editing')) h += rv.doneAt
     ? `<div class="notice edit"><b>당사 보완 요청 — 반영 완료로 알림</b> ${U.fmtTime(rv.doneAt)} · 요청: ${U.esc(rv.msg)}</div>`
-    : `<div class="notice rej"><b>당사 보완 요청</b> ${U.fmtTime(rv.at)} ${U.esc(rv.by || '')}<div class="pre" style="margin:4px 0 8px">${U.esc(rv.msg)}</div>${admin ? '' : '아래 내용을 고치면 자동 저장됩니다. 확정하지 않아도 바로 인쇄할 수 있습니다. <button class="sm ok" data-reviewdone="1">반영 완료 알리기</button>'}</div>`;
+    : `<div class="notice rej"><b>당사 보완 요청</b> ${U.fmtTime(rv.at)} ${U.esc(rv.by || '')}<div class="pre" style="margin:4px 0 8px">${U.esc(rv.msg)}</div>${admin ? '' : '아래 내용을 고친 뒤 ‘저장’을 누르세요. 필수사항을 모두 채우면 확정하지 않아도 인쇄할 수 있습니다. <button class="sm ok" data-reviewdone="1">반영 완료 알리기</button>'}</div>`;
   if (s.rejectReason && (s.status === 'confirmed' || s.status === 'editing')) h += `<div class="notice rej"><b>${s.status === 'editing' ? '최종 승인 반려 — 다시 고쳐 제출하세요' : '수정 요청 반려'}</b> ${U.fmtTime(s.rejectedAt)} — ${U.esc(s.rejectReason)}</div>`;
   return h;
 }
@@ -290,7 +322,7 @@ function renderMap() {
     // 작성·수정 중이면 언제든 그리기·지우기 가능: 위 번호로 작업을 고르고(기본 1번) 끌어서 그림, ×로 지움
     if (ed && (act == null || act >= form.items.length)) act = 0;
     // 직접 그린 구간이 없으면(토목 외) 작업위치의 동을 점선으로 자동 표시
-    form.items.forEach((it, i) => { if (it.regions.length) return; const rk = itemRisk(it); SP.itemRegions(it, form.workType).forEach(r => shapes.push({ t: 'rect', ...r, c: COLORS[i % 10], lb: `${i + 1} 자동${it.floor ? ' ' + it.floor : ''}${it.ho ? ' ' + it.ho : ''}`, cls: rk.hi.length ? 'hi' : rk.hr.length ? 'hr' : '', dash: true, dim: ed && act !== i })); });
+    form.items.forEach((it, i) => { if (it.regions.length) return; const rk = itemRisk(it); SP.itemRegions(it, form.workType).forEach(r => shapes.push({ t: 'rect', ...r, c: COLORS[i % 10], lb: `${i + 1} 자동${SP.sfx(it.floor)}${SP.sfx(it.ho)}`, cls: rk.hi.length ? 'hi' : rk.hr.length ? 'hr' : '', dash: true, dim: ed && act !== i })); });
     form.items.forEach((it, i) => { const rk = itemRisk(it); it.regions.forEach((r, ri) => shapes.push({ t: 'rect', ...r, c: COLORS[i % 10], lb: String(i + 1) + (rk.hi.length ? ' 상등급' : rk.hr.length ? ' 고위험' : ''), cls: rk.hi.length ? 'hi' : rk.hr.length ? 'hr' : '', dim: ed && act !== i, del: ed ? () => { it.regions.splice(ri, 1); autosave(); render(); } : null })); });
     map.render(shapes);
     if (ed) {
@@ -315,11 +347,12 @@ function renderBar() {
   if (!form) { $('bar').innerHTML = ''; return; }
   const st = status(), m = missing(), b = [];
   let info = badge(st);
-  if ((st === 'draft' || st === 'editing') && !admin) info += ` <span>${lastSaved ? '자동 저장됨 ' + new Date(lastSaved).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) : '입력하면 자동 저장됩니다'}</span>`;
-  if (editable() && m.length) info += ` <a data-gomiss="1">필수 ${m.length}개 미작성</a>`;
+  if ((st === 'draft' || st === 'editing') && !admin) info += ` <span>${dirty ? '<b style="color:var(--red)">저장 안 됨</b> · 저장해야 당사에 보입니다' : lastSaved ? '저장됨 ' + new Date(lastSaved).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }) : ''}</span>`;
+  if (editable() && m.length) info += ` <a data-gomiss="1">필수사항 미기재 ${m.length}개</a>`;
+  if (!admin && editable()) { if (dirty) b.push('<button class="sm" data-discard="1">저장 전 내용 버리기</button>'); b.push('<button class="pri" data-save="1">저장</button>'); }
   b.push('<button class="sm" data-print="1">인쇄</button>', '<button class="sm" data-export="1">양식 내려받기</button>');
-  // 계획서 삭제: 업체는 작업취소 아닌 자기 계획서, 당사는 작업취소 포함 모두
-  if (doc && (doc.form || doc.state) && (admin || st !== 'cancelled')) b.push('<button class="sm warn" data-delplan="1">계획서 삭제</button>');
+  // 계획서 삭제: 업체는 작업취소 아닌 자기 계획서(당사가 고친 것은 삭제 못 함), 당사는 작업취소 포함 모두
+  if (doc && (doc.form || doc.state) && (admin || (st !== 'cancelled' && !(doc.state || {}).hdcEditedAt))) b.push('<button class="sm warn" data-delplan="1">계획서 삭제</button>');
   if (admin) b.push('<button class="pri" data-hdcsave="1">당사 수정 저장</button>');
   else if (st === 'draft') { if (doc && doc.form) b.push('<button class="warn" data-cancelwork="1">작업취소</button>'); b.push(`<button class="ok" data-confirm="1">확정</button>`); }
   else if (st === 'confirmed') b.push('<button class="warn" data-cancelwork="1">작업취소</button>', '<button class="pri" data-unlockreq="1">수정 요청</button>');
@@ -343,8 +376,7 @@ function render() {
 
 /* ── 저장 ── */
 const basePath = () => tab === 'daily' ? `plans/${date}/${me.key}` : 'equip/' + eqId;
-// 저장할 곳·내용은 예약하는 순간 정해 둠(탭·날짜를 바꾼 뒤에 다른 곳에 저장되지 않게). 화면을 바꾸면 곧바로 저장
-let saveJob = null;
+
 // 배치도 그린 날짜(명일 계획서는 그 날, 작업계획서는 사용 시작일)와 그린 표시가 있는지
 const mapDate = () => tab === 'equip' && form && form.from ? form.from : date;
 const hasDrawn = f => tab === 'daily' ? (f.items || []).some(it => (it.regions || []).length) : Object.values(f.map || {}).some(a => (a || []).length);
@@ -353,23 +385,22 @@ function stampK() { if (form && form.mapK == null && hasDrawn(form)) form.mapK =
 function autosave() {
   if (!form || admin || tab === 'hist' || SP.CoLock.covers(window.__coLockV, tab === 'daily' ? date : form.from) || (tab === 'equip' && !eqId) || !(status() === 'draft' || status() === 'editing')) return;
   stampK();
-  const P = basePath(), f = form, t = tab, st = status(), isNew = !doc || !doc.coKey, d = date;
-  clearTimeout(saveT);
-  saveJob = async () => {
-    saveJob = null;
-    try {
-      if (st === 'editing') await DB.update({ [P + '/form']: f });
-      else if (t === 'daily') await DB.update({ [P + '/form']: f, [P + '/state']: { status: 'draft', updatedAt: Date.now() }, [`coIndex/${me.key}/${d}`]: true });
-      else if (isNew) await DB.set(P, { coKey: me.key, company: me.name, form: f, state: { status: 'draft', updatedAt: Date.now() } });
-      else await DB.update({ [P + '/form']: f, [P + '/state/updatedAt']: Date.now() });
-      lastSaved = Date.now(); if (form === f) renderBar();
-    } catch (e) { U.toast('저장 실패: ' + e.message); }
-  };
-  saveT = setTimeout(() => saveJob && saveJob(), 900);
+  dirty = true; if (!Tmp.set()) U.toast('이 기기에 임시 보관하지 못했습니다 — 화면을 닫기 전에 저장하세요');
 }
-function flushSave() { clearTimeout(saveT); if (saveJob) saveJob(); }
-function cancelSave() { clearTimeout(saveT); saveJob = null; }   // 확정·제출처럼 직접 저장하는 동작 전에
-addEventListener('pagehide', flushSave);
+// ‘저장’: 필수사항이 하나라도 빠지면 저장하지 않음
+async function save() {
+  if (missing().length) { goMissing('저장할 수 없습니다'); return; }
+  stampK();
+  const P = basePath(), f = form, st = status(), now = Date.now(), base0 = base;
+  base = canon(f); dirty = false;   // 서버 알림이 먼저 와도 내가 저장한 내용임을 알 수 있게 미리 적음
+  try {
+    if (st === 'editing') await DB.update({ [P + '/form']: f });
+    else if (tab === 'daily') await DB.update({ [P + '/form']: f, [P + '/state']: { status: 'draft', updatedAt: now }, [`coIndex/${me.key}/${date}`]: true });
+    else if (!doc || !doc.coKey) await DB.set(P, { coKey: me.key, company: me.name, form: f, state: { status: 'draft', updatedAt: now } });
+    else await DB.update({ [P + '/form']: f, [P + '/state/updatedAt']: now });
+  } catch (e) { base = base0; dirty = true; throw e; }
+  Tmp.del(P); lastSaved = now; showMiss = false; U.toast('저장했습니다');
+}
 const log = (type, reason, extra) => ({ [`${basePath()}/log/${DB.key()}`]: Object.assign({ type, reason: reason || '', by: admin ? admin.name + '(당사)' : me.name, at: Date.now() }, extra || {}) });
 const titleOf = () => tab === 'daily' ? '명일 안전작업계획서' : '작업계획서 · ' + (form.machine || '');
 const pendingRec = (stage, r) => ({ kind: tab, stage, path: basePath(), coKey: me.key, company: me.name, date: tab === 'daily' ? date : form.from, title: titleOf(), reason: r, at: Date.now() });
@@ -387,15 +418,16 @@ function ask({ title, body, needReason, okText, okCls = 'pri' }) {
     if (needReason) w.querySelector('#mReason').focus();
   });
 }
-function goMissing() {
+function goMissing(why) {
   showMiss = true; render();
-  const first = missing()[0]; if (!first) return;
+  const all = missing(), first = all[0]; if (!first) return;
+  if (why) { U.toast(`필수사항 미기재 ${all.length}개 — ${why}`); $('form').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   const m = first.path.match(/^items\.(\d+)\.regions$/);
   if (m) { act = +m[1]; render(); document.getElementById('map').scrollIntoView({ behavior: 'smooth', block: 'center' }); U.toast(first.label + ' — 배치도에 표시하세요'); return; }
-  if (/^map\./.test(first.path)) { mapMode = { 'map.work': 'rect', 'map.signal': 'signal', 'map.director': 'director' }[first.path]; render(); document.getElementById('map').scrollIntoView({ behavior: 'smooth', block: 'center' }); U.toast(first.label); return; }
+  if (/^map\./.test(first.path)) { mapMode = { 'map.work': 'rect', 'map.signal': 'signal', 'map.director': 'director', 'map.equip': 'equip', 'map.route': 'route' }[first.path]; render(); document.getElementById('map').scrollIntoView({ behavior: 'smooth', block: 'center' }); U.toast(first.label); return; }
   const el = document.querySelector(`[data-p="${first.path}"], [data-chipwrap="${first.path}"], [data-chip="${first.path}"]`) || document.querySelector('.miss');
   if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); if (el.focus) el.focus({ preventScroll: true }); }
-  U.toast('필수 항목: ' + first.label);
+  U.toast('필수사항 미기재: ' + first.label);
 }
 
 /* ── 동작 ── */
@@ -403,25 +435,32 @@ const wpAsk = () => tab === 'equip' && wpNeed(form) ? '<b style="color:var(--red
 async function act_(name) {
   const st = status(), P = basePath(), now = Date.now();
   const meta = () => ({ company: me.name, date, chief: '', status: (STATUS[st] || STATUS.draft).t });
+  if (name === 'save') { await save(); return; }
+  if (name === 'discard') {
+    if (!(await ask({ title: '저장 전 내용 버리기', body: '저장하지 않은 입력을 지우고 마지막으로 저장한 내용으로 돌아갑니다. 되돌릴 수 없습니다.', okText: '버리기', okCls: 'warn' }))) return;
+    Tmp.del(); dirty = false; if (tab === 'equip' && !(doc && doc.coKey)) eqId = null; open(); return;
+  }
+  // 작성·수정 중인 계획서는 필수사항을 모두 채워야 인쇄·내려받기 가능(이미 확정된 것은 그대로 가능)
+  if ((name === 'export' || name === 'print') && !admin && editable() && missing().length) { goMissing(name === 'print' ? '인쇄할 수 없습니다' : '내려받을 수 없습니다'); return; }
   if (name === 'export') {
     try { if (tab === 'daily') { const over = await exportDaily(form, meta()); if (over) U.toast(`양식 칸보다 많은 ${over}건은 마지막 칸에 합쳐 적었습니다`); } else await exportEquip(form, meta()); }
     catch (e) { U.toast(e.message); } return;
   }
   if (name === 'print') { try { U.toast('인쇄 화면을 준비합니다…'); if (tab === 'daily') await SP.printDaily(form, meta()); else await SP.printEquip(form, { ...meta(), date: form.from }); } catch (e) { U.toast('인쇄 실패: ' + e.message); } return; }
   if (name === 'confirm') {
-    if (missing().length) { goMissing(); return; }
+    if (missing().length) { goMissing('확정할 수 없습니다'); return; }
     if (!(await ask({ title: '확정할까요?', body: wpAsk() + '확정하면 더 이상 수정할 수 없습니다. 이후 고칠 내용은 ‘수정 요청’ → 당사 승인 → 수정 → 당사 최종 승인 순서로 진행합니다.', okText: '확정', okCls: 'ok' }))) return;
-    cancelSave();
-    const base = tab === 'daily' ? { [`coIndex/${me.key}/${date}`]: true } : (!doc || !doc.coKey ? null : {});
-    if (base === null) await DB.set(P, { coKey: me.key, company: me.name, form, state: { status: 'draft' } });
-    await DB.update({ ...(base || {}), [P + '/form']: form, [P + '/state']: { status: 'confirmed', confirmedAt: now, confirmedBy: me.name }, ...log('확정') });
+    base = canon(form);
+    const idx = tab === 'daily' ? { [`coIndex/${me.key}/${date}`]: true } : (!doc || !doc.coKey ? null : {});
+    if (idx === null) await DB.set(P, { coKey: me.key, company: me.name, form, state: { status: 'draft' } });
+    await DB.update({ ...(idx || {}), [P + '/form']: form, [P + '/state']: { status: 'confirmed', confirmedAt: now, confirmedBy: me.name }, ...log('확정') });
     SP.Push.ping('doc', P); showMiss = false; U.toast('확정했습니다'); if (tab === 'equip') loadEquipList();
   }
   if (name === 'delplan') {
     const what = tab === 'daily' ? `${date} 명일 안전작업계획서` : '이 작업(변경)계획서';
     const warn = st === 'draft' ? '' : st === 'cancelled' ? ' 작업취소 기록도 함께 사라집니다.' : ' 이미 확정·승인된 내용도 함께 사라집니다.';
     if (!(await ask({ title: '계획서 삭제', body: `${what}를 통째로 삭제합니다. 첨부 파일도 함께 지워지고 되살릴 수 없습니다.${warn}`, okText: '삭제', okCls: 'warn' }))) return;
-    cancelSave();
+    if (!admin) { Tmp.del(); dirty = false; }
     await SP.deleteDoc({ kind: tab, date, coKey: me.key, eqId }, doc);
     U.toast('삭제했습니다');
     if (admin) { setTimeout(() => { location.href = 'admin.html'; }, 600); return; }
@@ -431,7 +470,6 @@ async function act_(name) {
   if (name === 'cancelwork') {
     const r = await ask({ title: '작업취소', body: tab === 'daily' ? `${date} 작업을 취소합니다.` : '이 장비 작업을 취소합니다.', needReason: '예: 우천으로 작업 중지', okText: '작업취소', okCls: 'warn' });
     if (!r) return;
-    cancelSave();
     const upd = { [P + '/state']: { ...(doc.state || {}), status: 'cancelled', cancelReason: r, cancelledAt: now, cancelledBy: me.name, prevStatus: st, pendingId: null }, ...log('작업취소', r) };
     if (doc.state && doc.state.pendingId) { upd['pending/' + doc.state.pendingId] = null; upd[P + '/change'] = null; }
     await DB.update(upd); U.toast('작업취소로 처리했습니다');
@@ -448,11 +486,11 @@ async function act_(name) {
     await DB.update({ [P + '/change']: null, ['pending/' + doc.state.pendingId]: null, [P + '/state']: { ...doc.state, status: 'confirmed', pendingId: null }, ...log('수정요청 철회') });
   }
   if (name === 'submitedit') {
-    if (missing().length) { goMissing(); return; }
-    cancelSave();
+    if (missing().length) { goMissing('제출할 수 없습니다'); return; }
     const same = doc.orig && JSON.stringify(normOf(doc.orig)) === JSON.stringify(form);
     const r = await ask({ title: '수정 제출', body: wpAsk() + (same ? '<b>바뀐 내용이 없습니다.</b> 그래도 제출하면 당사 확인 후 확정됩니다.<br>' : '') + '당사 안전관리자가 최종 승인하면 확정됩니다.', needReason: '예: 굴착기 06W → 10W 로 교체, 인원 2명 추가', okText: '수정 제출' });
     if (!r) return;
+    base = canon(form);
     const pid = DB.key();
     await DB.update({ [P + '/form']: form, [P + '/change']: { reason: r, at: now, by: me.name, stage: 'final' }, [P + '/state']: { ...(doc.state || {}), status: 'change', submittedAt: now, pendingId: pid, rejectReason: null, rejectedAt: null }, ['pending/' + pid]: pendingRec('final', r), ...log('수정제출', r) });
     SP.Push.ping('doc', P); U.toast('수정 내용을 제출했습니다. 당사가 최종 승인하면 확정됩니다');
@@ -467,7 +505,7 @@ async function act_(name) {
   }
   if (name === 'reviewdone') {
     if (!doc || !doc.review) return;
-    flushSave();
+    if (dirty) { U.toast('고친 내용을 먼저 저장해 주세요'); return; }
     await DB.update({ [P + '/review/doneAt']: now, ...log('보완 반영', doc.review.msg) });
     U.toast('당사에 반영 완료를 알렸습니다'); return;
   }
@@ -475,10 +513,11 @@ async function act_(name) {
     stampK();
     const before = doc && doc.form ? normOf(doc.form) : null, d = before ? diff(before, form) : [{ label: '새로 작성' }];
     if (!d.length) { U.toast('바뀐 내용이 없습니다'); return; }
-    const r = await ask({ title: '당사 수정 저장', body: `${d.length}개 항목이 바뀝니다: ${U.esc(d.slice(0, 6).map(x => x.label).join(', '))}${d.length > 6 ? ' 외' : ''}<br>업체 화면에도 바로 반영되고 기록이 남습니다.`, needReason: '예: 작업 인원 정정(현장 확인)', okText: '저장' });
+    const r = await ask({ title: '당사 수정 저장', body: `${d.length}개 항목이 바뀝니다: ${U.esc(d.slice(0, 6).map(x => x.label).join(', '))}${d.length > 6 ? ' 외' : ''}<br>업체 계획서도 바로 바뀌고 기록이 남습니다.${status() === 'draft' ? ' 이 계획서는 <b>확정(잠금)</b>되어, 업체가 고치려면 수정 요청을 보내 당사 승인을 받아야 합니다.' : ''}${missing().length ? `<br><b style="color:var(--red)">필수사항 미기재 ${missing().length}개</b>가 남아 있습니다.` : ''}`, needReason: '예: 작업 인원 정정(현장 확인)', okText: '저장' });
     if (!r) return;
     const s = doc && doc.state ? doc.state : { status: 'draft' };
-    const upd = { [P + '/form']: form, [P + '/state']: { ...s, hdcEditedAt: now, hdcEditedBy: admin.name }, ...log('당사 직접수정', r, { changes: d.slice(0, 30).map(x => `${x.label}: ${x.before || ''} → ${x.after || ''}`).join('\n') }) };
+    const lock = (s.status || 'draft') === 'draft' ? { status: 'confirmed', confirmedAt: now, confirmedBy: admin.name + '(당사)' } : {};   // 업체가 마음대로 되고치지 못하게 잠금
+    const upd = { [P + '/form']: form, [P + '/state']: { ...s, ...lock, hdcEditedAt: now, hdcEditedBy: admin.name }, ...log('당사 직접수정', r, { changes: d.slice(0, 30).map(x => `${x.label}: ${x.before || ''} → ${x.after || ''}`).join('\n') }) };
     if (tab === 'equip' && (!doc || !doc.coKey)) { upd[P + '/coKey'] = me.key; upd[P + '/company'] = me.name; }
     if (tab === 'daily') upd[`coIndex/${me.key}/${date}`] = true;   // 업체 ‘제출 내역’에도 보이게
     if (doc && doc.orig && (s.status === 'editing' || s.status === 'change')) upd[P + '/orig'] = doc.orig;   // 업체 수정 비교 기준 유지
@@ -490,7 +529,7 @@ const normOf = f => tab === 'daily' ? normDaily(f) : normEquip(f);
 function bindForm() {
   const F = $('form');
   F.addEventListener('input', e => { const p = e.target.dataset.p; if (!p || !form) return; U.setPath(form, p, e.target.type === 'checkbox' ? e.target.checked : e.target.value); if (p === 'from' && tab === 'equip' && SP.CoLock.covers(window.__coLockV, form.from)) { render(); return; } autosave(); if (showMiss) { missSet = new Set(missing().map(x => x.path)); e.target.classList.toggle('miss', missSet.has(p)); } renderBar(); });
-  F.addEventListener('change', e => { if (e.target.dataset.p && /workers|count|isNew|workType|\.loc$|^place$|\.sub$|\.content$|^machine$|^regNo$|^from$|^to$|^method$|^sign\.gong$/.test(e.target.dataset.p)) render(); });
+  F.addEventListener('change', e => { if (e.target.dataset.hipick) { const h = hiList().find(x => x.id === e.target.value); if (h) { form.hiHz = h.hz || ''; form.hiCm = h.cm || ''; autosave(); render(); } return; } if (e.target.dataset.p && /workers|count|isNew|workType|\.loc$|^place$|\.sub$|\.content$|^machine$|^regNo$|^from$|^to$|^method$|^sign\.gong$/.test(e.target.dataset.p)) render(); });
   root.addEventListener('click', async e => {
     const b = e.target.closest('button,a,.th'); if (!b) return; const d = b.dataset;
     if (d.attdel) { e.stopPropagation(); if (!(await ask({ title: '첨부 지우기', body: '이 첨부를 지웁니다. 되돌릴 수 없습니다.', okText: '지우기', okCls: 'warn' }))) return; await Attach.remove(attOpt(), d.attdel); return; }
@@ -501,6 +540,7 @@ function bindForm() {
     if (d.add === 'equip') { form.equip.push({ name: '', count: '', newCount: '', plan: '', docs: '', ndt: '' }); autosave(); render(); return; }
     if (d.add === 'lift') { form.lifts.push({ kind: '', max: '', ok: '' }); autosave(); render(); return; }
     if (d.delitem != null) { form.items.splice(+d.delitem, 1); if (!form.items.length) form.items.push(blankItem()); act = null; autosave(); render(); return; }
+    if (d.fillna != null) { const it = form.items[+d.fillna], e = v => v == null || String(v).trim() === ''; ['floor', 'ho', 'equipUse', 'exclusion', 'remarks'].forEach(k => { if (e(it[k])) it[k] = '해당 없음'; }); ['platform', 'cutTool'].forEach(k => { if (e(it[k])) it[k] = '0'; }); autosave(); render(); return; }
     if (d.dup != null) { form.items.splice(+d.dup + 1, 0, U.clone(form.items[+d.dup])); autosave(); render(); return; }
     if (d.delstaff != null) { form.staff.splice(+d.delstaff, 1); autosave(); render(); return; }
     if (d.delequip != null) { form.equip.splice(+d.delequip, 1); autosave(); render(); return; }
@@ -546,16 +586,18 @@ function bindForm() {
       const pick = [...document.querySelectorAll('.eqpick:checked')].map(c => c.value).filter(id => eqList[id] && eqList[id].form)
         .sort((a, b) => (eqList[a].form.from || '').localeCompare(eqList[b].form.from || '') || (eqList[a].form.machine || '').localeCompare(eqList[b].form.machine || ''));
       if (!pick.length) { U.toast('인쇄할 계획서를 체크하세요'); return; }
+      const lack = admin ? [] : pick.filter(id => ['draft', 'editing'].includes((eqList[id].state || {}).status || 'draft') && validateEquip(SP.normEquip(eqList[id].form)).length);
+      if (lack.length) { await ask({ title: '필수사항 미기재', body: `아래 ${lack.length}장은 필수사항이 빠져 인쇄할 수 없습니다. 열어서 채우거나 체크를 풀어 주세요.<br><br>${lack.map(id => '· ' + U.esc([eqList[id].form.machine || '장비명 없음', eqList[id].form.regNo, eqList[id].form.from].filter(Boolean).join(' '))).join('<br>')}`, okText: '확인' }); return; }
       try { U.toast(`작업(변경)계획서 ${pick.length}장 인쇄 화면을 준비합니다…`);
         await SP.printEquipMany(pick.map(id => { const e = eqList[id], f = SP.normEquip(e.form); return { form: f, meta: { company: e.company || me.name, date: f.from, chief: '', status: (STATUS[(e.state || {}).status] || STATUS.draft).t } }; }));
       } catch (e) { U.toast('인쇄 실패: ' + e.message); } return;
     }
     if (d.neweq) { eqId = DB.key(); showMiss = false; mapMode = 'rect'; preset = blankEquip(date); open(); return; }
-    if (d.copyeq) { const src = SP.MapV.fixK(U.clone(eqList[d.copyeq].form), eqList[d.copyeq].form.from); eqId = DB.key(); showMiss = false; preset = { ...src, from: date, to: date, writeDate: U.iso(new Date()), checks: CHECKS.map(() => '') }; open(); autosave(); U.toast('복사했습니다 — 사용기간과 점검 결과를 확인하세요'); return; }
+    if (d.copyeq) { const src = SP.MapV.fixK(U.clone(eqList[d.copyeq].form), eqList[d.copyeq].form.from); eqId = DB.key(); showMiss = false; preset = { ...src, from: date, to: date, writeDate: U.iso(new Date()), checks: CHECKS.map(() => '') }; open(); U.toast('복사했습니다 — 사용기간과 점검 결과를 확인하세요'); return; }
     if (d.open) { eqId = d.open; showMiss = false; open(); return; }
     if (d.close) { eqId = null; open(); return; }
     if (d.goto) { date = d.goto; tab = 'daily'; open(); return; }
-    const name = ['export', 'print', 'confirm', 'cancelwork', 'unlockreq', 'withdrawunlock', 'submitedit', 'withdrawsubmit', 'withdraw', 'hdcsave', 'reviewdone', 'delplan'].find(k => d[k]);
+    const name = ['save', 'discard', 'export', 'print', 'confirm', 'cancelwork', 'unlockreq', 'withdrawunlock', 'submitedit', 'withdrawsubmit', 'withdraw', 'hdcsave', 'reviewdone', 'delplan'].find(k => d[k]);
     if (name) { b.disabled = true; try { await act_(name); } catch (x) { U.toast('처리 실패: ' + x.message); } b.disabled = false; if (form) render(); }
   });
 }
@@ -610,7 +652,7 @@ function pickFav() {
 /* ── 시작 ── */
 (async () => {
   await Auth.init();
-  const done = m => { me = m; shell(); if (!admin) { SP.Push.draw(); SP.Push.start(); } };
+  const done = m => { me = m; if (!admin) Tmp.clean(); shell(); if (!admin) { SP.Push.draw(); SP.Push.start(); } };
   const r = await Auth.resume();
   // 당사가 admin.html 에서 '직접 수정'으로 연 경우: ?hdc=1&co=업체키&date=날짜 또는 &eq=장비ID
   if (r && r.kind === 'hdc' && Q.get('hdc') && Q.get('co')) {
@@ -641,7 +683,7 @@ function pickFav() {
     if (Q.get('go') === 'equip' && /^[\w-]+$/.test(Q.get('eq') || '')) { tab = 'equip'; eqId = Q.get('eq'); }
     history.replaceState(null, '', location.pathname);
   }
-  const lockScreen = v => { if (window.__coLocked) return; try { flushSave(); } catch (e) {} window.__coLocked = true;
+  const lockScreen = v => { if (window.__coLocked) return; window.__coLocked = true;
     root.innerHTML = `<div class="login card" style="text-align:center;padding:36px 24px"><div style="font-size:40px;line-height:1">🔒</div>
       <p style="white-space:pre-wrap;font-size:20px;font-weight:700;line-height:1.6;margin:16px 0 0">${U.esc(v.msg || '지금은 사용할 수 없습니다.')}</p>
       <div style="margin-top:28px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><a href="cold.html" style="padding:8px 14px;border:1px solid #cfd5df;border-radius:8px;color:inherit;text-decoration:none;font-size:14px">❄ 한파 체크리스트</a><button id="lkOut" style="font-size:14px">로그아웃</button></div></div>`;

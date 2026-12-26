@@ -502,5 +502,32 @@ async function printEquipMany(list, opt = {}) {
   return go(box, opt.dry);
 }
 
-SP.printDaily = printDaily; SP.printEquip = printEquip; SP.printEquipMany = printEquipMany; SP.xlsxPage = xlsxPage; SP.pptxPage = pptxPage;
+/* 그리는 자리(#__print)가 하나라 한 번에 하나씩만 그림. 화면용 양식은 인쇄 미리보기가 닫힌 뒤에 그림 */
+let line = Promise.resolve();
+const turn = f => (...a) => { const p = line.then(() => f(...a)); line = p.catch(() => {}); return p; };
+const shown = () => { const b = document.getElementById('__print'); return !!b && b.classList.contains('show'); };
+/* 당사 화면에 인쇄물과 같은 모양으로 보여 줌: el 안에 작은 창(iframe)으로 넣고 폭에 맞춰 줄임. 같은 내용은 다시 그리지 않음 */
+const drawn = new Map();
+const drawSheet = turn(async (key, kind, form, meta) => {
+  if (drawn.has(key)) return drawn.get(key);
+  while (shown()) await new Promise(r => setTimeout(r, 400));
+  const h = await (kind === 'daily' ? printDaily : printEquip)(form, meta, { dry: true });
+  document.getElementById('__print').innerHTML = '';
+  const doc = `<!DOCTYPE html><meta charset="utf-8"><style>html,body{margin:0;overflow:hidden;background:#fff}${CSS}#__print{font-size:16px}#__print .pp-foot{display:none}</style><div id="__print">${h}</div>`;
+  drawn.set(key, doc); if (drawn.size > 12) drawn.delete(drawn.keys().next().value);
+  return doc;
+});
+async function paper(el, kind, form, meta) {
+  if (!el) return;
+  const key = JSON.stringify([kind, form, meta, SP.FormText.over]); el.dataset.key = key;
+  const put = doc => {
+    if (!el.isConnected || el.dataset.key !== key) return;
+    const f = document.createElement('iframe'); f.setAttribute('sandbox', ''); f.title = '작성된 양식(인쇄 모양)'; f.srcdoc = doc;
+    el.replaceChildren(f); const fit = () => { f.style.transform = `scale(${el.clientWidth / 794})`; }; fit(); new ResizeObserver(fit).observe(el);
+  };
+  if (drawn.has(key)) return put(drawn.get(key));
+  el.innerHTML = '<p class="mut">양식을 그리는 중…</p>';
+  try { put(await drawSheet(key, kind, form, meta)); } catch (e) { if (el.isConnected) el.innerHTML = '<p class="mut"></p>', el.firstChild.textContent = '양식을 그리지 못했습니다: ' + e.message; }
+}
+SP.paper = paper; SP.printDaily = turn(printDaily); SP.printEquip = turn(printEquip); SP.printEquipMany = turn(printEquipMany); SP.xlsxPage = xlsxPage; SP.pptxPage = pptxPage;
 })();

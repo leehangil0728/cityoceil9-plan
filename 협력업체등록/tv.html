@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: TV는 계속 켜 두므로 10분마다 확인해서 새 버전이면 스스로 새로고침 */
-window.APP_V='202612261343';
+window.APP_V='202612261454';
 (function(){
   function check(){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -15,7 +15,7 @@ window.APP_V='202612261343';
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>시티오씨엘9단지 Safety Work Plan · TV 상황판</title>
-<link rel="stylesheet" href="common.css?v=202612261343">
+<link rel="stylesheet" href="common.css?v=202612261454">
 <style>
 /* TV 상황판: 멀리서 보는 보기 전용 화면. 리모컨 없이 자동으로 넘어감(← → 이동, 확인 버튼 = 멈춤/다시)
    색·모양은 본 화면(theme.css)과 같은 양식: 흰 바탕, 차콜 글자, 빨강은 막대·밑줄 */
@@ -133,8 +133,8 @@ body.tv .login button,body.tv .login input{border-radius:4px}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202612261343"></script>
-<script src="common.js?v=202612261343"></script>
+<script src="config.js?v=202612261454"></script>
+<script src="common.js?v=202612261454"></script>
 <script>
 {
 const { C, U, DB, Auth, Risk, normDaily, normEquip, MapView, COLORS, equipShapes } = SP;
@@ -292,7 +292,7 @@ function slideToday() {
   const shapes = [];
   Risk.active(null, d).forEach(h => (h.zones || []).forEach(zn => { const z = C.zones.find(z => z.n === zn); if (SP.placed(z)) shapes.push({ t: 'rect', x: z.x, y: z.y, w: z.w, h: z.h, c: '#d93025', cls: 'hizone', lb: '상등급 ' + (h.dt || h.wk || '').trim().slice(0, 10) }); }));
   // 고른 것만: 업체를 고르면 그 업체 작업·장비만, 장비를 고르면 그 장비만(명일 작업은 업체 고른 것 기준)
-  if (showD) live.forEach(r => { if (F.co.size && !F.co.has(r.k)) return; if (!F.co.size && F.eq.size) return; r.items.forEach((it, i) => { const rk = r.risks[i]; fit(SP.itemRegions(it, r.f.workType), SP.MapV.kOf(r.f.mapK, d)).forEach(g => shapes.push({ t: 'rect', ...g, c: col[r.k], cls: rk.hi.length ? 'hi' : rk.hr.length ? 'hr' : '', lb: `${shortCo(r.name).slice(0, 6)}${it.floor ? ' ' + it.floor : ''}${rk.hi.length ? ' 상등급' : ''}`, dash: r.st === 'draft' || g.auto })); }); });
+  if (showD) live.forEach(r => { if (F.co.size && !F.co.has(r.k)) return; if (!F.co.size && F.eq.size) return; r.items.forEach((it, i) => { const rk = r.risks[i]; fit(SP.itemRegions(it, r.f.workType), SP.MapV.kOf(r.f.mapK, d)).forEach(g => shapes.push({ t: 'rect', ...g, c: col[r.k], cls: rk.hi.length ? 'hi' : rk.hr.length ? 'hr' : '', lb: `${shortCo(r.name).slice(0, 6)}${SP.sfx(it.floor)}${rk.hi.length ? ' 상등급' : ''}`, dash: r.st === 'draft' || g.auto })); }); });
   // 장비: 장비마다 고유 색(당사 화면과 같게). 여러 대가 보이면 신호수 등 표시에 장비 이름을 붙여 구분
   const eqShow = !showE ? [] : eqs.filter(([id, e]) => F.eq.size ? F.eq.has(id) : (!F.co.size || F.co.has(e.coKey)));
   eqShow.forEach(([id, e]) => { const f = normEquip(e.form), c = eqColor(id), tag = eqShow.length > 1 ? ` (${(f.machine || '장비').slice(0, 8)})` : '';
