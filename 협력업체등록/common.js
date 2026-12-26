@@ -306,10 +306,10 @@ function validateEquip(f) {
   if (f.from && f.to && f.from > f.to) m.push({ path: 'to', label: '사용 종료일이 시작일보다 빠름' });
   SURVEY.forEach(([k, l]) => need('survey.' + k, '사전조사: ' + l));
   f.checks.forEach((v, i) => { if (blank(v)) m.push({ path: 'checks.' + i, label: `점검 ${i + 1}번 결과` }); });
-  // 양중물도 필수. 양중이 없는 장비는 종류에 ‘해당 없음’(이때 중량·안전성은 안 적음). 중량물 취급이면 ‘해당 없음’ 불가
-  f.lifts.forEach((l, i) => {
-    if (isNA(l.kind) && f.kinds.includes('중량물 취급')) { m.push({ path: `lifts.${i}.kind`, label: `양중물 ${i + 1} 종류(중량물 취급)` }); return; }
-    need(`lifts.${i}.kind`, `양중물 ${i + 1} 종류`); if (isNA(l.kind)) return;
+  // 양중물은 ‘중량물 취급’을 골랐을 때만 적고, 그때는 필수(‘해당 없음’ 불가)
+  if (f.kinds.includes('중량물 취급')) f.lifts.forEach((l, i) => {
+    if (isNA(l.kind)) { m.push({ path: `lifts.${i}.kind`, label: `양중물 ${i + 1} 종류(중량물 취급)` }); return; }
+    need(`lifts.${i}.kind`, `양중물 ${i + 1} 종류`);
     need(`lifts.${i}.max`, `양중물 ${i + 1} 최대중량`); need(`lifts.${i}.ok`, `양중물 ${i + 1} 안전성`);
   });
   if (!f.map.work.length) m.push({ path: 'map.work', label: '작업계획도: 작업위치' });
@@ -319,7 +319,7 @@ function validateEquip(f) {
   if (!f.map.equip.length) m.push({ path: 'map.equip', label: '작업계획도: 장비 위치' });
   if (f.map.route.length < 2) m.push({ path: 'map.route', label: '작업계획도: 장비 이동경로(2점 이상)' });
 
-  need('sign.chief', '결재라인 협력회사 소장'); need('sign.gong', '결재라인 공종 구분'); need('sign.construct', '결재라인 공종 담당자'); need('sign.part', '결재라인 공종 책임자'); need('sign.safety', '결재라인 안전보건책임자'); need('sign.site', '결재라인 현장소장');
+  need('sign.chief', '결재라인 협력회사 소장'); need('sign.gong', '결재라인 공종 구분'); /* 공종 담당자는 없을 수 있어 필수 아님(현장 요청) */ need('sign.part', '결재라인 공종 책임자'); need('sign.safety', '결재라인 안전보건책임자'); need('sign.site', '결재라인 현장소장');
   return m;
 }
 /* 변경 전/후 비교 → [{label, before, after}] */
@@ -750,7 +750,7 @@ function equipCells(form, meta) {
   v['17,0'] = form.method;
   form.checks.forEach((x, i) => { v[(17 + i) + ',10'] = (x === '양호' ? '■' : '□') + ' 양호'; v[(17 + i) + ',12'] = (x === '불량' ? '■' : '□') + ' 불량'; });
   const sg = form.sign || {};   // 결재라인(작성 화면에서 입력)
-  v['25,0'] = `협력회사 소장 :  ${sg.chief || meta.chief || ''}  (인)`; v['25,3'] = `${sg.gong || '공종'} 담당자 :  ${sg.construct || ''}  (인)`; v['25,5'] = `${sg.gong || '공종'} 책임자 :  ${sg.part || (sg.gong && (form.from || '') < SIGN_REQ ? gongChief(sg.gong) : '')}  (인)`; v['25,7'] = `안전보건책임자 :  ${sg.safety || ''}  (인)`; v['25,10'] = `현장소장 :  ${sg.site || ''}  (인)`;
+  v['25,0'] = `협력회사 소장 :  ${sg.chief || meta.chief || ''}  (인)`; v['25,3'] = `${sg.gong || '공종'} 담당자 :  ${sg.construct ? sg.construct + '  (인)' : ''}`; v['25,5'] = `${sg.gong || '공종'} 책임자 :  ${sg.part || (sg.gong && (form.from || '') < SIGN_REQ ? gongChief(sg.gong) : '')}  (인)`; v['25,7'] = `안전보건책임자 :  ${sg.safety || ''}  (인)`; v['25,10'] = `현장소장 :  ${sg.site || ''}  (인)`;
   return v;
 }
 async function exportEquip(form, meta) {
