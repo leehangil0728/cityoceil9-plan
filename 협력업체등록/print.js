@@ -432,7 +432,7 @@ async function printDaily(form, meta, opt = {}) {
   const text = s => SP.FormText.get(s, opt.textMap);   // 제목·비고·비상연락처 등 고정 글(당사 ‘양식 문구’ 탭)
   // 현장 요청: 모든 글자 가운데 정렬, 협력회사책임자(B)·안전보건책임자(F) 열과
   // 투입 장비의 YES/NO 체크 칸(E 작업계획서·F 장비관련 서류·G 비파괴 검사)을 넓혀 글자가 칸에 붙지 않게
-  let html = await xlsxPage(zip, path, v, { center: true, widen: { B: 1.18, E: 1.3, F: 1.3, G: 1.3 }, rowsOut: layout, text, foot: stamp() + (meta.status ? ' · ' + meta.status : '') });
+  let html = await xlsxPage(zip, path, v, { center: true, widen: { B: 1.18, E: 1.3, F: 1.5, G: 1.3 }, rowsOut: layout, text, foot: stamp() + (meta.status ? ' · ' + meta.status : '') });
   // 2쪽: 배치도 작업 구간
   // 현장 요청으로 기본은 배치도 쪽 없이 양식 1장만(opt.withMap === true 일 때만 2쪽 배치도)
   if (opt.withMap === true && form.items.some(i => (i.regions || []).length)) {

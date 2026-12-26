@@ -482,8 +482,8 @@ function dailyCells(form, meta, opt = {}) {
   v.B3 = '현장명 : ' + C.siteName; v.H3 = `작업일 : ${y.slice(2)} 년 ${mo} 월 ${d} 일`;
   v.D4 = meta.company; v.G4 = form.workType; v.J4 = (form.writer || '') + '   (인)';
   // 결재라인 5칸(signRow 로 나눈 맨 아래 줄) — 작업(변경)계획서와 같은 순서. SIGN_REQ 전 계획서는 비운 이름에 예전 양식의 이름
-  const sg = form.sign || {}, r50 = R(50), old = n => meta.date < SIGN_REQ ? n : '', sgn = (l, n) => `${l}\n${n || ''}   (인)`;
-  v['B' + r50] = sgn('협력회사 소장', sg.chief || form.chief); v['D' + r50] = sg.construct ? sgn(`${sg.gong || '공종'} 담당자`, sg.construct) : `${sg.gong || '공종'} 담당자\nN/A`;
+  const sg = form.sign || {}, r50 = R(50), old = n => meta.date < SIGN_REQ ? n : '', sgn = (l, n) => `${l} : ${n || ''}\u00a0(인)`;
+  v['B' + r50] = sgn('협력회사 소장', sg.chief || form.chief); v['D' + r50] = sg.construct ? sgn(`${sg.gong || '공종'} 담당자`, sg.construct) : `${sg.gong || '공종'} 담당자 : N/A`;
   v['F' + r50] = sgn(`${sg.gong || '공종'} 책임자`, sg.sigong || old(sg.gong ? gongChief(sg.gong) : '정주현')); v['G' + r50] = sgn('안전보건책임자', sg.safety || old('정헌재')); v['I' + r50] = sgn('현장소장', sg.site || old('이재호'));
   const fill = (rr, list) => {
     const extra = list.slice(rr.length);
@@ -532,7 +532,11 @@ async function signRow(zip, path) {
   let s = await zip.file(path).async('string'), st = await zip.file('xl/styles.xml').async('string');
   const m = st.match(/<cellXfs count="(\d+)">/), row = s.match(/<row r="50"[^>]*>[\s\S]*?<\/row>/);
   if (!m || !row || !s.includes('<mergeCell ref="H50:I50"/>') || !s.includes('<mergeCell ref="J50:K50"/>')) throw new Error('양식 파일의 결재라인 칸을 찾지 못했습니다');
-  const n = +m[1], xf = b => `<xf numFmtId="0" fontId="15" fillId="0" borderId="${b}" xfId="14" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>`;
+  // 글꼴: 양식의 결재라인 글꼴(15번)을 8pt 로 줄여 ‘토목 책임자 : 이름 (인)’이 한 줄에 들어가게
+  const fm = st.match(/<fonts count="(\d+)"([^>]*)>([\s\S]*?)<\/fonts>/), f15 = fm && (fm[3].match(/<font>[\s\S]*?<\/font>|<font\/>/g) || [])[15];
+  if (!f15) throw new Error('양식 파일의 결재라인 글꼴을 찾지 못했습니다');
+  st = st.replace(fm[0], () => `<fonts count="${+fm[1] + 1}"${fm[2]}>${fm[3]}${f15.replace(/<sz val="[^"]*"\/>/, '<sz val="8"/>')}</fonts>`);
+  const n = +m[1], xf = b => `<xf numFmtId="0" fontId="${fm[1]}" fillId="0" borderId="${b}" xfId="14" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>`;
   st = st.replace(m[0], `<cellXfs count="${n + 3}">`).replace('</cellXfs>', xf(94) + xf(95) + xf(96) + '</cellXfs>');   // 94 왼쪽 굵은 선 · 95 가운데 · 96 오른쪽 굵은 선
   s = s.replace(row[0], row[0].match(/^<row[^>]*>/)[0] + [...'BCDEFGHIJK'].map(c => `<c r="${c}50" s="${c === 'B' ? n : c === 'K' ? n + 2 : n + 1}"/>`).join('') + '</row>')
     .replace('<mergeCell ref="H50:I50"/>', '<mergeCell ref="B50:C50"/><mergeCell ref="D50:E50"/>').replace('<mergeCell ref="J50:K50"/>', '<mergeCell ref="G50:H50"/><mergeCell ref="I50:K50"/>')
