@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202612261454';
+window.APP_V='202612261514';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -27,7 +27,7 @@ window.APP_V='202612261454';
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="씨엘9 SWP">
 <title>시티오씨엘9단지 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202612261454">
+<link rel="stylesheet" href="common.css?v=202612261514">
 <style>
 /* VOICE: 협력업체가 휴대폰으로 빠르게 — 종이 양식 순서 그대로, 반복은 버튼 하나로
    IDEA: 명일 안전작업계획서·작업(변경)계획서 결재판
@@ -51,7 +51,7 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;p
 .sosbox label small{color:var(--mut);font-weight:400}
 </style>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="theme.css?v=202612261454">
+<link rel="stylesheet" href="theme.css?v=202612261514">
 </head>
 <body>
 <header class="top"><img class="logo" src="logo.png" alt="IPARK현대산업개발" width="822" height="88"><h1>시티오씨엘9단지 Safety Work Plan<small id="subT"></small></h1><div class="who" id="who"></div></header>
@@ -62,10 +62,10 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;p
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
-<script src="config.js?v=202612261454"></script>
-<script src="common.js?v=202612261454"></script>
-<script src="print.js?v=202612261454"></script>
-<script src="attach.js?v=202612261454"></script>
+<script src="config.js?v=202612261514"></script>
+<script src="common.js?v=202612261514"></script>
+<script src="print.js?v=202612261514"></script>
+<script src="attach.js?v=202612261514"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -99,6 +99,7 @@ function shell() {
   open();
 }
 function open() {
+  byHand.clear();
   SP.MapV.use(date, false, null).then(ch => { if (ch && form) render(); });   // 그 날짜에 적용되는 배치도(계획서를 열면 그 계획서가 고른 배치도로)
   root.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   if (unwatch) { unwatch(); unwatch = null; } if (unAtt) { unAtt(); unAtt = null; }
@@ -211,13 +212,24 @@ function renderDaily() {
     ${ed ? '<button data-add="equip">+ 장비 추가</button>' : ''}
     <p class="hint">장비 제출 서류: 건설기계 등록증 · 장비보험(대인:무한, 대물:2억이상) · 장비기사 면허·기초안전교육 · 사업자등록증 · 임대차계약서 · 비파괴 관련 서류</p></div>
   <div class="card"><h2>결재라인 <small>인쇄·내려받기 양식 맨 아래 칸에 들어갑니다</small></h2><div class="g">
-    <label>협력회사책임자<input value="${U.esc(f.chief)}" disabled title="기본 정보의 ‘책임자’"></label>${gongSel()}${inp('sign.sigong', '시공 책임자', '', `list="gongList" placeholder="비우면 ${f.sign.gong ? (SP.gongChief(f.sign.gong) || '빈칸') : '정주현'}"`)}${inp('sign.safety', '안전보건책임자', '', 'placeholder="비우면 정헌재"')}${inp('sign.site', '현장소장', '', 'placeholder="비우면 이재호"')}</div>
+    <label>협력회사책임자<input value="${U.esc(f.chief)}" disabled title="기본 정보의 ‘책임자’"></label>${gongSel()}${nameSel('sign.sigong', `${f.sign.gong ? `(${U.esc(f.sign.gong)}) ` : ''}시공 책임자`)}${inp('sign.safety', '안전보건책임자', '', 'placeholder="성명"')}${inp('sign.site', '현장소장', '', 'placeholder="성명"')}</div>
     <p class="hint" style="margin:6px 0 0">협력회사책임자는 위 ‘기본 정보’의 책임자가 들어갑니다. 서명(인)은 인쇄한 종이에 합니다.</p></div>
   ${attCard()}${lists()}`;
 }
 // 결재라인 (공종)책임자의 공종: 토목·건축·전기·설비(현장 요청)
 const gongSel = () => { const g = U.getPath(form, 'sign.gong') || ''; return `<label>공종 구분<select data-p="sign.gong" ${dis()}><option value="">선택</option>${SP.GONGS.map(x => `<option ${x === g ? 'selected' : ''}>${x}</option>`).join('')}</select></label>`; };
-const lists = () => `<datalist id="gongList">${SP.gongNames(form && form.sign && form.sign.gong).map(v => `<option value="${U.esc(v)}">`).join('')}</datalist><datalist id="hoList">${[1, 2, 3, 4, 5].map(n => `<option value="${n}호">`).join('')}<option value="전체"></datalist><datalist id="floorList">${SP.floorList(null).map(n => `<option value="${SP.floorLabel(n)}">`).join('')}</datalist><datalist id="zoneList">${C.zones.map(z => `<option value="${U.esc(z.n)}">`).join('')}</datalist>
+// 고른 공종의 이름 목록에서 선택(목록에 없으면 ‘직접 입력’). 공종을 먼저 골라야 목록이 나옴
+const byHand = new Set();
+const nameSel = (p, label) => {
+  const g = (form.sign || {}).gong || '', v = U.getPath(form, p) || '', ns = g ? SP.gongNames(g) : [], hand = byHand.has(p) || (!!v && !ns.includes(v));
+  return `<label>${label}<select data-namesel="${p}" data-chipwrap="${p}" class="${hand ? '' : mc(p)}" ${g ? dis() : 'disabled'}><option value="">${g ? '선택' : '공종 구분을 먼저 고르세요'}</option>${ns.map(n => `<option ${!hand && n === v ? 'selected' : ''}>${U.esc(n)}</option>`).join('')}<option value="__hand" ${hand ? 'selected' : ''}>직접 입력</option></select>${hand ? `<input data-p="${p}" value="${U.esc(v)}" class="${mc(p)}" placeholder="성명" style="margin-top:6px" ${dis()}>` : ''}</label>`;
+};
+// 공종을 바꾸면 다른 공종의 이름은 비우고, 이름이 한 명뿐인 공종은 바로 넣음
+function gongChanged() {
+  const ns = SP.gongNames(form.sign.gong);
+  (tab === 'daily' ? ['sigong'] : ['construct', 'part']).forEach(k => { byHand.delete('sign.' + k); if (!ns.includes(form.sign[k])) form.sign[k] = form.sign.gong && ns.length === 1 ? ns[0] : ''; });
+}
+const lists = () => `<datalist id="hoList">${[1, 2, 3, 4, 5].map(n => `<option value="${n}호">`).join('')}<option value="전체"></datalist><datalist id="floorList">${SP.floorList(null).map(n => `<option value="${SP.floorLabel(n)}">`).join('')}</datalist><datalist id="zoneList">${C.zones.map(z => `<option value="${U.esc(z.n)}">`).join('')}</datalist>
   <datalist id="roleList">${['소장', '관리', '공사1', '공사2', '안전'].map(r => `<option value="${r}">`).join('')}</datalist>
   <datalist id="leaderList">${[...new Set(Object.values(favs).map(x => x.leader).filter(Boolean))].map(v => `<option value="${U.esc(v)}">`).join('')}</datalist>
   <datalist id="hazList">${['추락', '낙하', '협착', '끼임', '충돌', '전도', '붕괴', '화재', '감전', '질식', '베임'].map(v => `<option value="${v}">`).join('')}</datalist>
@@ -261,9 +273,9 @@ function renderEquip() {
     ${inp('place', '사용장소', 's4', 'list="zoneList"')}${sugg.length ? `<span class="s4">${sugg.map(z => `<button class="sm pri" data-suggeq="${U.esc(z.n)}">${U.esc(z.n)}를 작업위치로 표시</button> `).join('')}</span>` : ''}${inp('director', '작업지휘자(협력회사)', 's2')}${inp('signal', '신호수(유도자)', 's2')}
     ${inp('operator', '운전원')}${inp('licenseType', '면허(자격) 종류')}${inp('licenseNo', '면허번호', 's2')}</div></div>
   <div class="card"><h2>사전조사</h2><div class="g">${SURVEY.map(([k, l]) => inp('survey.' + k, l, 's2', 'placeholder="해당 없으면 \'무\'"')).join('')}</div></div>
-  <div class="card"><h2>양중물 <small>${f.kinds.includes('중량물 취급') ? '중량물 취급 — 필수' : '해당 시 작성'}</small></h2>
+  <div class="card"><h2>양중물 <small>양중이 없으면 종류에 ‘해당 없음’</small></h2>
     ${f.lifts.map((l, i) => `<div class="g" style="margin-bottom:8px">${inp(`lifts.${i}.kind`, '양중물 종류', 's2')}${inp(`lifts.${i}.max`, '최대 중량', '', 'placeholder="예: 0.1t"')}<label>안전성${chips(`lifts.${i}.ok`, ['OK', 'NO'], 'NO')}</label></div>`).join('')}
-    ${editable() && f.lifts.length < 2 ? '<button class="sm" data-add="lift">+ 양중물 추가</button>' : ''}</div>
+    ${editable() && !f.kinds.includes('중량물 취급') && !f.lifts[0].kind ? '<button class="sm" data-nolift="1">양중 해당 없음</button> ' : ''}${editable() && f.lifts.length < 2 && !SP.isNA(f.lifts[0].kind) ? '<button class="sm" data-add="lift">+ 양중물 추가</button>' : ''}${editable() && f.lifts.length > 1 ? ' <button class="sm warn" data-dellift="1">2번 양중물 삭제</button>' : ''}</div>
   <div class="card"><h2>세부작업방법</h2><div class="g">${area('method', '', 's4', 'style="min-height:110px" placeholder="1. 장비 반입&#10;2. 장비 점검 및 작업구역 설정"')}</div></div>
   <div class="card"><h2>중점안전관리사항 점검</h2><table class="t"><tbody>
     ${CHECKS.map((c, i) => `<tr><td>${i + 1}. ${U.esc(c)}</td><td style="width:140px">${chips('checks.' + i, ['양호', '불량'], '불량')}</td></tr>`).join('')}</tbody></table>
@@ -271,7 +283,7 @@ function renderEquip() {
   <div class="card"><h2>작업계획도</h2><p class="hint" style="margin:0">배치도에 작업위치·신호수·유도원·작업지휘자·장비·장비이동경로를 표시하세요. 속도제한 20km/h 이하. 인쇄할 때는 표시한 곳 둘레를 크게 키워 넣습니다(작업위치를 해당 구역만큼만 그리면 더 크게 나옵니다).</p>
     <p class="mut ${mc('map.work')}" style="margin:6px 0 0">작업위치 ${f.map.work.length} · ${SP.MAP_PINS.map(([k, l]) => `${l} ${(f.map[k] || []).length}`).join(' · ')} · 이동경로 ${f.map.route.length}점</p></div>
   <div class="card"><h2>결재라인 <small>인쇄·내려받기 양식 맨 아래 칸에 들어갑니다</small></h2><div class="g">
-    ${inp('sign.chief', '협력회사 소장')}${inp('sign.construct', '공사담당', '', 'placeholder="비우면 N/A"')}${gongSel()}${inp('sign.part', `(${U.esc((f.sign || {}).gong || '공종')})책임자`, '', `list="gongList"${(f.sign || {}).gong && SP.gongChief(f.sign.gong) ? ` placeholder="비우면 ${SP.gongChief(f.sign.gong)}"` : ''}`)}${inp('sign.safety', '안전보건책임자')}${inp('sign.site', '현장소장', 's2')}</div>
+    ${inp('sign.chief', '협력회사 소장')}${gongSel()}${nameSel('sign.construct', f.sign.gong ? `(${U.esc(f.sign.gong)})담당` : '공종담당')}${nameSel('sign.part', `(${U.esc(f.sign.gong || '공종')})책임자`)}${inp('sign.safety', '안전보건책임자')}${inp('sign.site', '현장소장', 's2')}</div>
     <p class="hint" style="margin:6px 0 0">서명(인)은 인쇄한 종이에 합니다.</p></div>
   ${attCard()}
   ${lists()}`;
@@ -291,7 +303,7 @@ async function renderHist() {
 /* ── 안내문 ── */
 function notice() {
   const s = doc && doc.state || {}, ch = doc && doc.change || {};
-  let h = missBox();
+  let h = missBox() || (!admin && editable() ? '<p class="hint" style="margin:0 0 8px"><b>모든 칸이 필수입니다.</b> 해당이 없으면 ‘해당 없음’이라고 적으세요.</p>' : '');
   if (admin) h += `<div class="notice edit"><b>당사 직접 수정</b> — 현재 상태: ${(STATUS[s.status || 'draft'] || STATUS.draft).t}. 저장하면 업체 계획서도 바로 바뀌고, 업체가 다시 고치려면 당사 승인을 받아야 합니다.${s.hdcEditedAt ? ` (최근 당사 수정 ${U.fmtTime(s.hdcEditedAt)} ${U.esc(s.hdcEditedBy || '')})` : ''}</div>`;
   if (s.status === 'confirmed') h += `<div class="notice lock"><b>확정됨</b> ${U.fmtTime(s.confirmedAt)} — 내용을 고칠 수 없습니다. 고칠 내용이 있으면 ‘수정 요청’을 누르세요(당사 승인 → 수정 → 당사 최종 승인).${s.approvedAt ? ` (최종 승인 ${U.fmtTime(s.approvedAt)})` : ''}${s.hdcEditedAt ? ` · <b>당사가 수정한 계획서입니다</b> ${U.fmtTime(s.hdcEditedAt)}` : ''}</div>`;
   if (s.status === 'unlockReq') h += `<div class="notice chg"><b>수정 요청 — 당사 승인 대기</b> ${U.fmtTime(s.requestedAt)} · 사유: ${U.esc(ch.reason)}<br>당사 안전관리자가 승인하면 잠금이 풀려 고칠 수 있습니다.</div>`;
@@ -529,7 +541,11 @@ const normOf = f => tab === 'daily' ? normDaily(f) : normEquip(f);
 function bindForm() {
   const F = $('form');
   F.addEventListener('input', e => { const p = e.target.dataset.p; if (!p || !form) return; U.setPath(form, p, e.target.type === 'checkbox' ? e.target.checked : e.target.value); if (p === 'from' && tab === 'equip' && SP.CoLock.covers(window.__coLockV, form.from)) { render(); return; } autosave(); if (showMiss) { missSet = new Set(missing().map(x => x.path)); e.target.classList.toggle('miss', missSet.has(p)); } renderBar(); });
-  F.addEventListener('change', e => { if (e.target.dataset.hipick) { const h = hiList().find(x => x.id === e.target.value); if (h) { form.hiHz = h.hz || ''; form.hiCm = h.cm || ''; autosave(); render(); } return; } if (e.target.dataset.p && /workers|count|isNew|workType|\.loc$|^place$|\.sub$|\.content$|^machine$|^regNo$|^from$|^to$|^method$|^sign\.gong$/.test(e.target.dataset.p)) render(); });
+  F.addEventListener('change', e => {
+    const np = e.target.dataset.namesel;
+    if (np) { const x = e.target.value; if (x === '__hand') byHand.add(np); else byHand.delete(np); U.setPath(form, np, x === '__hand' ? '' : x); autosave(); render(); return; }
+    if (e.target.dataset.p === 'sign.gong') { gongChanged(); autosave(); render(); return; }
+    if (e.target.dataset.hipick) { const h = hiList().find(x => x.id === e.target.value); if (h) { form.hiHz = h.hz || ''; form.hiCm = h.cm || ''; autosave(); render(); } return; } if (e.target.dataset.p && /workers|count|isNew|workType|\.loc$|^place$|\.sub$|\.content$|^machine$|^regNo$|^from$|^to$|^method$|^lifts\./.test(e.target.dataset.p)) render(); });
   root.addEventListener('click', async e => {
     const b = e.target.closest('button,a,.th'); if (!b) return; const d = b.dataset;
     if (d.attdel) { e.stopPropagation(); if (!(await ask({ title: '첨부 지우기', body: '이 첨부를 지웁니다. 되돌릴 수 없습니다.', okText: '지우기', okCls: 'warn' }))) return; await Attach.remove(attOpt(), d.attdel); return; }
@@ -538,6 +554,8 @@ function bindForm() {
     if (d.add === 'item') { form.items.push(blankItem()); act = form.items.length - 1; autosave(); render(); return; }
     if (d.add === 'staff') { form.staff.push({ role: '', name: '', phone: '', duty: '' }); autosave(); render(); return; }
     if (d.add === 'equip') { form.equip.push({ name: '', count: '', newCount: '', plan: '', docs: '', ndt: '' }); autosave(); render(); return; }
+    if (d.nolift) { form.lifts = [{ kind: '해당 없음', max: '', ok: '' }]; autosave(); render(); return; }
+    if (d.dellift) { form.lifts.splice(1); autosave(); render(); return; }
     if (d.add === 'lift') { form.lifts.push({ kind: '', max: '', ok: '' }); autosave(); render(); return; }
     if (d.delitem != null) { form.items.splice(+d.delitem, 1); if (!form.items.length) form.items.push(blankItem()); act = null; autosave(); render(); return; }
     if (d.fillna != null) { const it = form.items[+d.fillna], e = v => v == null || String(v).trim() === ''; ['floor', 'ho', 'equipUse', 'exclusion', 'remarks'].forEach(k => { if (e(it[k])) it[k] = '해당 없음'; }); ['platform', 'cutTool'].forEach(k => { if (e(it[k])) it[k] = '0'; }); autosave(); render(); return; }

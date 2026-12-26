@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202612261454';
+window.APP_V='202612261514';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -27,7 +27,7 @@ window.APP_V='202612261454';
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="씨엘9 SWP">
 <title>시티오씨엘9단지 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202612261454">
+<link rel="stylesheet" href="common.css?v=202612261514">
 <style>
 /* VOICE: 당사 안전관리자의 아침 점검판 — 누가 냈고 무엇이 확정·승인대기인지, 어디가 위험한지 한눈에
    IDEA: 현장 상황판(배치도 + 업체별 상태 표 + 승인함)
@@ -55,6 +55,14 @@ tr.click{cursor:pointer}tr.click:hover{background:#f7f8fb}tr.sel{background:#eef
 .dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px}
 .dl dt{color:var(--mut)}
 .dl dd{margin:0;white-space:pre-wrap}
+/* 업체가 낸 계획서 팝업 */
+#detail.pop{position:fixed;inset:0;z-index:18;overflow:auto;overscroll-behavior:contain;background:rgb(15 24 32 / .55);padding:16px}
+.popin{max-width:880px;margin:0 auto}
+.popin>.card{margin:0 0 12px}
+.pophd{position:sticky;top:0;z-index:1;display:flex;gap:8px;justify-content:flex-end;align-items:center;background:#fff;border-bottom:1px solid var(--line);padding:8px 12px}
+.pophd b{margin-right:auto}
+html.popon{overflow:hidden}
+@media(max-width:960px){#detail.pop{padding:0}}
 .diff td{vertical-align:top;white-space:pre-wrap}
 .diff .b{color:#8f1d15;text-decoration:line-through}.diff .a{color:#0b5e40;font-weight:600}
 .legend{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;font-size:12.5px}
@@ -74,7 +82,7 @@ a.btn{display:inline-flex;align-items:center;gap:4px;padding:8px 14px;border:1px
 .iss{display:block;font-size:12.5px;color:#b42318}.iss.ok{color:#11845b}.iss.w{color:#b54708}
 </style>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="theme.css?v=202612261454">
+<link rel="stylesheet" href="theme.css?v=202612261514">
 </head>
 <body>
 <header class="top"><img class="logo" src="logo.png" alt="IPARK현대산업개발" width="822" height="88"><h1>시티오씨엘9단지 Safety Work Plan<small id="subT"></small></h1><div class="who" id="who"></div></header>
@@ -86,16 +94,16 @@ a.btn{display:inline-flex;align-items:center;gap:4px;padding:8px 14px;border:1px
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
-<script src="config.js?v=202612261454"></script>
-<script src="common.js?v=202612261454"></script>
-<script src="print.js?v=202612261454"></script>
-<script src="attach.js?v=202612261454"></script>
-<script src="rest-admin.js?v=202612261454"></script>
-<script src="cold-items.js?v=202612261454"></script>
-<script src="health-admin.js?v=202612261454"></script>
-<script src="isafety-admin.js?v=202612261454"></script>
-<script src="sched-admin.js?v=202612261454"></script>
-<script src="form-text.js?v=202612261454"></script>
+<script src="config.js?v=202612261514"></script>
+<script src="common.js?v=202612261514"></script>
+<script src="print.js?v=202612261514"></script>
+<script src="attach.js?v=202612261514"></script>
+<script src="rest-admin.js?v=202612261514"></script>
+<script src="cold-items.js?v=202612261514"></script>
+<script src="health-admin.js?v=202612261514"></script>
+<script src="isafety-admin.js?v=202612261514"></script>
+<script src="sched-admin.js?v=202612261514"></script>
+<script src="form-text.js?v=202612261514"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, CHECKS, SURVEY, normDaily, normEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -106,7 +114,7 @@ const grpLast = {}, GRPS = [   // [아이콘, 묶음 이름, 메뉴들]
   [SP.ICO.health, '보건관리', ['rest', 'health']],
   [SP.ICO.chg, '승인함', ['chg']],
   ['<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3" stroke-linecap="round"/>', '기타', ['map', 'form', 'acct']]];
-let coLock = null, me, tab = 'day', date = U.addDays(U.iso(new Date()), 1), plans = {}, equip = {}, pending = {}, companies = {}, staff = {}, sel = null, map, unDay = null, seenPending = null;
+let coLock = null, me, tab = 'day', date = U.addDays(U.iso(new Date()), 1), plans = {}, equip = {}, pending = {}, companies = {}, staff = {}, sel = null, popOn = false, popY = 0, map, unDay = null, seenPending = null;
 let hidden = new Set(), hiSel = null, wx = {}, attList = {}, dong = null, floorSel = null, hoSel = null;   // 동별·층별·호별 보기
 let mapLayer = 'all', hiddenEq = new Set();   // 배치도: 보기(전체·명일·작업변경), 숨긴 장비
 let regKind = 'daily', eqAllMode = false, wk = null, wkLoading = null;   // 등록 탭(명일·작업변경), 계획서 확인 주간표
@@ -119,7 +127,7 @@ const fitTo = (sh, from) => sh.map(s => { if (s.t === 'line' && !(s.pts || []).l
   if (['day', 'sched', 'reg', 'chk', 'chg', 'isafety', 'hi', 'rest', 'health', 'map', 'form', 'acct'].includes(Q.get('tab'))) tab = Q.get('tab');
   if (/^\d{4}-\d{2}-\d{2}$/.test(Q.get('date') || '')) date = Q.get('date');
   if (Q.get('kind') === 'equip') regKind = 'equip';
-  if (Q.get('sel')) sel = Q.get('sel');
+  if (Q.get('sel')) { sel = Q.get('sel'); popOn = true; }
   if (location.search) history.replaceState(null, '', location.pathname); }
 const SITE_LL = { lat: 37.457, lon: 126.643 };   // 시티오씨엘 9단지 부근(날씨용)
 
@@ -190,6 +198,15 @@ function wxHtml() {
 }
 
 /* ── 그리기 ── */
+// 계획서 팝업: 닫으면 고르기도 풀림. ‘배치도에서 보기’는 팝업만 접고 배치도에는 고른 것만 남김
+
+function openPop(id) { sel = id; popOn = true; popY = 0; }
+function pop(html) {
+  const el = $('detail'); if (!popOn) return;
+  el.className = 'pop'; el.innerHTML = `<div class="popin" role="dialog" aria-modal="true" aria-label="계획서 보기"><div class="pophd"><b>계획서 보기</b><button type="button" data-popmap="1">배치도에서 보기</button><button type="button" class="pri" data-popx="1">✕ 닫기</button></div>${html}</div>`;
+}
+function closePop() { sel = null; popOn = false; render(); }
+addEventListener('keydown', e => { const p = document.getElementById('__print'); if (e.key === 'Escape' && $('detail') && $('detail').className === 'pop' && !document.querySelector('.modal') && !(p && p.classList.contains('show'))) closePop(); });
 function render() {
   if (!map) return;
   const n = Object.keys(pending).length, ni = ISafetyAdmin.badgeCount();
@@ -207,6 +224,8 @@ function render() {
   if (tab !== 'day') { const hl = document.querySelector('#map .hs-layer'); if (hl) hl.remove(); }   // 동·호 누르기는 대시보드에서만
   mapLost = 0;
   ({ day: renderDay, sched: () => { map.render([]); $('legend').innerHTML = ''; $('mapTitle').textContent = ''; SchedAdmin.render($('main'), $('topk')); }, reg: renderReg, chk: renderChk, chg: renderChg, isafety: renderISafety, hi: renderHi, rest: renderRest, health: renderHealth, map: renderMapAdm, form: renderForm, acct: renderAcct })[tab]();
+  // 팝업: 자료가 바뀌어 다시 그려도 보던 자리 유지
+  { const p = document.querySelector('#detail.pop'); document.documentElement.classList.toggle('popon', !!p); if (p) { p.scrollTop = popY; p.onscroll = () => { popY = p.scrollTop; }; p.onclick = e => { if (e.target === p) closePop(); }; } }
   // 배치도 고르기(그 날짜에 전경사진이 있을 때) · 다른 배치도에 그려서 못 옮긴 표시 안내
   const pk = SP.MapV.keyFor(date), ck = SP.MapV.k;
   $('mapKind').innerHTML = ['day', 'reg', 'chg', 'hi'].includes(tab) && (pk || ck !== 'base') ? `<span class="hint" style="margin:0;align-self:center">배치도:</span><button type="button" class="${ck !== 'base' ? 'on' : ''}" data-viewk="photo">전경사진</button><button type="button" class="${ck === 'base' ? 'on' : ''}" data-viewk="base">동 배치도</button>` : '';
@@ -267,13 +286,13 @@ function renderDay() {
     ${dong ? `<div class="chips sm" style="flex-wrap:wrap;margin-top:8px;max-height:110px;overflow:auto">${[['', '전체층']].concat(SP.floorList(dong).map(n => [String(n), SP.floorLabel(n)])).map(([v, l]) => { const n = v === '' ? all.filter(inDong).length : all.filter(x => inDong(x) && onFloor(x, +v)).length; return `<button type="button" class="${String(floorSel == null ? '' : floorSel) === v ? 'on' : ''}" data-floor="${v}" style="${n ? 'font-weight:700' : 'opacity:.45'}">${l}${n ? ` <small>${n}</small>` : ''}</button>`; }).join('')}</div>` : ''}
     ${dong && SP.DONG_HO[dong] ? `<div class="chips sm" style="flex-wrap:wrap;margin-top:6px">${[['', '전체호']].concat(Array.from({ length: SP.DONG_HO[dong] }, (_, i) => [String(i + 1), (i + 1) + '호'])).map(([v, l]) => { const n = v === '' ? all.filter(inDong).length : all.filter(x => inDong(x) && onHo(x, +v)).length; return `<button type="button" class="${String(hoSel == null ? '' : hoSel) === v ? 'on' : ''}" data-ho="${v}" style="${n ? 'font-weight:700' : 'opacity:.45'}">${l}${n ? ` <small>${n}</small>` : ''}</button>`; }).join('')}</div>` : ''}
     ${`<table class="t" style="margin-top:10px"><thead><tr><th>업체</th><th>위치</th><th>층</th><th>호</th><th>세부공종 · 작업 내용</th><th>인원</th><th>위험</th></tr></thead><tbody>${shown.map(x => `<tr class="click ${sel === x.k ? 'sel' : ''}" data-sel="${x.k}"><td><b>${U.esc(x.name)}</b>${x.st === 'draft' ? ' <span class="tag">작성중</span>' : ''}</td><td>${U.esc(x.it.loc)}</td><td>${U.esc(SP.itemFloor(x.it)) || '<span class="mut">-</span>'}</td><td>${U.esc(x.hoTxt) || '<span class="mut">-</span>'}</td><td><b>${U.esc(x.it.sub)}</b> <span class="sm">${U.esc(x.it.content)}</span></td><td>${U.esc(x.it.workers)}</td><td>${x.rk.hi.length ? '<span class="rk hi">상등급</span>' : ''}${x.rk.hr.length ? '<span class="rk hr">고위험</span>' : ''}</td></tr>`).join('') || `<tr><td colspan="7" class="empty">${dong ? `${U.esc(dong)} ${floorSel == null ? '' : SP.floorLabel(floorSel) + ' '}${hoSel == null ? '' : hoSel + '호 '}에 등록된 작업이 없습니다` : `${date} 등록된 작업이 없습니다`}</td></tr>`}</tbody></table>${noFloor ? `<p class="hint" style="margin:6px 0 0">층·호를 적지 않은 작업 ${noFloor}건은 ‘전체층’·‘전체호’에서 보입니다.</p>` : ''}`}</div>`;
-  const coHtml = `<div class="card"><h2>${date} (${U.dow(date)}) 업체별 작성 내용 <small>업체를 누르면 배치도에 그 업체 작업만 · 아래에 작성 내용 · 다시 누르면 전체</small></h2><table class="t cot"><thead><tr><th>업체</th><th>상태</th><th>작업</th><th>인원</th><th>장비</th><th>위험</th></tr></thead><tbody>
+  const coHtml = `<div class="card"><h2>${date} (${U.dow(date)}) 업체별 작성 내용 <small>업체를 누르면 작성 내용이 팝업으로 열립니다</small></h2><table class="t cot"><thead><tr><th>업체</th><th>상태</th><th>작업</th><th>인원</th><th>장비</th><th>위험</th></tr></thead><tbody>
     ${rows.map(r => { const ne = eqActive().filter(([, e]) => e.coKey === r.k && (e.state || {}).status !== 'cancelled').length; return `<tr class="click ${sel === r.k ? 'sel' : ''}${r.st === 'none' && !ne ? ' none' : ''}" data-sel="${r.k}"><td><b>${U.esc(r.name)}</b></td><td>${r.st === 'none' ? '<span class="tag">미제출</span>' : badge(r.st)}${reviewTag(r.p)}</td><td data-l="작업" class="${r.f ? '' : 'nil'}">${r.f ? r.f.items.filter(i => i.content || i.sub).length + '건' : '-'}</td><td data-l="인원" class="${r.f ? '' : 'nil'}">${r.f ? r.workers + '명' : '-'}</td><td data-l="장비" class="${ne ? '' : 'nil'}">${ne ? ne + '대' : '-'}</td><td>${r.risks.some(x => x.hi.length) ? '<span class="rk hi">상등급</span>' : ''}${r.risks.some(x => x.hr.length) ? '<span class="rk hr">고위험</span>' : ''}</td></tr>`; }).join('') || '<tr><td colspan="6" class="empty">등록된 업체가 없습니다. ‘계정 관리’에서 업체를 등록하세요.</td></tr>'}
   </tbody></table></div><div id="detail"></div>`;
   const kp = (n, t, c) => `<div class="kpi"><b${n && c ? ` style="color:${c}"` : ''}>${n}</b>${t}</div>`, live = rows.filter(r => r.st !== 'none' && r.st !== 'cancelled');   // 맨 위 요약 숫자
   $('topk').innerHTML = `<div class="kpis k6">${kp(live.length, '작성 업체')}${kp(rows.filter(r => r.st === 'none').length, '미제출', 'var(--red)')}${kp(live.filter(r => r.st === 'confirmed').length, '확정', 'var(--ok)')}${kp(all.length, '작업')}${kp(live.reduce((s, r) => s + r.workers, 0), '투입 인원')}${kp(all.filter(x => x.rk.hi.length).length, '상등급 작업', 'var(--red)')}</div>`;
   $('main').innerHTML = `${wxHtml()}${SchedAdmin.brief(date)}${dongHtml}${coHtml}`;
-  if (sel && companies[sel] || sel && plans[sel]) { const p = plans[sel] || {}; $('detail').innerHTML = dailyDetail(sel, p); if (p.form) { drawDaily(sel, p); loadAtt(`attach/d/${date}/${sel}`); } }
+  if (sel && companies[sel] || sel && plans[sel]) { const p = plans[sel] || {}; pop(dailyDetail(sel, p)); if (p.form) { drawDaily(sel, p); loadAtt(`attach/d/${date}/${sel}`); } }
   // 배치도: 확정·승인대기·수정 중·작성중 작업 구간 + 장비 작업계획도 + 상등급 위치(빨강)
   const shapes = hiZoneShapes(date), legend = [];
   // ── 배치도 보기 고르기: 문서(전체·명일·작업변경) / 업체별 / 장비별 ──
@@ -495,10 +514,10 @@ async function pickCopy(co) {
 }
 function regDaily(head) {
   const rows = dayRows();
-  $('main').innerHTML = `${head}${sosHelpCard()}<div class="card"><h2>${date} (${U.dow(date)}) 명일 안전작업계획서 <small>${rows.filter(r => r.st !== 'none').length}/${rows.length}곳 · 업체를 누르면 내용과 배치도</small></h2><table class="t cot"><thead><tr><th>업체</th><th>상태</th><th>작업</th><th>인원</th><th>위험</th><th>최종</th></tr></thead><tbody>
+  $('main').innerHTML = `${head}${sosHelpCard()}<div class="card"><h2>${date} (${U.dow(date)}) 명일 안전작업계획서 <small>${rows.filter(r => r.st !== 'none').length}/${rows.length}곳 · 업체를 누르면 계획서가 팝업으로 열립니다</small></h2><table class="t cot"><thead><tr><th>업체</th><th>상태</th><th>작업</th><th>인원</th><th>위험</th><th>최종</th></tr></thead><tbody>
     ${rows.map(r => `<tr class="click ${sel === r.k ? 'sel' : ''}${r.st === 'none' ? ' none' : ''}" data-sel="${r.k}"><td><b>${U.esc(r.name)}</b></td><td>${r.st === 'none' ? '<span class="tag">미제출</span>' : badge(r.st)}${reviewTag(r.p)}${(r.p.state || {}).hdcEditedAt ? ' <span class="tag">당사 작성·수정</span>' : ''}</td><td data-l="작업" class="${r.f ? '' : 'nil'}">${r.f ? r.f.items.filter(i => i.content || i.sub).length + '건' : '-'}</td><td data-l="인원" class="${r.f ? '' : 'nil'}">${r.f ? r.workers + '명' : '-'}</td><td>${r.risks.some(x => x.hi.length) ? '<span class="rk hi">상등급</span>' : ''}${r.risks.some(x => x.hr.length) ? '<span class="rk hr">고위험</span>' : ''}</td><td class="sm mut">${U.fmtTime((r.p.state || {}).confirmedAt || (r.p.state || {}).updatedAt || (r.p.state || {}).hdcEditedAt)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">등록된 업체가 없습니다. ‘계정 관리’에서 업체를 등록하세요.</td></tr>'}
   </tbody></table></div><div id="detail"></div>`;
-  if (sel) { const p = plans[sel] || {}; $('detail').innerHTML = dailyDetail(sel, p); if (p.form) { drawDaily(sel, p); loadAtt(`attach/d/${date}/${sel}`); } }
+  if (sel) { const p = plans[sel] || {}; pop(dailyDetail(sel, p)); if (p.form) { drawDaily(sel, p); loadAtt(`attach/d/${date}/${sel}`); } }
   // 배치도: 고른 업체(없으면 전체)의 작업 구간
   const sh = hiZoneShapes(date);
   rows.filter(r => r.f && r.st !== 'cancelled' && (!sel || r.k === sel)).forEach((r, ci) => r.f.items.forEach((it, i) => { const rk = r.risks[i], c = sel ? COLORS[i % 10] : COLORS[ci % 10];
@@ -509,14 +528,14 @@ function regDaily(head) {
 function regEquip(head) {
   const act = eqActive(), all = Object.entries(equip).filter(([, e]) => e.form);
   const list = (eqAllMode ? all : act).sort((a, b) => ((b[1].form || {}).from || '').localeCompare((a[1].form || {}).from || '') || (a[1].company || '').localeCompare(b[1].company || ''));
-  $('main').innerHTML = `${head}<div class="card"><h2>작업(변경)계획서 <small>장비별 1장 · 모두 고위험(작업계획서 대상)</small></h2>
+  $('main').innerHTML = `${head}<div class="card"><h2>작업(변경)계획서 <small>장비별 1장 · 누르면 계획서가 팝업으로 열립니다</small></h2>
     <div class="chips sm" style="margin-bottom:8px"><button type="button" data-eqmode="0" class="${eqAllMode ? '' : 'on'}">${date} 사용 ${act.length}</button><button type="button" data-eqmode="1" class="${eqAllMode ? 'on' : ''}">전체 ${all.length}</button></div>
     <table class="t"><thead><tr><th>업체</th><th>장비</th><th>사용기간</th><th>상태</th></tr></thead><tbody>
     ${list.map(([id, e]) => { const rk = Risk.equip(normEquip(e.form), e.company, date); return `<tr class="click ${sel === id ? 'sel' : ''}" data-sel="${id}"><td>${U.esc(e.company)}</td><td><b>${U.esc(e.form.machine)}</b> ${U.esc(e.form.regNo)}${rk.hi.length ? '<span class="rk hi">상등급</span>' : ''}</td><td class="sm">${U.esc(e.form.from)} ~ ${U.esc(e.form.to)}</td><td>${badge((e.state || {}).status)}${reviewTag(e)}</td></tr>`; }).join('') || '<tr><td colspan="4" class="empty">이 날 사용하는 장비 작업계획서가 없습니다.</td></tr>'}</tbody></table></div><div id="detail"></div>`;
   const e = sel && equip[sel];
   if (e) {
     const f = normEquip(e.form), s = e.state || {}, rk = Risk.equip(f, e.company, date), logs = Object.values(e.log || {}).sort((a, b) => a.at - b.at);
-    $('detail').innerHTML = `<div class="card"><h2>${U.esc(f.machine)} ${badge(s.status)}${Risk.badges(rk)} <small>${U.esc(e.company)} · ${f.kinds.map(U.esc).join(', ')}</small></h2>
+    pop(`<div class="card"><h2>${U.esc(f.machine)} ${badge(s.status)}${Risk.badges(rk)} <small>${U.esc(e.company)} · ${f.kinds.map(U.esc).join(', ')}</small></h2>
       ${s.status === 'cancelled' ? `<div class="notice cxl">작업취소 — 사유: ${U.esc(s.cancelReason)}</div>` : ''}
       ${rk.hi.length ? `<div class="notice hi">${rk.hi.map(h => `<b>상등급(업체 설정)</b>: ${U.esc(h.hz)}<div class="pre">${U.esc(h.cm)}</div>`).join('')}</div>` : ''}
       ${reviewNotice(e)}
@@ -528,7 +547,7 @@ function regEquip(head) {
       <table class="t" style="margin-top:10px"><tbody>${CHECKS.map((c, i) => `<tr><td>${i + 1}. ${U.esc(c)}</td><td style="color:${f.checks[i] === '불량' ? 'var(--red)' : 'inherit'}"><b>${U.esc(f.checks[i] || '-')}</b></td></tr>`).join('')}</tbody></table></details>
       <div id="attBox"></div>
       <h2 style="margin-top:14px">기록</h2><div class="list">${logs.map(l => `<div class="it"><span>${U.esc(l.type)} · ${U.esc(l.by)}${l.reason ? ' — ' + U.esc(l.reason) : ''}</span><span class="mut sm">${U.fmtTime(l.at)}</span></div>`).join('') || '<p class="mut">없음</p>'}</div>
-      <div class="btns">${reviewBtn(s.status, 'equip/' + sel)}<button data-xe="${sel}">원본 양식(PPT) 내려받기</button><button class="warn" data-dele="${sel}">계획서 삭제</button></div></div>`;
+      <div class="btns">${reviewBtn(s.status, 'equip/' + sel)}<button data-xe="${sel}">원본 양식(PPT) 내려받기</button><button class="warn" data-dele="${sel}">계획서 삭제</button></div></div>`);
     SP.paper($('paper'), 'equip', f, { company: e.company, chief: '', date: f.from, status: '' });
     loadAtt(`attach/e/${e.coKey}/${sel}`);
     map.render(hiZoneShapes(date).concat(fitTo(equipShapes(f, false), eK(f)))); $('mapTitle').textContent = '작업계획도 · ' + f.machine;
@@ -777,11 +796,13 @@ async function onClick(e) {
     if (d.eqmode != null) { eqAllMode = d.eqmode === '1'; sel = null; render(); return; }
     if (d.regnew) { const co = $('regCo').value; if (!co) { U.toast('업체를 먼저 고르세요'); $('regCo').focus(); return; } location.href = `index.html?hdc=1&co=${encodeURIComponent(co)}&date=${date}${regKind === 'equip' ? '&neweq=1' : ''}`; return; }
     if (d.regcopy) { const co = $('regCo').value; if (!co) { U.toast('복사할 업체를 먼저 고르세요'); $('regCo').focus(); return; } await pickCopy(co); return; }
-    if (d.goreg) { const [k, dd] = d.goreg.split('|'); tab = 'reg'; regKind = 'daily'; sel = k; if (dd !== date) { date = dd; watchDay(); } render(); window.scrollTo(0, 0); return; }
-    if (d.goeq) { tab = 'reg'; regKind = 'equip'; sel = d.goeq; eqAllMode = !eqActive().some(([i]) => i === d.goeq); render(); window.scrollTo(0, 0); return; }
+    if (d.goreg) { const [k, dd] = d.goreg.split('|'); tab = 'reg'; regKind = 'daily'; openPop(k); if (dd !== date) { date = dd; watchDay(); } render(); window.scrollTo(0, 0); return; }
+    if (d.goeq) { tab = 'reg'; regKind = 'equip'; openPop(d.goeq); eqAllMode = !eqActive().some(([i]) => i === d.goeq); render(); window.scrollTo(0, 0); return; }
     if (d.copymiss) { const names = dayRows().filter(r => r.st === 'none').map(r => r.name); const txt = `[${date}(${U.dow(date)}) 명일 안전작업계획서 미제출] ${names.join(', ')}`; try { await navigator.clipboard.writeText(txt); U.toast('복사했습니다 — 단톡방 등에 붙여 넣으세요'); } catch (x) { prompt('아래 글을 복사하세요', txt); } return; }
     if (d.d != null) { date = d.d === '0' ? U.addDays(U.iso(new Date()), 1) : U.addDays(date, +d.d); sel = null; watchDay(); render(); return; }
-    if (d.sel) { sel = sel === d.sel ? null : d.sel; render(); return; }
+    if (d.popx) { closePop(); return; }
+    if (d.popmap) { popOn = false; render(); $('map').scrollIntoView({ block: 'center' }); return; }
+    if (d.sel) { if (sel === d.sel) sel = null; else openPop(d.sel); render(); return; }
     if (d.hisel) { if (e.target.closest('select,a')) return; hiSel = hiSel === d.hisel ? null : d.hisel; render(); return; }
     if (d.unz) { const z = ((Risk.items[d.unz] || {}).zones || []).filter(x => x !== d.z); await DB.set(`hirisk/items/${d.unz}/zones`, z.length ? z : null); return; }
     if (d.hiclear) { if (!d.sure) { b.dataset.sure = 1; b.textContent = '한 번 더 누르면 모두 지움'; return; } await DB.update({ 'hirisk/items': null, 'hirisk/meta': null }); U.toast('위험요인 목록을 지웠습니다(점검일지는 남김)'); return; }
