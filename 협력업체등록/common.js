@@ -268,20 +268,20 @@ const gongChief = g => GONG_CHIEF[g] || '';
 const gongNames = g => [...new Set([...(g ? [gongChief(g)] : Object.values(GONG_CHIEF)), ...(C.supervisorsHDC || []).filter(s => !g || s.includes('(' + g + ')')).map(s => s.replace(/\(.*\)/, ''))].filter(Boolean))];
 // 이 날짜 작업분부터 결재라인 이름은 모두 직접 고름·적음(비우면 넣던 기본 이름 없음). 그 전 계획서는 다시 인쇄해도 예전 그대로
 const SIGN_REQ = '2026-12-27';
-const blankDaily = () => ({ workType: '', writer: '', chief: '', items: [blankItem()], staff: [{ role: '소장', name: '', phone: '', duty: '' }], equip: [], sign: { sigong: '', safety: '', site: '' } });
+const blankDaily = () => ({ workType: '', writer: '', chief: '', items: [blankItem()], staff: [{ role: '소장', name: '', phone: '', duty: '' }], equip: [], sign: { chief: '', construct: '', sigong: '', safety: '', site: '' } });
 // ‘해당 없음’으로 적은 값(필수 칸을 채우려고 적은 것)은 배치도 이름표·양식의 위치 칸·S.O.S에는 빈칸처럼 다룸
 const isNA = v => /^(없음|해당\s*없음|무|-|n\/?a)$/i.test(String(v == null ? '' : v).trim());
 const naless = v => isNA(v) ? '' : String(v == null ? '' : v).trim();
 const sfx = v => naless(v) ? ' ' + naless(v) : '';
 const blankEquip = from => ({ hi: '', hiHz: '', hiCm: '', kinds: [], writeDate: U.iso(new Date()), machine: '', regNo: '', from: from || '', to: from || '', place: '', director: '', signal: '', operator: '', licenseType: '', licenseNo: '', survey: {}, lifts: [{ kind: '', max: '', ok: '' }], method: '', checks: CHECKS.map(() => ''), map: { work: [], signal: [], guide: [], director: [], equip: [], route: [] }, sign: { chief: '', construct: '', part: '', safety: '', site: '' } });
-function normDaily(f) { f = Object.assign(blankDaily(), U.clone(f) || {}); f.items = (f.items || []).map(i => Object.assign(blankItem(), i, { regions: i.regions || [] })); if (!f.items.length) f.items = [blankItem()]; f.staff = f.staff || []; f.equip = f.equip || []; f.sign = Object.assign({ sigong: '', safety: '', site: '' }, f.sign || {}); return f; }
+function normDaily(f) { f = Object.assign(blankDaily(), U.clone(f) || {}); f.items = (f.items || []).map(i => Object.assign(blankItem(), i, { regions: i.regions || [] })); if (!f.items.length) f.items = [blankItem()]; f.staff = f.staff || []; f.equip = f.equip || []; f.sign = Object.assign({ chief: '', construct: '', sigong: '', safety: '', site: '' }, f.sign || {}); return f; }
 function normEquip(f) { const b = blankEquip(); f = Object.assign(b, U.clone(f) || {}); f.map = Object.assign({ work: [], signal: [], guide: [], director: [], equip: [], route: [] }, f.map || {}); f.checks = CHECKS.map((_, i) => (f.checks || [])[i] || ''); f.lifts = f.lifts && f.lifts.length ? f.lifts : [{ kind: '', max: '', ok: '' }]; f.survey = f.survey || {}; f.kinds = f.kinds || []; f.sign = Object.assign({ chief: '', construct: '', part: '', safety: '', site: '' }, f.sign || {}); return f; }
 
 /* ── 필수 항목 검사 → [{path, label}] ───────────── */
 const blank = v => v == null || String(v).trim() === '';
 function validateDaily(f) {
   const m = [], need = (p, l) => { if (blank(U.getPath(f, p))) m.push({ path: p, label: l }); };
-  need('workType', '공종'); need('writer', '작성자'); need('chief', '책임자'); need('sign.gong', '결재라인 공종 구분'); need('sign.sigong', '결재라인 공종 책임자'); need('sign.safety', '결재라인 안전보건책임자'); need('sign.site', '결재라인 현장소장');
+  need('workType', '공종'); need('writer', '작성자'); need('chief', '책임자'); need('sign.chief', '결재라인 협력회사 소장'); need('sign.gong', '결재라인 공종 구분'); need('sign.sigong', '결재라인 공종 책임자'); need('sign.safety', '결재라인 안전보건책임자'); need('sign.site', '결재라인 현장소장');
   const items = f.items.filter(i => !blank(i.loc) || !blank(i.sub) || !blank(i.content));
   if (!items.length) m.push({ path: 'items.0.content', label: '작업내용 1건 이상' });
   f.items.forEach((it, i) => {
@@ -480,11 +480,11 @@ function dailyCells(form, meta, opt = {}) {
   const R = r => r <= 28 ? r : r <= 37 ? r + dS : r + dS + dE;   // 원본 줄 번호 → 출력 줄 번호(책임자·장비 칸 아래)
   const layout = [...Array.from({ length: 28 }, (_, i) => i + 1), ...blockRows(29, 34, nS), 35, 36, 37, ...blockRows(38, 42, nE), ...Array.from({ length: 18 }, (_, i) => 43 + i)];
   v.B3 = '현장명 : ' + C.siteName; v.H3 = `작업일 : ${y.slice(2)} 년 ${mo} 월 ${d} 일`;
-  v.D4 = meta.company; v.G4 = form.workType; v.J4 = (form.writer || '') + '   (인)'; v['C' + R(50)] = (form.chief || '') + '   (인)'; v['D' + R(50)] = '공종 책임자';   // 결재라인: 공사팀장 → 공종 책임자(현장 요청)
-  // 결재라인 이름(작성 화면에서 입력). 비우면 양식에 적힌 이름 그대로
-  // 공종(토목·건축·전기·설비)을 고르면 ‘건축 책임자’처럼 표시하고, 이름을 비우면 그 공종 담당자 이름
-  const sg = form.sign || {}, r50 = R(50); if (sg.gong) { v['D' + r50] = `${sg.gong} 책임자`; v['E' + r50] = (sg.sigong || gongChief(sg.gong)) + '   (인)'; } else if (sg.sigong) v['E' + r50] = sg.sigong + '   (인)'; if (sg.safety) v['G' + r50] = sg.safety + '   (인)'; if (sg.site) v['J' + r50] = sg.site + '   (인)';
-  if (meta.date >= SIGN_REQ) { v['E' + r50] = (sg.sigong || '') + '   (인)'; v['G' + r50] = (sg.safety || '') + '   (인)'; v['J' + r50] = (sg.site || '') + '   (인)'; }
+  v.D4 = meta.company; v.G4 = form.workType; v.J4 = (form.writer || '') + '   (인)';
+  // 결재라인 5칸(signRow 로 나눈 맨 아래 줄) — 작업(변경)계획서와 같은 순서. SIGN_REQ 전 계획서는 비운 이름에 예전 양식의 이름
+  const sg = form.sign || {}, r50 = R(50), old = n => meta.date < SIGN_REQ ? n : '', sgn = (l, n) => `${l}\n${n || ''}   (인)`;
+  v['B' + r50] = sgn('협력회사 소장', sg.chief || form.chief); v['D' + r50] = sg.construct ? sgn(`${sg.gong || '공종'} 담당자`, sg.construct) : `${sg.gong || '공종'} 담당자\nN/A`;
+  v['F' + r50] = sgn(`${sg.gong || '공종'} 책임자`, sg.sigong || old(sg.gong ? gongChief(sg.gong) : '정주현')); v['G' + r50] = sgn('안전보건책임자', sg.safety || old('정헌재')); v['I' + r50] = sgn('현장소장', sg.site || old('이재호'));
   const fill = (rr, list) => {
     const extra = list.slice(rr.length);
     rr.forEach((r, i) => {
@@ -527,13 +527,25 @@ const FormText = {
   watch(cb) { return DB.watch('hirisk/formText', v => { this.set(v); if (cb) cb(); }); }
 };
 /* 양식 시트의 고정 글 목록(값을 채우는 칸·YES/NO 칸 제외) + 글상자 문단 — ‘양식 문구’ 탭이 씀 */
+/* 명일 양식 맨 아래 결재 줄(50줄)을 4칸 → 5칸으로 나눔. 원본 양식 파일은 그대로 두고 인쇄·내려받기 때만 바꿈 */
+async function signRow(zip, path) {
+  let s = await zip.file(path).async('string'), st = await zip.file('xl/styles.xml').async('string');
+  const m = st.match(/<cellXfs count="(\d+)">/), row = s.match(/<row r="50"[^>]*>[\s\S]*?<\/row>/);
+  if (!m || !row || !s.includes('<mergeCell ref="H50:I50"/>') || !s.includes('<mergeCell ref="J50:K50"/>')) throw new Error('양식 파일의 결재라인 칸을 찾지 못했습니다');
+  const n = +m[1], xf = b => `<xf numFmtId="0" fontId="15" fillId="0" borderId="${b}" xfId="14" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>`;
+  st = st.replace(m[0], `<cellXfs count="${n + 3}">`).replace('</cellXfs>', xf(94) + xf(95) + xf(96) + '</cellXfs>');   // 94 왼쪽 굵은 선 · 95 가운데 · 96 오른쪽 굵은 선
+  s = s.replace(row[0], row[0].match(/^<row[^>]*>/)[0] + [...'BCDEFGHIJK'].map(c => `<c r="${c}50" s="${c === 'B' ? n : c === 'K' ? n + 2 : n + 1}"/>`).join('') + '</row>')
+    .replace('<mergeCell ref="H50:I50"/>', '<mergeCell ref="B50:C50"/><mergeCell ref="D50:E50"/>').replace('<mergeCell ref="J50:K50"/>', '<mergeCell ref="G50:H50"/><mergeCell ref="I50:K50"/>')
+    .replace(/<mergeCells count="(\d+)"/, (_, k) => `<mergeCells count="${+k + 2}"`);
+  zip.file(path, s); zip.file('xl/styles.xml', st);
+}
 async function dailyTexts(zip, path) {
   const P = new DOMParser(), fill = dailyCells(normDaily({}), { date: '2026-01-01', company: '' }).v;
   const sst = zip.file('xl/sharedStrings.xml') ? P.parseFromString(await zip.file('xl/sharedStrings.xml').async('string'), 'application/xml') : null;
   const strs = sst ? [...sst.getElementsByTagNameNS(XNS, 'si')].map(si => [...si.getElementsByTagNameNS(XNS, 't')].filter(t => t.parentNode.localName !== 'rPh').map(t => t.textContent).join('')) : [];
   const ws = P.parseFromString(await zip.file(path).async('string'), 'application/xml'), out = [];
   [...ws.getElementsByTagNameNS(XNS, 'c')].forEach(c => {
-    const ref = c.getAttribute('r'), v = c.getElementsByTagNameNS(XNS, 'v')[0]; if (fill[ref] !== undefined || c.getAttribute('t') !== 's' || !v) return;
+    const ref = c.getAttribute('r'), v = c.getElementsByTagNameNS(XNS, 'v')[0]; if (fill[ref] !== undefined || /^[B-K]50$/.test(ref) || c.getAttribute('t') !== 's' || !v) return;
     const t = strs[+v.textContent] || ''; if (t.trim() && !/^YES\s*□/.test(t)) out.push({ where: ref + ' 칸', f: t.trim() });
   });
   for (const dp of await drawingsOf(zip, path)) {
@@ -583,7 +595,7 @@ async function exportDaily(form, meta) {
   if (!window.JSZip) throw new Error('내보내기 도구를 불러오지 못했습니다(인터넷 연결 확인)');
   const zip = await JSZip.loadAsync(await loadTemplate('daily.xlsx'));
   const P = new DOMParser(), S = new XMLSerializer();
-  const { wb, idx, path, others } = await dailySheet(zip);
+  const { wb, idx, path, others } = await dailySheet(zip); await signRow(zip, path);
   await FormText.ready(); await xlFormText(zip, path);   // 제목·비고·비상연락처 등 고정 글(당사 ‘양식 문구’)
   const doc = P.parseFromString(await zip.file(path).async('string'), 'application/xml');
   const { v, over } = dailyCells(form, meta);
@@ -1121,5 +1133,5 @@ if (APP_PAGE && 'serviceWorker' in navigator) navigator.serviceWorker.addEventLi
   location.href = to;
 });
 
-window.SP = { isNA, naless, sfx, Push, WpReg, ICO, navBtn, NAV_ALL, C, U, DB, Auth, STATUS, badge, GONGS, gongChief, gongNames, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, DONG_HO, hoList, itemRegions, itemFloor, itemHo, DONG_UNITS, loadTemplate, mapImage, dailyCells, dailySheet, FormText, dailyTexts, equipCells, planPng, planSheet, exportDaily, exportEquip, loginScreen, pwScreen, headerWho, pageOf, SOS, MapV, placed, convShape, deleteDoc, CoPick, CoFix, CoLock };
+window.SP = { signRow, isNA, naless, sfx, Push, WpReg, ICO, navBtn, NAV_ALL, C, U, DB, Auth, STATUS, badge, GONGS, gongChief, gongNames, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, DONG_HO, hoList, itemRegions, itemFloor, itemHo, DONG_UNITS, loadTemplate, mapImage, dailyCells, dailySheet, FormText, dailyTexts, equipCells, planPng, planSheet, exportDaily, exportEquip, loginScreen, pwScreen, headerWho, pageOf, SOS, MapV, placed, convShape, deleteDoc, CoPick, CoFix, CoLock };
 })();

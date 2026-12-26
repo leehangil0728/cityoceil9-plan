@@ -425,7 +425,7 @@ const stamp = () => `${C.appName} · 인쇄 ${new Date().toLocaleString('ko-KR')
 async function printDaily(form, meta, opt = {}) {
   if (!window.JSZip) throw new Error('인쇄 도구를 불러오지 못했습니다');
   const zip = await JSZip.loadAsync(await SP.loadTemplate('daily.xlsx'));
-  const { path } = await SP.dailySheet(zip);
+  const { path } = await SP.dailySheet(zip); await SP.signRow(zip, path);
   // 상주 책임자 줄은 적은 만큼, 투입 장비는 5줄 넘으면 늘림 · 작업내용의 상등급·고위험 표시는 넣지 않음(현장 요청 2026-12-10)
   const { v, layout } = SP.dailyCells(form, meta, { grow: true });
   await SP.FormText.ready();
