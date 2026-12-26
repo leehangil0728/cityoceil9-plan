@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202612261327';
+window.APP_V='202612261343';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -27,7 +27,7 @@ window.APP_V='202612261327';
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="씨엘9 SWP">
 <title>시티오씨엘9단지 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202612261327">
+<link rel="stylesheet" href="common.css?v=202612261343">
 <style>
 /* VOICE: 협력업체가 휴대폰으로 빠르게 — 종이 양식 순서 그대로, 반복은 버튼 하나로
    IDEA: 명일 안전작업계획서·작업(변경)계획서 결재판
@@ -51,7 +51,7 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;p
 .sosbox label small{color:var(--mut);font-weight:400}
 </style>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="theme.css?v=202612261327">
+<link rel="stylesheet" href="theme.css?v=202612261343">
 </head>
 <body>
 <header class="top"><img class="logo" src="logo.png" alt="IPARK현대산업개발" width="822" height="88"><h1>시티오씨엘9단지 Safety Work Plan<small id="subT"></small></h1><div class="who" id="who"></div></header>
@@ -62,10 +62,10 @@ main{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px;p
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
-<script src="config.js?v=202612261327"></script>
-<script src="common.js?v=202612261327"></script>
-<script src="print.js?v=202612261327"></script>
-<script src="attach.js?v=202612261327"></script>
+<script src="config.js?v=202612261343"></script>
+<script src="common.js?v=202612261343"></script>
+<script src="print.js?v=202612261343"></script>
+<script src="attach.js?v=202612261343"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -197,6 +197,7 @@ const lists = () => `<datalist id="gongList">${SP.gongNames(form && form.sign &&
   <datalist id="eqNameList">${['굴착기 06W', '굴착기 10W', '굴착기 30톤', '천공기', '항타기', '기중기', '살수차', '덤프트럭', '로더', '롤러', '고소작업차', '지게차'].map(v => `<option value="${v}">`).join('')}</datalist>`;
 
 /* ── 작업(변경)계획서 ── */
+const wpNeed = (f, st) => st === 'cancelled' ? '' : SP.WpReg.need(me.key, f);   // I-Safety 작업계획서에 없는 장비인지
 // 작업(변경)계획서 목록을 사용 시작일별로 묶음(현장 요청: 날짜를 누르면 그 날 계획서가 펼쳐짐). 펼친 날짜는 다시 그려도 유지
 const eqOpenD = new Set();
 const eqCount = () => { const n = document.querySelectorAll('.eqpick:checked').length; document.querySelectorAll('.nPrEq').forEach(s => { s.textContent = n; }); };
@@ -210,7 +211,7 @@ function renderEquip() {
     $('form').innerHTML = `<div class="card"><h2>작업(변경)계획서 <small>장비별로 1장</small></h2>
       ${ids.some(id => canP(eqList[id])) ? `<div class="btns" style="margin:0 0 8px;align-items:center;flex-wrap:wrap"><button class="pri" data-printeqs="1">🖨 체크한 계획서 한번에 인쇄 (<span class="nPrEq">${nOn}</span>장)</button>${admin ? '' : `<button data-copyeqs="1">📋 체크한 계획서 복사해서 새로 (<span class="nPrEq">${nOn}</span>장)</button>`}<button class="sm" data-eqchk="all">모두 체크</button><button class="sm" data-eqchk="now">사용 중인 것만</button><button class="sm" data-eqchk="none">모두 해제</button></div><p class="hint" style="margin:0 0 8px">필요한 계획서만 체크하세요. ‘복사해서 새로’는 체크한 계획서를 사용기간 ${date}로 새로 만들고 점검 결과는 비웁니다(작성중으로 저장).</p>` : ''}<div class="list">
       ${ids.length ? eqGroups(ids).map(([d, gids]) => `<details class="eqd" data-eqd="${U.esc(d)}" ${eqOpenD.has(d) ? 'open' : ''}><summary>📅 ${d ? `${U.esc(d)} (${U.dow(d)})` : '날짜 없음'} <small>사용 시작 · ${gids.length}건 · ${U.esc([...new Set(gids.map(id => (eqList[id].form || {}).machine).filter(Boolean))].slice(0, 4).join(', '))}</small></summary>
-        ${gids.map(id => { const e = eqList[id], f = e.form || {}; return `<div class="it"><span>${canP(e) ? `<input type="checkbox" class="eqpick" value="${id}" ${defOn(e) ? 'checked' : ''} style="width:18px;height:18px;vertical-align:middle;margin-right:6px"> ` : ''}<b>${U.esc(f.machine || '장비명 없음')}</b> ${U.esc(f.regNo || '')} <span class="tag">${U.esc(f.from || '')} ~ ${U.esc(f.to || '')}</span> ${badge(e.state && e.state.status)}${e.form ? Risk.badges(Risk.equip(SP.normEquip(e.form), me.name, date)) : ''}</span><span><button class="sm" data-open="${id}">열기</button>${admin ? '' : ` <button class="sm" data-copyeq="${id}">복사해서 새로</button>`}</span></div>`; }).join('')}</details>`).join('') : '<p class="empty">아직 작성한 작업계획서가 없습니다.</p>'}
+        ${gids.map(id => { const e = eqList[id], f = e.form || {}; return `<div class="it"><span>${canP(e) ? `<input type="checkbox" class="eqpick" value="${id}" ${defOn(e) ? 'checked' : ''} style="width:18px;height:18px;vertical-align:middle;margin-right:6px"> ` : ''}<b>${U.esc(f.machine || '장비명 없음')}</b> ${U.esc(f.regNo || '')} <span class="tag">${U.esc(f.from || '')} ~ ${U.esc(f.to || '')}</span> ${badge(e.state && e.state.status)}${(f.to || f.from || '') >= td && wpNeed(f, (e.state || {}).status) ? '<span class="rk hi">I-Safety 작성 필요</span>' : ''}${e.form ? Risk.badges(Risk.equip(SP.normEquip(e.form), me.name, date)) : ''}</span><span><button class="sm" data-open="${id}">열기</button>${admin ? '' : ` <button class="sm" data-copyeq="${id}">복사해서 새로</button>`}</span></div>`; }).join('')}</details>`).join('') : '<p class="empty">아직 작성한 작업계획서가 없습니다.</p>'}
       </div><button class="pri" data-neweq="1" style="margin-top:10px">+ 새 작업계획서${admin ? '(당사 작성)' : ''}</button></div>`;
     $('form').querySelectorAll('details.eqd').forEach(dt => { dt.ontoggle = () => { dt.open ? eqOpenD.add(dt.dataset.eqd) : eqOpenD.delete(dt.dataset.eqd); }; });
     $('form').querySelectorAll('.eqpick').forEach(c => { c.onchange = eqCount; });
@@ -219,6 +220,7 @@ function renderEquip() {
   if (!form) { $('form').innerHTML = '<div class="card"><p class="mut" style="margin:0">작업계획서를 불러오는 중…</p></div>'; return; }   // 서버 자료가 오기 전
   const f = form, rk = Risk.equip(f, me.name, f.from), sugg = editable() && !f.map.work.length ? zonesIn(f.place).filter(SP.placed) : [];
   $('form').innerHTML = notice() + `<div class="quick"><button data-close="1">← 목록</button>${editable() ? '<button data-q="attach">📄 종이 양식 첨부·인식</button>' : ''}</div>
+  ${wpNeed(f, status()) ? `<div class="notice hi" role="status"><b>I-Safety 2.0 작업계획서 작성 필요</b><div style="margin-top:6px">${U.esc(wpNeed(f, status()))} I-Safety 2.0에 작업계획서를 등록해 주세요.</div><div class="sm" style="margin-top:4px">I-Safety 자료 ${SP.WpReg.at()} 기준 · 그 뒤에 등록했다면 다음 갱신 때 사라집니다</div></div>` : ''}
   ${rk.hi.length ? `<div class="notice hi"><b>위험성평가 상등급 작업</b> ${Risk.badges(rk)}${rk.hi.map(h => `<div style="margin-top:6px"><b>· ${U.esc(h.dt || h.wk)}</b>: ${U.esc(h.hz)}<div style="white-space:pre-wrap">${U.esc(h.cm || '')}</div></div>`).join('')}</div>` : ''}
   <div class="card"><h2>작업 구분 ${Risk.badges(rk)}</h2><span class="chips ${mc('kinds')}">${EQ_KINDS.map(k => `<button type="button" class="${f.kinds.includes(k) ? 'on' : ''}" data-kind="${k}" ${dis()}>${k}</button>`).join('')}</span></div>
   <div class="card"><h2>장비 · 인원</h2><div class="g">
@@ -397,6 +399,7 @@ function goMissing() {
 }
 
 /* ── 동작 ── */
+const wpAsk = () => tab === 'equip' && wpNeed(form) ? '<b style="color:var(--red)">I-Safety 2.0 작업계획서 작성 필요</b><br>' + U.esc(wpNeed(form)) + '<br><br>' : '';
 async function act_(name) {
   const st = status(), P = basePath(), now = Date.now();
   const meta = () => ({ company: me.name, date, chief: '', status: (STATUS[st] || STATUS.draft).t });
@@ -407,7 +410,7 @@ async function act_(name) {
   if (name === 'print') { try { U.toast('인쇄 화면을 준비합니다…'); if (tab === 'daily') await SP.printDaily(form, meta()); else await SP.printEquip(form, { ...meta(), date: form.from }); } catch (e) { U.toast('인쇄 실패: ' + e.message); } return; }
   if (name === 'confirm') {
     if (missing().length) { goMissing(); return; }
-    if (!(await ask({ title: '확정할까요?', body: '확정하면 더 이상 수정할 수 없습니다. 이후 고칠 내용은 ‘수정 요청’ → 당사 승인 → 수정 → 당사 최종 승인 순서로 진행합니다.', okText: '확정', okCls: 'ok' }))) return;
+    if (!(await ask({ title: '확정할까요?', body: wpAsk() + '확정하면 더 이상 수정할 수 없습니다. 이후 고칠 내용은 ‘수정 요청’ → 당사 승인 → 수정 → 당사 최종 승인 순서로 진행합니다.', okText: '확정', okCls: 'ok' }))) return;
     cancelSave();
     const base = tab === 'daily' ? { [`coIndex/${me.key}/${date}`]: true } : (!doc || !doc.coKey ? null : {});
     if (base === null) await DB.set(P, { coKey: me.key, company: me.name, form, state: { status: 'draft' } });
@@ -448,7 +451,7 @@ async function act_(name) {
     if (missing().length) { goMissing(); return; }
     cancelSave();
     const same = doc.orig && JSON.stringify(normOf(doc.orig)) === JSON.stringify(form);
-    const r = await ask({ title: '수정 제출', body: (same ? '<b>바뀐 내용이 없습니다.</b> 그래도 제출하면 당사 확인 후 확정됩니다.<br>' : '') + '당사 안전관리자가 최종 승인하면 확정됩니다.', needReason: '예: 굴착기 06W → 10W 로 교체, 인원 2명 추가', okText: '수정 제출' });
+    const r = await ask({ title: '수정 제출', body: wpAsk() + (same ? '<b>바뀐 내용이 없습니다.</b> 그래도 제출하면 당사 확인 후 확정됩니다.<br>' : '') + '당사 안전관리자가 최종 승인하면 확정됩니다.', needReason: '예: 굴착기 06W → 10W 로 교체, 인원 2명 추가', okText: '수정 제출' });
     if (!r) return;
     const pid = DB.key();
     await DB.update({ [P + '/form']: form, [P + '/change']: { reason: r, at: now, by: me.name, stage: 'final' }, [P + '/state']: { ...(doc.state || {}), status: 'change', submittedAt: now, pendingId: pid, rejectReason: null, rejectedAt: null }, ['pending/' + pid]: pendingRec('final', r), ...log('수정제출', r) });
@@ -487,7 +490,7 @@ const normOf = f => tab === 'daily' ? normDaily(f) : normEquip(f);
 function bindForm() {
   const F = $('form');
   F.addEventListener('input', e => { const p = e.target.dataset.p; if (!p || !form) return; U.setPath(form, p, e.target.type === 'checkbox' ? e.target.checked : e.target.value); if (p === 'from' && tab === 'equip' && SP.CoLock.covers(window.__coLockV, form.from)) { render(); return; } autosave(); if (showMiss) { missSet = new Set(missing().map(x => x.path)); e.target.classList.toggle('miss', missSet.has(p)); } renderBar(); });
-  F.addEventListener('change', e => { if (e.target.dataset.p && /workers|count|isNew|workType|\.loc$|^place$|\.sub$|\.content$|^machine$|^method$|^sign\.gong$/.test(e.target.dataset.p)) render(); });
+  F.addEventListener('change', e => { if (e.target.dataset.p && /workers|count|isNew|workType|\.loc$|^place$|\.sub$|\.content$|^machine$|^regNo$|^from$|^to$|^method$|^sign\.gong$/.test(e.target.dataset.p)) render(); });
   root.addEventListener('click', async e => {
     const b = e.target.closest('button,a,.th'); if (!b) return; const d = b.dataset;
     if (d.attdel) { e.stopPropagation(); if (!(await ask({ title: '첨부 지우기', body: '이 첨부를 지웁니다. 되돌릴 수 없습니다.', okText: '지우기', okCls: 'warn' }))) return; await Attach.remove(attOpt(), d.attdel); return; }

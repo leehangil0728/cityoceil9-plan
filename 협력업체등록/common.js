@@ -163,12 +163,27 @@ const HI_RULES = [
   { name: '침사지', hz: /침사지|슬라임/, work: /침사지|슬라임|SCW/i },
   { name: '내부작업', hz: /내부|전등|사다리/, work: /내부|전등|사다리|실내|에폭시|몰탈|화장실/ },
 ];
+/* ── I-Safety 작업계획서 등록 확인 ──
+   당사 화면이 I-Safety 자료를 받을 때 hirisk/wpReg = { at, co:{업체 키:['차량번호 끝 4자리|시작|종료', …]} } 를 만들어 둠(isafety-admin.js).
+   업체·끝 4자리가 같고 사용기간을 모두 덮는 것이 있으면 등록된 것으로 봄. 자료가 3일 넘게 묵었으면 판단하지 않음.
+   같은 판단이 알림서버(Code.gs wpNeed)에도 있음 — 고칠 때 둘 다 고칠 것 */
+const WpReg = {
+  v: null,
+  last4: s => { const n = String(s || '').replace(/\D/g, ''); return n.length >= 4 ? n.slice(-4) : ''; },
+  need(co, f) {   // 작성이 필요하면 까닭, 등록돼 있거나 알 수 없으면 ''
+    const v = this.v, n = this.last4(f && f.regNo); if (!v || !v.at || Date.now() - v.at > 3 * 864e5 || !n || !f.from) return '';
+    const hit = Object.values((v.co || {})[co] || {}).map(x => x.split('|')).filter(x => x[0] === n), to = f.to || f.from;
+    if (hit.some(x => x[1] <= f.from && to <= x[2])) return '';
+    return hit.length ? `등록번호 ${f.regNo}의 사용기간이 I-Safety 작업계획서와 맞지 않습니다(I-Safety: ${hit.map(x => x[1] + ' ~ ' + x[2]).sort().pop()}).` : `등록번호 ${f.regNo} 장비가 I-Safety 작업계획서에 없습니다.`;
+  },
+  at() { return U.fmtTime(this.v.at); },
+};
 const HR_WORDS = [['고소', /고소|비계|달비계|작업발판|사다리|개구부|안전대/], ['화기', /화기|용접|용단|절단|그라인더|토치/], ['밀폐', /밀폐|맨홀|탱크|정화조|집수정/], ['중량물', /중량물|인양|양중|크레인|기중기|카고|하역/], ['굴착', /굴착|터파기|되메우기|흙막이|백호|굴삭/], ['항타·천공', /항타|천공|SCW|파일|리더/i], ['전기', /활선|고압|분전반|정전작업/], ['해체', /해체|철거/]];
 const normCo = s => String(s || '').replace(/주식회사|유한회사|\(주\)|㈜|\(유\)/g, '').replace(/[\s()·.,\-]/g, '').toLowerCase();
 const ymd = iso => String(iso || '').replace(/-/g, '');
 const Risk = {
   items: {}, meta: null, subs: [], on: false, RULES: HI_RULES, normCo,
-  watch(cb) { this.subs.push(cb); if (this.on) { cb(); return; } this.on = true; DB.watch('hirisk', v => { this.items = (v && v.items) || {}; this.meta = (v && v.meta) || null; this.check = (v && v.check) || null; this.subs.forEach(f => f()); }); },
+  watch(cb) { this.subs.push(cb); if (this.on) { cb(); return; } this.on = true; DB.watch('hirisk', v => { this.items = (v && v.items) || {}; this.meta = (v && v.meta) || null; this.check = (v && v.check) || null; WpReg.v = (v && v.wpReg) || null; this.subs.forEach(f => f()); }); },
   sameCo(a, b) { a = normCo(a); b = normCo(b); return !!a && !!b && (a === b || (a.length > 1 && b.length > 1 && (a.includes(b) || b.includes(a)))); },
   inRange(h, date) { const d = ymd(date); return !d || ((!h.fr || h.fr <= d) && (!h.to || d <= h.to)); },
   active(company, date) { return Object.entries(this.items).filter(([, h]) => h && (!company || this.sameCo(h.co, company)) && this.inRange(h, date)).map(([id, h]) => Object.assign({ id }, h)); },
@@ -1087,5 +1102,5 @@ if (APP_PAGE && 'serviceWorker' in navigator) navigator.serviceWorker.addEventLi
   location.href = to;
 });
 
-window.SP = { Push, ICO, navBtn, NAV_ALL, C, U, DB, Auth, STATUS, badge, GONGS, gongChief, gongNames, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, DONG_HO, hoList, itemRegions, itemFloor, itemHo, DONG_UNITS, loadTemplate, mapImage, dailyCells, dailySheet, FormText, dailyTexts, equipCells, planPng, planSheet, exportDaily, exportEquip, loginScreen, pwScreen, headerWho, pageOf, SOS, MapV, placed, convShape, deleteDoc, CoPick, CoFix, CoLock };
+window.SP = { Push, WpReg, ICO, navBtn, NAV_ALL, C, U, DB, Auth, STATUS, badge, GONGS, gongChief, gongNames, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, DONG_HO, hoList, itemRegions, itemFloor, itemHo, DONG_UNITS, loadTemplate, mapImage, dailyCells, dailySheet, FormText, dailyTexts, equipCells, planPng, planSheet, exportDaily, exportEquip, loginScreen, pwScreen, headerWho, pageOf, SOS, MapV, placed, convShape, deleteDoc, CoPick, CoFix, CoLock };
 })();
