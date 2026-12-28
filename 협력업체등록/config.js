@@ -20,6 +20,18 @@ window.PLAN_CONFIG = {
   vapidKey: 'BA5GWXHEjqMC0TM80Zo1N0DpweHdcZrARXUsm1yBjg2dTzKvIvTeTvWWVA9VqmxKvks_LHlpSBijlSjkwUCR2tw',
   pushUrl: 'https://script.google.com/macros/s/AKfycbxW0RFFbhxNgFlMoJZegjf41jpURbM9DdYNoWuiKFlyxfydRzJPEkOO5PueUWlukG-xFw/exec',
 
+  /* 고위험작업을 올릴 시티오씨엘 현장 공조 사이트(ocl-mutual-aid) — 공조 사이트 config.js 와 같은 값. 지우면 연결 기능이 꺼짐 */
+  gongjo: {
+    domain: 'ocl789.app',
+    firebase: {
+      apiKey: 'AIzaSyBKQ9LECMqz_A5J6ZnK-hU5m5HHDsH8n-k',
+      authDomain: 'ocl-mutual-aid.firebaseapp.com',
+      databaseURL: 'https://ocl-mutual-aid-default-rtdb.asia-southeast1.firebasedatabase.app',
+      projectId: 'ocl-mutual-aid',
+      appId: '1:323632824268:web:e2786933eada19bb586769',
+    },
+  },
+
   /* 로그인 계정용 내부 주소. database.rules.json 안의 'sos9.app' 과 같아야 합니다. 바꾸지 마세요. */
   emailDomain: 'sos9.app',
 

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202612281119';
+window.APP_V='202612281329';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -27,7 +27,7 @@ window.APP_V='202612281119';
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="씨엘9 SWP">
 <title>시티오씨엘9단지 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202612281119">
+<link rel="stylesheet" href="common.css?v=202612281329">
 <style>
 /* VOICE: 당사 안전관리자의 아침 점검판 — 누가 냈고 무엇이 확정·승인대기인지, 어디가 위험한지 한눈에
    IDEA: 현장 상황판(배치도 + 업체별 상태 표 + 승인함)
@@ -70,6 +70,7 @@ tr.click{cursor:pointer}tr.click:hover{background:#f7f8fb}tr.sel{background:#eef
 .modal .hzc{max-width:760px}.hzl{max-height:62vh;overflow:auto;border-top:1px solid var(--line)}.hzl h3{margin:16px 0 0;padding-left:10px;border-left:3px solid var(--ink);font-size:16px;line-height:1.3}
 .hzr{padding:12px 4px;border-bottom:1px solid var(--line)}.hzr label.hzn{display:flex;flex-direction:row;gap:12px;align-items:flex-start;cursor:pointer}.hzn input{width:20px;height:20px;flex:none;margin:1px 0 0}.hzn small{display:block;color:var(--mut);font-weight:400;margin-top:2px}
 .hzf{display:none;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 0 32px}.hzr:has(.hzn input:checked) .hzf{display:grid}.hzf .s{grid-column:1/-1}.hzf .bad{border-color:var(--red);outline:1px solid var(--red)}
+.gj{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin:0 0 16px;padding:10px 14px;border:1px solid var(--line);border-left:3px solid var(--ink);background:#fff;font-size:15px}.gj.bad{border-left-color:var(--red)}.gj span{flex:1;min-width:180px}.gj small{display:block;color:var(--mut)}
 .hzerr{color:var(--red);margin:8px 0 0;min-height:1.4em}
 @media(max-width:600px){.hzf{margin-left:0}}
 .popin>.card{margin:0 0 12px}
@@ -96,7 +97,7 @@ a.btn{display:inline-flex;align-items:center;gap:4px;padding:8px 14px;border:1px
 .iss{display:block;font-size:12.5px;color:#b42318}.iss.ok{color:#11845b}.iss.w{color:#b54708}
 </style>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="theme.css?v=202612281119">
+<link rel="stylesheet" href="theme.css?v=202612281329">
 </head>
 <body>
 <header class="top"><img class="logo" src="logo.png" alt="IPARK현대산업개발" width="822" height="88"><h1>시티오씨엘9단지 Safety Work Plan<small id="subT"></small></h1><div class="who" id="who"></div></header>
@@ -108,16 +109,17 @@ a.btn{display:inline-flex;align-items:center;gap:4px;padding:8px 14px;border:1px
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
-<script src="config.js?v=202612281119"></script>
-<script src="common.js?v=202612281119"></script>
-<script src="print.js?v=202612281119"></script>
-<script src="attach.js?v=202612281119"></script>
-<script src="rest-admin.js?v=202612281119"></script>
-<script src="cold-items.js?v=202612281119"></script>
-<script src="health-admin.js?v=202612281119"></script>
-<script src="isafety-admin.js?v=202612281119"></script>
-<script src="sched-admin.js?v=202612281119"></script>
-<script src="form-text.js?v=202612281119"></script>
+<script src="config.js?v=202612281329"></script>
+<script src="common.js?v=202612281329"></script>
+<script src="print.js?v=202612281329"></script>
+<script src="attach.js?v=202612281329"></script>
+<script src="rest-admin.js?v=202612281329"></script>
+<script src="cold-items.js?v=202612281329"></script>
+<script src="health-admin.js?v=202612281329"></script>
+<script src="isafety-admin.js?v=202612281329"></script>
+<script src="sched-admin.js?v=202612281329"></script>
+<script src="gongjo.js?v=202612281329"></script>
+<script src="form-text.js?v=202612281329"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, CHECKS, SURVEY, normDaily, normEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -128,7 +130,7 @@ const grpLast = {}, GRPS = [   // [아이콘, 묶음 이름, 메뉴들]
   [SP.ICO.health, '보건관리', ['rest', 'health']],
   [SP.ICO.chg, '승인함', ['chg']],
   ['<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3" stroke-linecap="round"/>', '기타', ['map', 'form', 'acct']]];
-let coLock = null, me, tab = 'day', date = U.addDays(U.iso(new Date()), 1), plans = {}, equip = {}, pending = {}, companies = {}, staff = {}, sel = null, popOn = false, popY = 0, map, unDay = null, seenPending = null;
+let coLock = null, me, tab = 'day', date = U.addDays(U.iso(new Date()), 1), plans = {}, plansDay = '', equip = {}, pending = {}, companies = {}, staff = {}, sel = null, popOn = false, popY = 0, map, unDay = null, seenPending = null;
 let hidden = new Set(), hiSel = null, wx = {}, attList = {}, dong = null, floorSel = null, hoSel = null;   // 동별·층별·호별 보기
 let mapLayer = 'all', hiddenEq = new Set();   // 배치도: 보기(전체·명일·작업변경), 숨긴 장비
 let regKind = 'daily', eqAllMode = false, wk = null, wkLoading = null;   // 등록 탭(명일·작업변경), 계획서 확인 주간표
@@ -168,10 +170,11 @@ function shell() {
   ISafetyAdmin.watch({ rerender: render, isOn: () => true });   // 탭 이름 옆 ‘새’ 숫자
   // I-Safety 자동 갱신(Claude 예약 작업)이 부르는 곳: await ISafetySync(자료) → 결과 글
   SchedAdmin.watch(() => { if (tab === 'day' || tab === 'sched') render(); });   // 관리기준 공정표
+  SP.Gj.start(() => { if (tab === 'hw') render(); });   // 고위험작업을 공조 사이트로
   window.ISafetySync = (data, by) => ISafetyAdmin.sync(data, { uploadHi: uploadHiJson, by: by || '자동 갱신' });
   window.ISafetyFail = (msg, by) => ISafetyAdmin.fail(msg, { by: by || '자동 갱신' });
 }
-function watchDay() { if (unDay) unDay(); unDay = DB.watch('plans/' + date, v => { plans = v || {}; render(); }); loadWx(); SP.MapV.use(date, false, viewK).then(ch => { if (ch) render(); }); }
+function watchDay() { if (unDay) unDay(); const d = date; unDay = DB.watch('plans/' + d, v => { plans = v || {}; plansDay = d; render(); }); loadWx(); SP.MapV.use(date, false, viewK).then(ch => { if (ch) render(); }); }
 
 /* ── 승인 요청 알림: 화면 띠 + 소리 + (허용 시) 바탕화면 알림 ── */
 const stageName = p => p.stage === 'unlock' ? '① 수정 요청(잠금 해제)' : p.stage === 'final' ? '② 수정 완료 · 최종 승인' : '변경 승인';
@@ -544,7 +547,15 @@ function hazRows() {
   return out;
 }
 const hzMeta = x => [x.place, x.co + (x.people ? ' ' + x.people + '명' : ''), x.time, x.lead && '지휘 ' + x.lead].filter(Boolean).join(' · ');
+/* 지정한 고위험작업을 공조 사이트에 맞춤. 지정 자체는 이미 저장된 뒤라, 실패해도 ‘공조에 반영’으로 다시 할 수 있음 */
+async function toGongjo(msg) {
+  if (SP.Gj.st !== 'on') { U.toast(SP.Gj.st === 'none' ? msg : msg + '. 공조 사이트에는 아직 올리지 않았습니다'); return; }
+  if (plansDay !== date) return;
+  try { const p = await SP.Gj.send(hazRows(), date); U.toast((msg && msg + '. ') + (p.bad.length ? `공조에 못 올린 작업이 ${p.bad.length}건 있습니다` : '공조 사이트에 반영했습니다')); }
+  catch (e) { U.toast('공조 사이트에 반영하지 못했습니다: ' + e.message); }
+}
 function renderHw() {
+  SP.Gj.watch(date);
   const all = hazRows(), a = all.filter(x => x.h), live = dayRows().filter(r => r.f && r.st !== 'cancelled');
   const lost = live.flatMap(r => SP.Haz.of(r.p, r.f.items).lost.map(h => ({ ...h, k: r.k, co: r.name })));
   const lines = s => String(s).split('\n').filter(x => x.trim()).map(x => `<p>${U.esc(x)}</p>`).join('');
@@ -553,7 +564,7 @@ function renderHw() {
     <div class="btns"><button type="button" class="sm" data-hzplan="${x.k}">계획서 보기</button><button type="button" class="sm" data-hzedit="${x.h.id}">수정</button><button type="button" class="sm warn" data-hzoff="${x.k}|${x.h.id}">지정 해제</button></div></details></li>`;
   const cos = [...new Set(a.map(x => x.k))];
   $('main').innerHTML = `<div class="hzhead"><button type="button" class="pri" data-hzpick="1" ${all.length ? '' : 'disabled'}>고위험작업 선정</button><span class="mut">${all.length ? `작성된 작업 ${all.length}건 중 <b>${a.length}건</b> 지정 · ${a.reduce((s, x) => s + x.people, 0)}명` : ''}</span></div>
-    ${lost.map(h => `<div class="notice chg"><b>${U.esc(h.co)} · ${U.esc(h.name || h.type)}</b> — 지정한 작업이 계획서에서 빠졌거나 크게 바뀌었습니다. <button type="button" class="sm" data-hzoff="${h.k}|${h.id}">지정 해제</button></div>`).join('')}
+    ${SP.Gj.bar(all, date, plansDay === date)}${lost.map(h => `<div class="notice chg"><b>${U.esc(h.co)} · ${U.esc(h.name || h.type)}</b> — 지정한 작업이 계획서에서 빠졌거나 크게 바뀌었습니다. <button type="button" class="sm" data-hzoff="${h.k}|${h.id}">지정 해제</button></div>`).join('')}
     ${cos.map(k => { const g = a.filter(x => x.k === k); return `<div class="card"><h2>${U.esc(g[0].co)} <small>${g.length}건 · ${g.reduce((s, x) => s + x.people, 0)}명</small></h2><ul class="hz">${g.map(x => row(x, a.indexOf(x))).join('')}</ul></div>`; }).join('') || `<p class="empty">${all.length ? `${date} (${U.dow(date)})에 지정한 고위험작업이 없습니다. ‘고위험작업 선정’을 눌러 고르세요.` : `${date} (${U.dow(date)})에 업체가 작성한 명일 안전작업계획서가 없습니다.`}</p>`}<div id="detail"></div>`;
   $('main').querySelectorAll('details[data-hz]').forEach(n => { n.ontoggle = () => hzOpen[n.open ? 'add' : 'delete'](n.dataset.hz); });
   if (sel) { const p = plans[sel] || {}; pop(dailyDetail(sel, p)); if (p.form) { drawDaily(sel, p); loadAtt(`attach/d/${date}/${sel}`); } }
@@ -581,7 +592,7 @@ function hazPop(only) {
       const v = { i: x.i, sig: SP.Haz.sig(x.it), name: x.sub, type: x.type, check: x.check || null, risk: x.risk !== x.risk0 ? x.risk : null, plan: x.plan !== x.plan0 ? x.plan : null }, o = x.h;
       if (o && !o.changed && Object.keys(v).every(k => (o[k] == null ? null : o[k]) === v[k])) return;   // 그대로면 지정한 사람·시각을 바꾸지 않음
       upd[P + (o ? o.id : DB.key())] = { ...v, by: me.name, at: now }; });
-    b.disabled = true; try { if (Object.keys(upd).length) await DB.update(upd); close(); U.toast(only ? '저장했습니다' : `고위험작업 ${n}건을 지정했습니다`); } catch (x) { err.textContent = '저장하지 못했습니다: ' + x.message; b.disabled = false; } };
+    b.disabled = true; try { if (Object.keys(upd).length) await DB.update(upd); close(); if (d === date) toGongjo(only ? '저장했습니다' : `고위험작업 ${n}건을 지정했습니다`); } catch (x) { err.textContent = '저장하지 못했습니다: ' + x.message; b.disabled = false; } };
 }
 function regDaily(head) {
   const rows = dayRows();
@@ -854,7 +865,8 @@ async function onClick(e) {
     if (d.hzpick) { hazPop(); return; }
     if (d.hzedit) { hazPop(d.hzedit); return; }
     if (d.hzplan) { openPop(d.hzplan); render(); return; }
-    if (d.hzoff) { const [k, id] = d.hzoff.split('|'); await DB.set(`plans/${date}/${k}/haz/${id}`, null); U.toast('고위험작업 지정을 해제했습니다'); return; }
+    if (d.hzoff) { const [k, id] = d.hzoff.split('|'); await DB.set(`plans/${date}/${k}/haz/${id}`, null); toGongjo('고위험작업 지정을 해제했습니다'); return; }
+    if (d.gj) { if (d.gj === 'on') SP.Gj.dialog(); else if (d.gj === 'off') await SP.Gj.app.auth().signOut(); else { b.disabled = true; await toGongjo(''); if (b.isConnected) b.disabled = false; } return; }
     if (d.regkind) { regKind = d.regkind; sel = null; render(); return; }
     if (d.mapup) { b.disabled = true; try { await uploadMap(); } finally { b.disabled = false; } return; }
     if (d.mapsel) { mapSel = mapSel === d.mapsel ? null : d.mapsel; mapZone = null; render(); return; }
