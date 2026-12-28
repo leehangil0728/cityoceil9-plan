@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202612261551';
+window.APP_V='202612281006';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -27,7 +27,7 @@ window.APP_V='202612261551';
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="씨엘9 SWP">
 <title>시티오씨엘9단지 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202612261551">
+<link rel="stylesheet" href="common.css?v=202612281006">
 <style>
 /* VOICE: 당사 안전관리자의 아침 점검판 — 누가 냈고 무엇이 확정·승인대기인지, 어디가 위험한지 한눈에
    IDEA: 현장 상황판(배치도 + 업체별 상태 표 + 승인함)
@@ -58,6 +58,16 @@ tr.click{cursor:pointer}tr.click:hover{background:#f7f8fb}tr.sel{background:#eef
 /* 업체가 낸 계획서 팝업 */
 #detail.pop{position:fixed;inset:0;z-index:18;overflow:auto;overscroll-behavior:contain;background:rgb(15 24 32 / .55);padding:16px}
 .popin{max-width:880px;margin:0 auto}
+.modal .hzc{max-width:760px}
+.hzl{max-height:58vh;overflow:auto;border-top:1px solid var(--line)}
+.hzr{padding:12px 4px;border-bottom:1px solid var(--line)}
+.hzr label.hzn{display:flex;flex-direction:row;gap:10px;align-items:flex-start;cursor:pointer}
+.hzn input{width:20px;height:20px;flex:none;margin:1px 0 0}
+.hzn small{display:block;color:#667085;font-weight:400;margin-top:2px}
+.hzf{display:grid;grid-template-columns:150px 1fr;gap:8px;margin:8px 0 0 30px}
+.hzf .bad{border-color:#b42318;outline:1px solid #b42318}
+.hzerr{color:#b42318;margin:8px 0 0;min-height:1.4em}
+@media(max-width:600px){.hzf{grid-template-columns:1fr;margin-left:0}}
 .popin>.card{margin:0 0 12px}
 .pophd{position:sticky;top:0;z-index:1;display:flex;gap:8px;justify-content:flex-end;align-items:center;background:#fff;border-bottom:1px solid var(--line);padding:8px 12px}
 .pophd b{margin-right:auto}
@@ -82,7 +92,7 @@ a.btn{display:inline-flex;align-items:center;gap:4px;padding:8px 14px;border:1px
 .iss{display:block;font-size:12.5px;color:#b42318}.iss.ok{color:#11845b}.iss.w{color:#b54708}
 </style>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="theme.css?v=202612261551">
+<link rel="stylesheet" href="theme.css?v=202612281006">
 </head>
 <body>
 <header class="top"><img class="logo" src="logo.png" alt="IPARK현대산업개발" width="822" height="88"><h1>시티오씨엘9단지 Safety Work Plan<small id="subT"></small></h1><div class="who" id="who"></div></header>
@@ -94,16 +104,16 @@ a.btn{display:inline-flex;align-items:center;gap:4px;padding:8px 14px;border:1px
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
-<script src="config.js?v=202612261551"></script>
-<script src="common.js?v=202612261551"></script>
-<script src="print.js?v=202612261551"></script>
-<script src="attach.js?v=202612261551"></script>
-<script src="rest-admin.js?v=202612261551"></script>
-<script src="cold-items.js?v=202612261551"></script>
-<script src="health-admin.js?v=202612261551"></script>
-<script src="isafety-admin.js?v=202612261551"></script>
-<script src="sched-admin.js?v=202612261551"></script>
-<script src="form-text.js?v=202612261551"></script>
+<script src="config.js?v=202612281006"></script>
+<script src="common.js?v=202612281006"></script>
+<script src="print.js?v=202612281006"></script>
+<script src="attach.js?v=202612281006"></script>
+<script src="rest-admin.js?v=202612281006"></script>
+<script src="cold-items.js?v=202612281006"></script>
+<script src="health-admin.js?v=202612281006"></script>
+<script src="isafety-admin.js?v=202612281006"></script>
+<script src="sched-admin.js?v=202612281006"></script>
+<script src="form-text.js?v=202612281006"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, CHECKS, SURVEY, normDaily, normEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
@@ -512,9 +522,54 @@ async function pickCopy(co) {
   w.onclick = e => { const b = e.target.closest('button'); if (!b) return; const cp = b.dataset.cp; w.remove(); if (!cp) return;
     location.href = `index.html?hdc=1&co=${encodeURIComponent(co)}&date=${date}&${daily ? 'copyfrom' : 'copyeq'}=${encodeURIComponent(cp)}`; };
 }
+/* ── 공조 사이트(시티오씨엘 현장 공조)의 고위험작업 엑셀 양식을 명일 안전작업계획서로 채워 내려받기 ──
+   양식 원본은 templates/hazard.xlsx(공조 사이트 hazard-form.xlsx 그대로, 고치지 않음). 받은 파일은 공조 → 고위험 → 엑셀로 등록에 올림.
+   구분 낱말표(HZ_T)와 글자 수 한도(HZ_MAX)는 공조 app.js 의 HW·HMAX 와 같게 둠 */
+const HZ_T = [['항타기', /항타|천공/], ['고소작업', /고소|달비계|외벽/], ['비계·거푸집', /비계|거푸집|동바리|갱폼/], ['콘크리트 타설', /타설|펌프카/], ['해체·철거', /해체|철거/], ['화기작업', /화기|용접|용단/], ['밀폐공간', /밀폐|맨홀|정화조|저수조/], ['양중', /양중|인양|크레인|리프트/], ['전기작업', /전기|활선/], ['중장비', /장비|굴착기|굴삭기|지게차|덤프/], ['굴착', /굴착|터파기|흙막이/]];
+const HZ_MAX = { name: 60, place: 100, co: 40, lead: 20, watch: 40, equip: 60, risk: 500, plan: 500 };
+function hazRows() {
+  const by = s => (HZ_T.find(([, re]) => re.test(s)) || [])[0], na = SP.naless, out = [];
+  dayRows().filter(r => r.f && r.st !== 'cancelled').forEach(r => r.f.items.filter(i => na(i.sub) || na(i.content)).forEach(it => {
+    const sub = na(it.sub), con = na(it.content), eq = na(it.equipUse);
+    const hit = by(sub) || (/SCW/i.test(sub) ? '항타기' : '') || by(con);   // 세부공종을 먼저 봄(‘살수’ 내용에 SCW가 적혀 있어도 천공으로 보지 않게)
+    // 작업명: 세부공종 + 작업 내용(쉼표로 나눠 60자 안에 들어가는 데까지)
+    let name = sub && !con.includes(sub) ? sub : ''; for (const c of con.split(/\s*[,\n]\s*/).filter(Boolean)) { const n = name ? name + (name === sub ? ' - ' : ', ') + c : c; if (n.length > HZ_MAX.name) break; name = n; }
+    const h0 = +String(it.tStart || '').split(':')[0], h1 = +String(it.tEnd || '').split(':')[0];
+    out.push({ on: !!hit && r.st !== 'draft', st: r.st, type: hit || (by(eq) ? '중장비' : '기타'), name: name || (sub || con).slice(0, HZ_MAX.name), place: [na(it.loc), SP.itemFloor(it), SP.itemHo(it)].map(x => String(x || '').trim()).filter(Boolean).join(' '), co: r.name,
+      people: +it.workers || '', time: h0 >= 18 ? '야간' : h0 >= 12 ? '오후' : h1 && h1 <= 12 && h1 > h0 ? '오전' : '종일', lead: na(it.director), watch: it.guard === '미배치' ? '' : na(it.guardName), equip: eq, risk: na(it.hazardType), plan: na(it.measure) });
+  }));
+  return out;
+}
+async function hazFile(rows, d) {
+  const zip = await JSZip.loadAsync(await SP.loadTemplate('hazard.xlsx')), path = 'xl/worksheets/sheet1.xml';
+  const doc = new DOMParser().parseFromString(await zip.file(path).async('string'), 'application/xml'), day = Date.parse(d + 'T00:00:00Z') / 864e5 + 25569;
+  // 열: 작업일·구분·작업명·작업 위치·협력업체·인원·시간·작업지휘자·점검자·안전감시단·사용 장비·유해위험요인·감소대책
+  rows.forEach((x, i) => [day, x.type, x.name, x.place, x.co, +x.people, x.time, x.lead, '', x.watch, x.equip, x.risk, x.plan].forEach((v, c) => { if (v !== '') SP.xlSet(doc, 'ABCDEFGHIJKLM'[c] + (i + 2), v); }));
+  zip.file(path, new XMLSerializer().serializeToString(doc));
+  return zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+function hazPop() {
+  const d = date, rows = hazRows(), w = document.createElement('div'); w.className = 'modal';
+  const types = [...HZ_T.map(t => t[0]), '기타'];
+  w.innerHTML = `<div class="card hzc" role="dialog" aria-modal="true" aria-label="공조 고위험작업 양식"><h2>공조 고위험작업 양식 <small>${d} (${U.dow(d)})</small></h2>
+    ${rows.length ? `<p class="mut">고위험으로 보이는 작업을 골라 두었습니다. 넣을 작업과 유해위험요인을 확인하세요.</p><div class="hzl">${rows.map((x, i) => `<div class="hzr"><label class="hzn"><input type="checkbox" data-i="${i}" data-f="on" ${x.on ? 'checked' : ''}><span><b>${U.esc(x.name)}</b> ${x.st === 'draft' ? badge('draft') : ''}<small>${U.esc([x.co, x.place, x.people ? x.people + '명' : '', x.time, x.equip].filter(Boolean).join(' · '))}</small></span></label>
+      <div class="hzf"><label>구분<select data-i="${i}" data-f="type">${types.map(t => `<option ${t === x.type ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>유해위험요인<input data-i="${i}" data-f="risk" maxlength="500" value="${U.esc(x.risk)}"></label>${x.plan ? '' : `<label>감소대책<input data-i="${i}" data-f="plan" maxlength="500"></label>`}${x.place ? '' : `<label>작업 위치<input data-i="${i}" data-f="place" maxlength="100"></label>`}${x.people ? '' : `<label>인원<input data-i="${i}" data-f="people" type="number" min="1" max="999"></label>`}</div></div>`).join('')}</div>` : '<p class="empty">이 날짜에 작성된 명일 안전작업계획서가 없습니다.</p>'}
+    <p class="hzerr" role="alert"></p><div class="btns"><button type="button" data-x="1">닫기</button>${rows.length ? '<button type="button" class="pri" data-ok="1"></button>' : ''}</div></div>`;
+  document.body.appendChild(w);
+  const ok = w.querySelector('[data-ok]'), err = w.querySelector('.hzerr'), cnt = () => { if (ok) { const n = rows.filter(x => x.on).length; ok.textContent = `엑셀 받기 (${n}건)`; ok.disabled = !n; } };
+  cnt();
+  w.oninput = e => { const t = e.target, x = rows[t.dataset.i]; if (!x) return; x[t.dataset.f] = t.type === 'checkbox' ? t.checked : t.value.trim(); t.classList.remove('bad'); err.textContent = ''; cnt(); };
+  w.onclick = async e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.x) { w.remove(); return; }
+    const pick = rows.filter(x => x.on); let first = null; w.querySelectorAll('.bad').forEach(n => n.classList.remove('bad'));
+    const say = (x, f, m) => { const n = w.querySelector(`[data-i="${rows.indexOf(x)}"][data-f="${f}"]`); if (n) n.classList.add('bad'); if (!first) { first = n; err.textContent = m; if (n) n.focus(); } };
+    pick.forEach(x => { if (!x.place) say(x, 'place', '작업 위치를 적어 주세요.'); if (!(+x.people >= 1 && +x.people <= 999 && Number.isInteger(+x.people))) say(x, 'people', '인원을 1~999 사이 숫자로 적어 주세요.'); if (!x.risk) say(x, 'risk', '유해위험요인을 적어 주세요.'); if (!x.plan) say(x, 'plan', '감소대책을 적어 주세요.');
+      const long = Object.keys(HZ_MAX).find(k => String(x[k] || '').length > HZ_MAX[k]); if (long) say(x, 'on', `‘${x.name}’의 ${{ name: '작업명', place: '작업 위치', co: '업체명', lead: '작업지휘자', watch: '안전감시단', equip: '사용 장비', risk: '유해위험요인', plan: '감소대책' }[long]}이(가) 공조 양식 한도(${HZ_MAX[long]}자)를 넘습니다. 계획서에서 줄여 주세요.`); });
+    if (pick.length > 200) err.textContent = '한 번에 200건까지 넣을 수 있습니다.'; if (err.textContent) return;
+    b.disabled = true; try { U.download(await hazFile(pick, d), `고위험작업_${d}.xlsx`); w.remove(); U.toast(`고위험작업 ${pick.length}건을 양식에 채웠습니다`); } catch (x) { err.textContent = '만들지 못했습니다: ' + x.message; b.disabled = false; } };
+}
 function regDaily(head) {
   const rows = dayRows();
-  $('main').innerHTML = `${head}${sosHelpCard()}<div class="card"><h2>${date} (${U.dow(date)}) 명일 안전작업계획서 <small>${rows.filter(r => r.st !== 'none').length}/${rows.length}곳 · 업체를 누르면 계획서가 팝업으로 열립니다</small></h2><table class="t cot"><thead><tr><th>업체</th><th>상태</th><th>작업</th><th>인원</th><th>위험</th><th>최종</th></tr></thead><tbody>
+  $('main').innerHTML = `${head}${sosHelpCard()}<div class="card"><h2>${date} (${U.dow(date)}) 명일 안전작업계획서 <small>${rows.filter(r => r.st !== 'none').length}/${rows.length}곳 · 업체를 누르면 계획서가 팝업으로 열립니다</small></h2><div class="btns" style="justify-content:flex-start;margin:0 0 10px"><button type="button" data-hazf="1">공조 고위험작업 양식 받기</button></div><table class="t cot"><thead><tr><th>업체</th><th>상태</th><th>작업</th><th>인원</th><th>위험</th><th>최종</th></tr></thead><tbody>
     ${rows.map(r => `<tr class="click ${sel === r.k ? 'sel' : ''}${r.st === 'none' ? ' none' : ''}" data-sel="${r.k}"><td><b>${U.esc(r.name)}</b></td><td>${r.st === 'none' ? '<span class="tag">미제출</span>' : badge(r.st)}${reviewTag(r.p)}${(r.p.state || {}).hdcEditedAt ? ' <span class="tag">당사 작성·수정</span>' : ''}</td><td data-l="작업" class="${r.f ? '' : 'nil'}">${r.f ? r.f.items.filter(i => i.content || i.sub).length + '건' : '-'}</td><td data-l="인원" class="${r.f ? '' : 'nil'}">${r.f ? r.workers + '명' : '-'}</td><td>${r.risks.some(x => x.hi.length) ? '<span class="rk hi">상등급</span>' : ''}${r.risks.some(x => x.hr.length) ? '<span class="rk hr">고위험</span>' : ''}</td><td class="sm mut">${U.fmtTime((r.p.state || {}).confirmedAt || (r.p.state || {}).updatedAt || (r.p.state || {}).hdcEditedAt)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">등록된 업체가 없습니다. ‘계정 관리’에서 업체를 등록하세요.</td></tr>'}
   </tbody></table></div><div id="detail"></div>`;
   if (sel) { const p = plans[sel] || {}; pop(dailyDetail(sel, p)); if (p.form) { drawDaily(sel, p); loadAtt(`attach/d/${date}/${sel}`); } }
@@ -780,6 +835,7 @@ async function onClick(e) {
   if (tab === 'form') { try { if (await FormTextAdmin.click(e, { me, rerender: render })) return; } catch (x) { U.toast('처리 실패: ' + x.message); return; } }
   const b = e.target.closest('button,[data-goreg],[data-goeq],tr[data-sel],tr[data-hisel],tr[data-ckdate],a[data-unz],.th'); if (!b) return; const d = b.dataset;
   try {
+    if (d.hazf) { hazPop(); return; }
     if (d.regkind) { regKind = d.regkind; sel = null; render(); return; }
     if (d.mapup) { b.disabled = true; try { await uploadMap(); } finally { b.disabled = false; } return; }
     if (d.mapsel) { mapSel = mapSel === d.mapsel ? null : d.mapsel; mapZone = null; render(); return; }
