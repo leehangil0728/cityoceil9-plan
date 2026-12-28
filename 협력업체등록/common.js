@@ -156,7 +156,7 @@ const badge = st => { const s = STATUS[st || 'draft'] || STATUS.draft; return `<
 
 /* ── 위험 표시 ─────────────────────────────────
    상등급: 당사가 올린 I-Safety 위험성평가 상등급(hirisk) 과 업체명 + 작업 키워드 + 날짜로 맞춰 봄(추정).
-   고위험: 작업 내용 키워드(고소·화기·밀폐·중량물·굴착 등)와 작업계획서 대상 장비. 업체 입력 항목은 늘리지 않음. */
+   고위험: 당사가 ‘고위험작업 관리’에서 지정한 작업만(Haz). 낱말로 자동 표시하지 않음. */
 const HI_RULES = [
   { name: '항타·인양', hz: /항타|리더|인양|기립|반입 및 조립/, work: /항타|천공|리더|로드|기중기|크레인|하역|조립|인양|기립/ },
   { name: '굴착', hz: /굴착|되메우기/, work: /굴착|터파기|되메우기|B\/H|백호|굴삭/ },
@@ -178,7 +178,18 @@ const WpReg = {
   },
   at() { return U.fmtTime(this.v.at); },
 };
-const HR_WORDS = [['고소', /고소|비계|달비계|작업발판|사다리|개구부|안전대/], ['화기', /화기|용접|용단|절단|그라인더|토치/], ['밀폐', /밀폐|맨홀|탱크|정화조|집수정/], ['중량물', /중량물|인양|양중|크레인|기중기|카고|하역/], ['굴착', /굴착|터파기|되메우기|흙막이|백호|굴삭/], ['항타·천공', /항타|천공|SCW|파일|리더/i], ['전기', /활선|고압|분전반|정전작업/], ['해체', /해체|철거/]];
+/* 당사가 지정한 고위험작업(plans/{날짜}/{업체}/haz)을 계획서 작업에 맞춤 → Map(작업 → 지정). 작업에 고유 번호가 없어 내용으로 찾고,
+   내용이 고쳐졌으면 같은 자리·같은 세부공종일 때만 잇고 changed 표시. 못 찾은 지정은 lost */
+const Haz = {
+  sig: it => [it.loc, it.floor, it.ho, it.sub, it.content].map(v => String(v || '').trim()).join('|'),
+  of(p, items) {
+    const out = new Map(), left = Object.entries((p && p.haz) || {}).map(([id, h]) => ({ ...h, id }));
+    const put = (h, it, changed) => { out.set(it, changed ? { ...h, changed } : h); left.splice(left.indexOf(h), 1); };
+    [...left].forEach(h => { const a = items.filter(it => !out.has(it) && this.sig(it) === h.sig); if (a.length) put(h, a.includes(items[h.i]) ? items[h.i] : a[0]); });
+    [...left].forEach(h => { const it = items[h.i]; if (it && !out.has(it) && h.name && naless(it.sub) === h.name) put(h, it, true); });
+    out.lost = left; return out;
+  },
+};
 const normCo = s => String(s || '').replace(/주식회사|유한회사|\(주\)|㈜|\(유\)/g, '').replace(/[\s()·.,\-]/g, '').toLowerCase();
 const ymd = iso => String(iso || '').replace(/-/g, '');
 const Risk = {
@@ -189,9 +200,8 @@ const Risk = {
   active(company, date) { return Object.entries(this.items).filter(([, h]) => h && (!company || this.sameCo(h.co, company)) && this.inRange(h, date)).map(([id, h]) => Object.assign({ id }, h)); },
   isCommon: h => /보건/.test(h.mt || '') || /전공종/.test(h.wk || ''),
   hiOf(text, company, date) { return this.active(company, date).filter(h => !this.isCommon(h) && HI_RULES.some(r => r.work.test(text) && r.hz.test([h.dt, h.wk, h.hz].join(' ')))); },
-  hrOf(text) { return HR_WORDS.filter(([, re]) => re.test(text)).map(([n]) => n); },
-  item(it, company, date) { return { hi: this.hiOf([it.sub, it.content, it.loc].join(' '), company, date), hr: this.hrOf([it.sub, it.content].join(' ')) }; },
-  equip(f, company, date) { const t = [f.machine, (f.kinds || []).join(' '), f.method, f.place].join(' '); return { hi: f.hi === '해당' ? [{ hz: f.hiHz || '', cm: f.hiCm || '', dt: '', wk: '' }] : [], hr: ['작업계획서 대상 장비'].concat(this.hrOf(t)) }; },
+  item(it, company, date, hz) { return { hi: this.hiOf([it.sub, it.content, it.loc].join(' '), company, date), hr: hz ? [hz.type] : [] }; },   // hz: 당사 지정(Haz.of)
+  equip(f) { return { hi: f.hi === '해당' ? [{ hz: f.hiHz || '', cm: f.hiCm || '', dt: '', wk: '' }] : [], hr: [] }; },
   text(it) { return [it.sub, it.content].join(' '); },
   badges(r) { return (r.hi.length ? `<span class="rk hi" title="${U.esc('위험성평가 상등급: ' + r.hi.map(h => h.hz).join(' / '))}">상등급</span>` : '') + (r.hr.length ? `<span class="rk hr" title="${U.esc('고위험: ' + r.hr.join(', '))}">고위험</span>` : ''); },
 };
@@ -1137,5 +1147,5 @@ if (APP_PAGE && 'serviceWorker' in navigator) navigator.serviceWorker.addEventLi
   location.href = to;
 });
 
-window.SP = { xlSet, signRow, isNA, naless, sfx, Push, WpReg, ICO, navBtn, NAV_ALL, C, U, DB, Auth, STATUS, badge, GONGS, gongChief, gongNames, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, DONG_HO, hoList, itemRegions, itemFloor, itemHo, DONG_UNITS, loadTemplate, mapImage, dailyCells, dailySheet, FormText, dailyTexts, equipCells, planPng, planSheet, exportDaily, exportEquip, loginScreen, pwScreen, headerWho, pageOf, SOS, MapV, placed, convShape, deleteDoc, CoPick, CoFix, CoLock };
+window.SP = { Haz, signRow, isNA, naless, sfx, Push, WpReg, ICO, navBtn, NAV_ALL, C, U, DB, Auth, STATUS, badge, GONGS, gongChief, gongNames, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, DONG_HO, hoList, itemRegions, itemFloor, itemHo, DONG_UNITS, loadTemplate, mapImage, dailyCells, dailySheet, FormText, dailyTexts, equipCells, planPng, planSheet, exportDaily, exportEquip, loginScreen, pwScreen, headerWho, pageOf, SOS, MapV, placed, convShape, deleteDoc, CoPick, CoFix, CoLock };
 })();

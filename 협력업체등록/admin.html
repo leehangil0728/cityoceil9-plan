@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인: 업로드 후에도 브라우저가 예전 파일(최대 10분 캐시)을 쓰지 않도록 */
-window.APP_V='202612281006';
+window.APP_V='202612281119';
 (function(){
   function check(auto){ return fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -27,7 +27,7 @@ window.APP_V='202612281006';
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="씨엘9 SWP">
 <title>시티오씨엘9단지 Safety Work Plan</title>
-<link rel="stylesheet" href="common.css?v=202612281006">
+<link rel="stylesheet" href="common.css?v=202612281119">
 <style>
 /* VOICE: 당사 안전관리자의 아침 점검판 — 누가 냈고 무엇이 확정·승인대기인지, 어디가 위험한지 한눈에
    IDEA: 현장 상황판(배치도 + 업체별 상태 표 + 승인함)
@@ -58,16 +58,20 @@ tr.click{cursor:pointer}tr.click:hover{background:#f7f8fb}tr.sel{background:#eef
 /* 업체가 낸 계획서 팝업 */
 #detail.pop{position:fixed;inset:0;z-index:18;overflow:auto;overscroll-behavior:contain;background:rgb(15 24 32 / .55);padding:16px}
 .popin{max-width:880px;margin:0 auto}
-.modal .hzc{max-width:760px}
-.hzl{max-height:58vh;overflow:auto;border-top:1px solid var(--line)}
-.hzr{padding:12px 4px;border-bottom:1px solid var(--line)}
-.hzr label.hzn{display:flex;flex-direction:row;gap:10px;align-items:flex-start;cursor:pointer}
-.hzn input{width:20px;height:20px;flex:none;margin:1px 0 0}
-.hzn small{display:block;color:#667085;font-weight:400;margin-top:2px}
-.hzf{display:grid;grid-template-columns:150px 1fr;gap:8px;margin:8px 0 0 30px}
-.hzf .bad{border-color:#b42318;outline:1px solid #b42318}
-.hzerr{color:#b42318;margin:8px 0 0;min-height:1.4em}
-@media(max-width:600px){.hzf{grid-template-columns:1fr;margin-left:0}}
+/* 고위험작업(공조 사이트의 고위험작업과 같은 모양) */
+.hzhead{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-bottom:16px}
+.hz{list-style:none;margin:0;padding:0}.hz li+li{border-top:1px solid var(--line)}
+.hz summary{display:flex;align-items:center;gap:12px;padding:10px 0;cursor:pointer;list-style:none}.hz summary::-webkit-details-marker{display:none}
+.hz summary::after{content:"›";font-size:22px;color:var(--mut)}.hz [open]>summary::after{transform:rotate(90deg)}
+.hz .ty{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:2px;background:var(--accbg);font-size:13px;font-weight:800}
+.hzt{flex:1;min-width:0}.hzt b{font-size:16px}.hzt small{font-size:13px;color:var(--mut)}.hzt .m{display:block;margin-top:2px}.hzt .m.warn{color:var(--red);font-weight:600}
+.hzd{display:grid;grid-template-columns:96px minmax(0,1fr);gap:6px 12px;margin:0;padding:12px 14px;background:var(--soft);font-size:15px}.hzd dt{font-weight:700;color:var(--mut);font-size:14px}.hzd dd,.hzd p{margin:0}
+.hz .btns{justify-content:flex-start;margin:12px 0}
+.modal .hzc{max-width:760px}.hzl{max-height:62vh;overflow:auto;border-top:1px solid var(--line)}.hzl h3{margin:16px 0 0;padding-left:10px;border-left:3px solid var(--ink);font-size:16px;line-height:1.3}
+.hzr{padding:12px 4px;border-bottom:1px solid var(--line)}.hzr label.hzn{display:flex;flex-direction:row;gap:12px;align-items:flex-start;cursor:pointer}.hzn input{width:20px;height:20px;flex:none;margin:1px 0 0}.hzn small{display:block;color:var(--mut);font-weight:400;margin-top:2px}
+.hzf{display:none;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0 0 32px}.hzr:has(.hzn input:checked) .hzf{display:grid}.hzf .s{grid-column:1/-1}.hzf .bad{border-color:var(--red);outline:1px solid var(--red)}
+.hzerr{color:var(--red);margin:8px 0 0;min-height:1.4em}
+@media(max-width:600px){.hzf{margin-left:0}}
 .popin>.card{margin:0 0 12px}
 .pophd{position:sticky;top:0;z-index:1;display:flex;gap:8px;justify-content:flex-end;align-items:center;background:#fff;border-bottom:1px solid var(--line);padding:8px 12px}
 .pophd b{margin-right:auto}
@@ -92,7 +96,7 @@ a.btn{display:inline-flex;align-items:center;gap:4px;padding:8px 14px;border:1px
 .iss{display:block;font-size:12.5px;color:#b42318}.iss.ok{color:#11845b}.iss.w{color:#b54708}
 </style>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="theme.css?v=202612281006">
+<link rel="stylesheet" href="theme.css?v=202612281119">
 </head>
 <body>
 <header class="top"><img class="logo" src="logo.png" alt="IPARK현대산업개발" width="822" height="88"><h1>시티오씨엘9단지 Safety Work Plan<small id="subT"></small></h1><div class="who" id="who"></div></header>
@@ -104,23 +108,23 @@ a.btn{display:inline-flex;align-items:center;gap:4px;padding:8px 14px;border:1px
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-messaging-compat.js"></script>
-<script src="config.js?v=202612281006"></script>
-<script src="common.js?v=202612281006"></script>
-<script src="print.js?v=202612281006"></script>
-<script src="attach.js?v=202612281006"></script>
-<script src="rest-admin.js?v=202612281006"></script>
-<script src="cold-items.js?v=202612281006"></script>
-<script src="health-admin.js?v=202612281006"></script>
-<script src="isafety-admin.js?v=202612281006"></script>
-<script src="sched-admin.js?v=202612281006"></script>
-<script src="form-text.js?v=202612281006"></script>
+<script src="config.js?v=202612281119"></script>
+<script src="common.js?v=202612281119"></script>
+<script src="print.js?v=202612281119"></script>
+<script src="attach.js?v=202612281119"></script>
+<script src="rest-admin.js?v=202612281119"></script>
+<script src="cold-items.js?v=202612281119"></script>
+<script src="health-admin.js?v=202612281119"></script>
+<script src="isafety-admin.js?v=202612281119"></script>
+<script src="sched-admin.js?v=202612281119"></script>
+<script src="form-text.js?v=202612281119"></script>
 <script>
 {
 const { C, U, DB, Auth, STATUS, badge, Risk, CHECKS, SURVEY, normDaily, normEquip, diff, MapView, COLORS, equipShapes, exportDaily, exportEquip, Attach } = SP;
 const $ = id => document.getElementById(id), root = $('root');
 const grpLast = {}, GRPS = [   // [아이콘, 묶음 이름, 메뉴들]
   [SP.ICO.day, '대시보드', ['day', 'sched']],
-  ['<path d="M12 3l7 3v5c0 4.6-3 8.2-7 10-4-1.800-7-5.400-7-10V6z"/><path d="M9 12l2.200 2.200L15 10.200"/>', '안전관리', ['reg', 'chk', 'isafety', 'hi']],
+  ['<path d="M12 3l7 3v5c0 4.6-3 8.2-7 10-4-1.800-7-5.400-7-10V6z"/><path d="M9 12l2.200 2.200L15 10.200"/>', '안전관리', ['reg', 'chk', 'hw', 'isafety', 'hi']],
   [SP.ICO.health, '보건관리', ['rest', 'health']],
   [SP.ICO.chg, '승인함', ['chg']],
   ['<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3" stroke-linecap="round"/>', '기타', ['map', 'form', 'acct']]];
@@ -134,7 +138,7 @@ let viewK = null, mapLost = 0;   // viewK: null(그 날짜 것) | 'base' | 전�
 const dK = f => SP.MapV.kOf(f.mapK, date), eK = f => SP.MapV.kOf(f.mapK, f.from);
 const fitTo = (sh, from) => sh.map(s => { if (s.t === 'line' && !(s.pts || []).length) return s; const r = SP.convShape(s, from, SP.MapV.k); if (!r) mapLost++; return r; }).filter(Boolean);
 { const Q = new URLSearchParams(location.search);   // 직접 작성 화면에서 돌아올 때: ?tab=reg&kind=equip&date=…
-  if (['day', 'sched', 'reg', 'chk', 'chg', 'isafety', 'hi', 'rest', 'health', 'map', 'form', 'acct'].includes(Q.get('tab'))) tab = Q.get('tab');
+  if (['day', 'sched', 'reg', 'chk', 'hw', 'chg', 'isafety', 'hi', 'rest', 'health', 'map', 'form', 'acct'].includes(Q.get('tab'))) tab = Q.get('tab');
   if (/^\d{4}-\d{2}-\d{2}$/.test(Q.get('date') || '')) date = Q.get('date');
   if (Q.get('kind') === 'equip') regKind = 'equip';
   if (Q.get('sel')) { sel = Q.get('sel'); popOn = true; }
@@ -220,7 +224,7 @@ addEventListener('keydown', e => { const p = document.getElementById('__print');
 function render() {
   if (!map) return;
   const n = Object.keys(pending).length, ni = ISafetyAdmin.badgeCount();
-  const TABS = [['day', '대시보드'], ['sched', '공정표'], ['reg', '등록'], ['chk', '계획서 확인'], ['chg', '승인함', n ? `<span class="cnt">${n}</span>` : ''], ['isafety', 'PTW·작업계획서', ni ? `<span class="cnt" style="background:var(--red)">${ni}</span>` : ''], ['hi', '상등급 점검일지'], ['rest', '휴게관리'], ['health', '한파·건강'], ['map', '배치도 관리'], ['form', '양식 문구'], ['acct', '계정 관리']];
+  const TABS = [['day', '대시보드'], ['sched', '공정표'], ['reg', '등록'], ['chk', '계획서 확인'], ['hw', '고위험작업 관리'], ['chg', '승인함', n ? `<span class="cnt">${n}</span>` : ''], ['isafety', 'PTW·작업계획서', ni ? `<span class="cnt" style="background:var(--red)">${ni}</span>` : ''], ['hi', '상등급 점검일지'], ['rest', '휴게관리'], ['health', '한파·건강'], ['map', '배치도 관리'], ['form', '양식 문구'], ['acct', '계정 관리']];
   /* 메뉴 묶음: 윗줄은 묶음, 아랫줄은 그 안의 메뉴. 묶음을 누르면 그 안에서 마지막에 본 메뉴가 열림 */
   const T = k => TABS.find(x => x[0] === k), G = GRPS.find(g => g[2].includes(tab)); grpLast[G[1]] = tab;
   $('tabs').innerHTML = GRPS.map(([ico, l, ks]) => `<button type="button" data-tab="${grpLast[l] || ks[0]}" class="${ks === G[2] ? 'on' : ''}" ${ks === G[2] ? 'aria-current="true"' : ''}><svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${ico}</svg><span>${l}</span>${ks.map(k => T(k)[2] || '').join('')}</button>`).join('');
@@ -228,17 +232,17 @@ function render() {
   $('subtabs').scrollLeft = sl; { const on = $('subtabs').querySelector('.on'), bx = $('subtabs'); if (on && (on.offsetLeft < bx.scrollLeft || on.offsetLeft + on.offsetWidth > bx.scrollLeft + bx.clientWidth)) bx.scrollLeft = on.offsetLeft - 16; }
   $('topk').innerHTML = '';
   root.querySelector('main').classList.toggle('wide', tab === 'chk' || tab === 'acct' || tab === 'map' || tab === 'rest' || tab === 'health' || tab === 'isafety' || tab === 'form' || tab === 'sched');   // 계획서 확인·계정 관리는 배치도 없이 넓게
-  $('daybar').innerHTML = `<h2 class="pgt">${TABS.find(x => x[0] === tab)[1]}</h2>` + (['day', 'reg', 'chk', 'hi', 'isafety'].includes(tab) ?`<button class="sm" data-d="-1" aria-label="전날">‹</button><input type="date" id="dDate" value="${date}"><button class="sm" data-d="1" aria-label="다음날">›</button><span class="mut">(${U.dow(date)})</span><button class="sm" data-d="0">내일</button>` : tab === 'sched' ? SchedAdmin.bar() : '');
+  $('daybar').innerHTML = `<h2 class="pgt">${TABS.find(x => x[0] === tab)[1]}</h2>` + (['day', 'reg', 'chk', 'hw', 'hi', 'isafety'].includes(tab) ?`<button class="sm" data-d="-1" aria-label="전날">‹</button><input type="date" id="dDate" value="${date}"><button class="sm" data-d="1" aria-label="다음날">›</button><span class="mut">(${U.dow(date)})</span><button class="sm" data-d="0">내일</button>` : tab === 'sched' ? SchedAdmin.bar() : '');
   const dd = $('dDate'); if (dd) dd.onchange = e => { if (e.target.value) { date = e.target.value; sel = null; watchDay(); render(); } };
   $('filter').innerHTML = '';
   if (tab !== 'day') { const hl = document.querySelector('#map .hs-layer'); if (hl) hl.remove(); }   // 동·호 누르기는 대시보드에서만
   mapLost = 0;
-  ({ day: renderDay, sched: () => { map.render([]); $('legend').innerHTML = ''; $('mapTitle').textContent = ''; SchedAdmin.render($('main'), $('topk')); }, reg: renderReg, chk: renderChk, chg: renderChg, isafety: renderISafety, hi: renderHi, rest: renderRest, health: renderHealth, map: renderMapAdm, form: renderForm, acct: renderAcct })[tab]();
+  ({ day: renderDay, sched: () => { map.render([]); $('legend').innerHTML = ''; $('mapTitle').textContent = ''; SchedAdmin.render($('main'), $('topk')); }, reg: renderReg, chk: renderChk, hw: renderHw, chg: renderChg, isafety: renderISafety, hi: renderHi, rest: renderRest, health: renderHealth, map: renderMapAdm, form: renderForm, acct: renderAcct })[tab]();
   // 팝업: 자료가 바뀌어 다시 그려도 보던 자리 유지
   { const p = document.querySelector('#detail.pop'); document.documentElement.classList.toggle('popon', !!p); if (p) { p.scrollTop = popY; p.onscroll = () => { popY = p.scrollTop; }; p.onclick = e => { if (e.target === p) closePop(); }; } }
   // 배치도 고르기(그 날짜에 전경사진이 있을 때) · 다른 배치도에 그려서 못 옮긴 표시 안내
   const pk = SP.MapV.keyFor(date), ck = SP.MapV.k;
-  $('mapKind').innerHTML = ['day', 'reg', 'chg', 'hi'].includes(tab) && (pk || ck !== 'base') ? `<span class="hint" style="margin:0;align-self:center">배치도:</span><button type="button" class="${ck !== 'base' ? 'on' : ''}" data-viewk="photo">전경사진</button><button type="button" class="${ck === 'base' ? 'on' : ''}" data-viewk="base">동 배치도</button>` : '';
+  $('mapKind').innerHTML = ['day', 'reg', 'hw', 'chg', 'hi'].includes(tab) && (pk || ck !== 'base') ? `<span class="hint" style="margin:0;align-self:center">배치도:</span><button type="button" class="${ck !== 'base' ? 'on' : ''}" data-viewk="photo">전경사진</button><button type="button" class="${ck === 'base' ? 'on' : ''}" data-viewk="base">동 배치도</button>` : '';
   if (mapLost) $('legend').insertAdjacentHTML('beforeend', `<span class="warn" style="color:#b36b00">⚠ ${ck === 'base' ? '전경사진' : '동 배치도'}에 그린 표시 ${mapLost}개는 이 배치도에 같은 동 위치가 없어 빠졌습니다 — 위 [${ck === 'base' ? '전경사진' : '동 배치도'}]를 눌러 보세요</span>`);
 }
 const eqActive = () => Object.entries(equip).filter(([, e]) => e.form && e.form.from <= date && date <= e.form.to);
@@ -279,7 +283,7 @@ const ST_ORDER = ['unlockReq', 'change', 'editing', 'draft', 'confirmed', 'cance
 const stOf = p => p && p.form ? (p.state || {}).status || 'draft' : 'none';
 function dayRows(src = plans, d = date) {
   const keys = [...new Set([...Object.keys(companies), ...Object.keys(src)])];
-  return keys.map(k => { const p = src[k] || {}, f = p.form ? normDaily(p.form) : null, name = coName(k); const risks = f ? f.items.map(it => Risk.item(it, name, d)) : []; return { k, name, p, f, risks, st: stOf(p), workers: f ? f.items.reduce((s, i) => s + (+i.workers || 0), 0) : 0 }; })
+  return keys.map(k => { const p = src[k] || {}, f = p.form ? normDaily(p.form) : null, name = coName(k); const hz = f && SP.Haz.of(p, f.items), risks = f ? f.items.map(it => Risk.item(it, name, d, hz.get(it))) : []; return { k, name, p, f, risks, st: stOf(p), workers: f ? f.items.reduce((s, i) => s + (+i.workers || 0), 0) : 0 }; })
     .sort((a, b) => ST_ORDER.indexOf(a.st) - ST_ORDER.indexOf(b.st) || a.name.localeCompare(b.name));
 }
 function renderDay() {
@@ -341,7 +345,7 @@ function renderDay() {
 const drawDaily = (k, p) => SP.paper($('paper'), 'daily', normDaily(p.form), { company: coName(k), date, status: '' });
 function dailyDetail(k, p) {
   if (!p.form) return `<div class="card"><h2>${U.esc(coName(k))} <span class="tag">미제출</span></h2><p class="mut">아직 작성하지 않았습니다.</p><div class="btns"><button data-hdcedit="d:${k}">당사가 직접 작성</button></div></div>`;
-  const f = normDaily(p.form), s = p.state || {}, logs = Object.values(p.log || {}).sort((a, b) => a.at - b.at), name = coName(k);
+  const f = normDaily(p.form), s = p.state || {}, logs = Object.values(p.log || {}).sort((a, b) => a.at - b.at), name = coName(k), hz = SP.Haz.of(p, f.items);
   return `<div class="card"><h2>${U.esc(name)} ${badge(s.status)} <small>공종 ${U.esc(f.workType)} · 작성자 ${U.esc(f.writer)} · 책임자 ${U.esc(f.chief)}</small></h2>
     ${s.status === 'cancelled' ? `<div class="notice cxl">작업취소 ${U.fmtTime(s.cancelledAt)} — 사유: ${U.esc(s.cancelReason)}</div>` : ''}
     ${['unlockReq', 'change'].includes(s.status) ? `<div class="notice chg">${s.status === 'unlockReq' ? '수정 요청(잠금 해제) 대기' : '최종 승인 대기'} — 사유: ${U.esc(p.change && p.change.reason)} <button class="sm" data-tab2="chg">검토하기</button></div>` : ''}
@@ -351,7 +355,7 @@ function dailyDetail(k, p) {
     <div class="paper" id="paper"></div>
     <details><summary>표로 보기 (작업·책임자·장비)</summary>
     <table class="t"><thead><tr><th>#</th><th>위치</th><th>세부공종 · 작업 내용</th><th>안전관리대책</th><th>인원</th><th>팀장</th></tr></thead><tbody>
-    ${f.items.map((i, n) => { const rk = Risk.item(i, name, date); return `<tr${rk.hi.length ? ' style="background:#fff5f4"' : ''}><td>${n + 1}${i.isNew ? '<br><span class="tag">신규</span>' : ''}</td><td>${U.esc([i.loc, SP.naless(i.floor), SP.naless(i.ho)].filter(Boolean).join(' '))}</td><td><b>${U.esc(i.sub)}</b>${Risk.badges(rk)}<div class="pre">${U.esc(i.content)}</div>${rk.hi.map(h => `<div class="sm" style="color:#8f1d15">상등급: ${U.esc(h.hz)}</div>`).join('')}</td><td class="pre">${U.esc(i.measure)}</td><td>${U.esc(i.workers)}</td><td>${U.esc(i.leader)}</td></tr>`; }).join('')}</tbody></table>
+    ${f.items.map((i, n) => { const rk = Risk.item(i, name, date, hz.get(i)); return `<tr${rk.hi.length ? ' style="background:#fff5f4"' : ''}><td>${n + 1}${i.isNew ? '<br><span class="tag">신규</span>' : ''}</td><td>${U.esc([i.loc, SP.naless(i.floor), SP.naless(i.ho)].filter(Boolean).join(' '))}</td><td><b>${U.esc(i.sub)}</b>${Risk.badges(rk)}<div class="pre">${U.esc(i.content)}</div>${rk.hi.map(h => `<div class="sm" style="color:#8f1d15">상등급: ${U.esc(h.hz)}</div>`).join('')}</td><td class="pre">${U.esc(i.measure)}</td><td>${U.esc(i.workers)}</td><td>${U.esc(i.leader)}</td></tr>`; }).join('')}</tbody></table>
     <h2 style="margin-top:14px">상주 책임자</h2><table class="t"><tbody>${f.staff.map(x => `<tr><td>${U.esc(x.role)}</td><td>${U.esc(x.name)}</td><td>${U.esc(x.phone)}</td><td>${U.esc(x.duty)}</td></tr>`).join('') || '<tr><td class="mut">없음</td></tr>'}</tbody></table>
     <h2 style="margin-top:14px">투입 장비</h2><table class="t"><thead><tr><th>장비</th><th>대수</th><th>신규</th><th>작업계획서</th><th>서류</th><th>비파괴</th></tr></thead><tbody>${f.equip.map(e => `<tr><td>${U.esc(e.name)}</td><td>${U.esc(e.count)}</td><td>${U.esc(e.newCount)}</td><td>${U.esc(e.plan)}</td><td>${U.esc(e.docs)}</td><td>${U.esc(e.ndt)}</td></tr>`).join('') || '<tr><td colspan="6" class="mut">없음</td></tr>'}</tbody></table></details>
     <div id="attBox"></div>
@@ -522,54 +526,66 @@ async function pickCopy(co) {
   w.onclick = e => { const b = e.target.closest('button'); if (!b) return; const cp = b.dataset.cp; w.remove(); if (!cp) return;
     location.href = `index.html?hdc=1&co=${encodeURIComponent(co)}&date=${date}&${daily ? 'copyfrom' : 'copyeq'}=${encodeURIComponent(cp)}`; };
 }
-/* ── 공조 사이트(시티오씨엘 현장 공조)의 고위험작업 엑셀 양식을 명일 안전작업계획서로 채워 내려받기 ──
-   양식 원본은 templates/hazard.xlsx(공조 사이트 hazard-form.xlsx 그대로, 고치지 않음). 받은 파일은 공조 → 고위험 → 엑셀로 등록에 올림.
-   구분 낱말표(HZ_T)와 글자 수 한도(HZ_MAX)는 공조 app.js 의 HW·HMAX 와 같게 둠 */
+/* ── 고위험작업 관리(당사만 지정) ──
+   업체가 낸 명일 안전작업계획서의 작업 가운데 당사가 고른 것만 모아 보여 줌. 보이는 모양은 시티오씨엘 현장 공조의 고위험작업과 같게.
+   plans/{날짜}/{업체}/haz/{id} = { i, sig, name, type, check, risk, plan, by, at } — 업체는 이 칸에 쓸 수 없음(서버 규칙). risk·plan 은 계획서 내용과 다르게 고쳤을 때만 둠 */
 const HZ_T = [['항타기', /항타|천공/], ['고소작업', /고소|달비계|외벽/], ['비계·거푸집', /비계|거푸집|동바리|갱폼/], ['콘크리트 타설', /타설|펌프카/], ['해체·철거', /해체|철거/], ['화기작업', /화기|용접|용단/], ['밀폐공간', /밀폐|맨홀|정화조|저수조/], ['양중', /양중|인양|크레인|리프트/], ['전기작업', /전기|활선/], ['중장비', /장비|굴착기|굴삭기|지게차|덤프/], ['굴착', /굴착|터파기|흙막이/]];
-const HZ_MAX = { name: 60, place: 100, co: 40, lead: 20, watch: 40, equip: 60, risk: 500, plan: 500 };
+const hzOpen = new Set();   // 펼쳐 둔 줄
 function hazRows() {
   const by = s => (HZ_T.find(([, re]) => re.test(s)) || [])[0], na = SP.naless, out = [];
-  dayRows().filter(r => r.f && r.st !== 'cancelled').forEach(r => r.f.items.filter(i => na(i.sub) || na(i.content)).forEach(it => {
-    const sub = na(it.sub), con = na(it.content), eq = na(it.equipUse);
+  dayRows().filter(r => r.f && r.st !== 'cancelled').forEach(r => { const hz = SP.Haz.of(r.p, r.f.items); r.f.items.forEach((it, i) => {
+    const sub = na(it.sub), con = na(it.content), h = hz.get(it) || null; if (!sub && !con) return;
     const hit = by(sub) || (/SCW/i.test(sub) ? '항타기' : '') || by(con);   // 세부공종을 먼저 봄(‘살수’ 내용에 SCW가 적혀 있어도 천공으로 보지 않게)
-    // 작업명: 세부공종 + 작업 내용(쉼표로 나눠 60자 안에 들어가는 데까지)
-    let name = sub && !con.includes(sub) ? sub : ''; for (const c of con.split(/\s*[,\n]\s*/).filter(Boolean)) { const n = name ? name + (name === sub ? ' - ' : ', ') + c : c; if (n.length > HZ_MAX.name) break; name = n; }
-    const h0 = +String(it.tStart || '').split(':')[0], h1 = +String(it.tEnd || '').split(':')[0];
-    out.push({ on: !!hit && r.st !== 'draft', st: r.st, type: hit || (by(eq) ? '중장비' : '기타'), name: name || (sub || con).slice(0, HZ_MAX.name), place: [na(it.loc), SP.itemFloor(it), SP.itemHo(it)].map(x => String(x || '').trim()).filter(Boolean).join(' '), co: r.name,
-      people: +it.workers || '', time: h0 >= 18 ? '야간' : h0 >= 12 ? '오후' : h1 && h1 <= 12 && h1 > h0 ? '오전' : '종일', lead: na(it.director), watch: it.guard === '미배치' ? '' : na(it.guardName), equip: eq, risk: na(it.hazardType), plan: na(it.measure) });
-  }));
+    const h0 = +String(it.tStart || '').split(':')[0], h1 = +String(it.tEnd || '').split(':')[0], risk0 = na(it.hazardType), plan0 = na(it.measure);
+    out.push({ h, on: !!h, k: r.k, i, it, f: r.f, st: r.st, rk: r.risks[i], hint: hit, type: (h && h.type) || hit || (by(na(it.equipUse)) ? '중장비' : '기타'), sub, con, co: r.name,
+      place: [na(it.loc), SP.itemFloor(it), SP.itemHo(it)].map(x => String(x || '').trim()).filter(Boolean).join(' '), people: +it.workers || 0, time: h0 >= 18 ? '야간' : h0 >= 12 ? '오후' : h1 && h1 <= 12 && h1 > h0 ? '오전' : '종일',
+      lead: na(it.director), check: (h && h.check) || '', watch: it.guard === '미배치' ? '' : na(it.guardName), equip: na(it.equipUse), risk0, plan0, risk: (h && h.risk) || risk0, plan: (h && h.plan) || plan0 });
+  }); });
   return out;
 }
-async function hazFile(rows, d) {
-  const zip = await JSZip.loadAsync(await SP.loadTemplate('hazard.xlsx')), path = 'xl/worksheets/sheet1.xml';
-  const doc = new DOMParser().parseFromString(await zip.file(path).async('string'), 'application/xml'), day = Date.parse(d + 'T00:00:00Z') / 864e5 + 25569;
-  // 열: 작업일·구분·작업명·작업 위치·협력업체·인원·시간·작업지휘자·점검자·안전감시단·사용 장비·유해위험요인·감소대책
-  rows.forEach((x, i) => [day, x.type, x.name, x.place, x.co, +x.people, x.time, x.lead, '', x.watch, x.equip, x.risk, x.plan].forEach((v, c) => { if (v !== '') SP.xlSet(doc, 'ABCDEFGHIJKLM'[c] + (i + 2), v); }));
-  zip.file(path, new XMLSerializer().serializeToString(doc));
-  return zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+const hzMeta = x => [x.place, x.co + (x.people ? ' ' + x.people + '명' : ''), x.time, x.lead && '지휘 ' + x.lead].filter(Boolean).join(' · ');
+function renderHw() {
+  const all = hazRows(), a = all.filter(x => x.h), live = dayRows().filter(r => r.f && r.st !== 'cancelled');
+  const lost = live.flatMap(r => SP.Haz.of(r.p, r.f.items).lost.map(h => ({ ...h, k: r.k, co: r.name })));
+  const lines = s => String(s).split('\n').filter(x => x.trim()).map(x => `<p>${U.esc(x)}</p>`).join('');
+  const row = (x, n) => `<li><details data-hz="${x.h.id}" ${hzOpen.has(x.h.id) ? 'open' : ''}><summary><span class="ty" aria-hidden="true">${U.esc(x.type === '콘크리트 타설' ? '타설' : x.type.slice(0, 2))}</span><span class="hzt"><b><span class="num" style="background:${COLORS[n % 10]}">${n + 1}</span> ${U.esc(x.sub || x.con)}</b> <small>${U.esc(x.type)}</small>${x.rk.hi.length ? '<span class="rk hi">상등급</span>' : ''}${x.st === 'confirmed' ? '' : ' ' + badge(x.st)}${x.sub && x.con ? `<small class="m">${U.esc(x.con)}</small>` : ''}<small class="m">${U.esc(hzMeta(x))}</small>${x.h.changed ? '<small class="m warn">⚠ 지정한 뒤 계획서 내용이 바뀌었습니다. ‘수정’에서 확인하고 저장하세요.</small>' : ''}</span></summary>
+    <dl class="hzd">${[['유해위험요인', x.risk], ['감소대책', x.plan], ['작업지휘자', x.lead], ['점검자', x.check], ['안전감시단', x.watch], ['사용 장비', x.equip]].map(([t, v]) => v ? `<dt>${t}</dt><dd>${lines(v)}</dd>` : '').join('')}<dt>지정</dt><dd>${U.fmtTime(x.h.at)} ${U.esc(x.h.by || '')}</dd></dl>
+    <div class="btns"><button type="button" class="sm" data-hzplan="${x.k}">계획서 보기</button><button type="button" class="sm" data-hzedit="${x.h.id}">수정</button><button type="button" class="sm warn" data-hzoff="${x.k}|${x.h.id}">지정 해제</button></div></details></li>`;
+  const cos = [...new Set(a.map(x => x.k))];
+  $('main').innerHTML = `<div class="hzhead"><button type="button" class="pri" data-hzpick="1" ${all.length ? '' : 'disabled'}>고위험작업 선정</button><span class="mut">${all.length ? `작성된 작업 ${all.length}건 중 <b>${a.length}건</b> 지정 · ${a.reduce((s, x) => s + x.people, 0)}명` : ''}</span></div>
+    ${lost.map(h => `<div class="notice chg"><b>${U.esc(h.co)} · ${U.esc(h.name || h.type)}</b> — 지정한 작업이 계획서에서 빠졌거나 크게 바뀌었습니다. <button type="button" class="sm" data-hzoff="${h.k}|${h.id}">지정 해제</button></div>`).join('')}
+    ${cos.map(k => { const g = a.filter(x => x.k === k); return `<div class="card"><h2>${U.esc(g[0].co)} <small>${g.length}건 · ${g.reduce((s, x) => s + x.people, 0)}명</small></h2><ul class="hz">${g.map(x => row(x, a.indexOf(x))).join('')}</ul></div>`; }).join('') || `<p class="empty">${all.length ? `${date} (${U.dow(date)})에 지정한 고위험작업이 없습니다. ‘고위험작업 선정’을 눌러 고르세요.` : `${date} (${U.dow(date)})에 업체가 작성한 명일 안전작업계획서가 없습니다.`}</p>`}<div id="detail"></div>`;
+  $('main').querySelectorAll('details[data-hz]').forEach(n => { n.ontoggle = () => hzOpen[n.open ? 'add' : 'delete'](n.dataset.hz); });
+  if (sel) { const p = plans[sel] || {}; pop(dailyDetail(sel, p)); if (p.form) { drawDaily(sel, p); loadAtt(`attach/d/${date}/${sel}`); } }
+  const sh = [];
+  a.forEach((x, n) => fitTo(SP.itemRegions(x.it, x.f.workType), dK(x.f)).forEach(g => sh.push({ t: 'rect', ...g, c: COLORS[n % 10], cls: x.rk.hi.length ? 'hi' : '', lb: `${n + 1} ${x.sub || x.type}`.slice(0, 14), tip: `${n + 1}. ${x.co} ${x.sub}\n${x.place}`, dash: g.auto })));
+  map.render(sh); $('mapTitle').textContent = `${date} 고위험작업 ${a.length}건`; $('legend').innerHTML = sh.length ? '<span>번호는 왼쪽 목록과 같습니다</span>' : '';
 }
-function hazPop() {
-  const d = date, rows = hazRows(), w = document.createElement('div'); w.className = 'modal';
-  const types = [...HZ_T.map(t => t[0]), '기타'];
-  w.innerHTML = `<div class="card hzc" role="dialog" aria-modal="true" aria-label="공조 고위험작업 양식"><h2>공조 고위험작업 양식 <small>${d} (${U.dow(d)})</small></h2>
-    ${rows.length ? `<p class="mut">고위험으로 보이는 작업을 골라 두었습니다. 넣을 작업과 유해위험요인을 확인하세요.</p><div class="hzl">${rows.map((x, i) => `<div class="hzr"><label class="hzn"><input type="checkbox" data-i="${i}" data-f="on" ${x.on ? 'checked' : ''}><span><b>${U.esc(x.name)}</b> ${x.st === 'draft' ? badge('draft') : ''}<small>${U.esc([x.co, x.place, x.people ? x.people + '명' : '', x.time, x.equip].filter(Boolean).join(' · '))}</small></span></label>
-      <div class="hzf"><label>구분<select data-i="${i}" data-f="type">${types.map(t => `<option ${t === x.type ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>유해위험요인<input data-i="${i}" data-f="risk" maxlength="500" value="${U.esc(x.risk)}"></label>${x.plan ? '' : `<label>감소대책<input data-i="${i}" data-f="plan" maxlength="500"></label>`}${x.place ? '' : `<label>작업 위치<input data-i="${i}" data-f="place" maxlength="100"></label>`}${x.people ? '' : `<label>인원<input data-i="${i}" data-f="people" type="number" min="1" max="999"></label>`}</div></div>`).join('')}</div>` : '<p class="empty">이 날짜에 작성된 명일 안전작업계획서가 없습니다.</p>'}
-    <p class="hzerr" role="alert"></p><div class="btns"><button type="button" data-x="1">닫기</button>${rows.length ? '<button type="button" class="pri" data-ok="1"></button>' : ''}</div></div>`;
+/* 고르기·고치기 창. only: 그 작업 하나만 */
+function hazPop(only) {
+  const d = date, rows = hazRows().filter(x => !only || x.h && x.h.id === only), w = document.createElement('div'), back = document.activeElement; w.className = 'modal'; if (!rows.length) return;
+  const types = [...HZ_T.map(t => t[0]), '기타'], cut = (x, f) => `<textarea data-i="${rows.indexOf(x)}" data-f="${f}" maxlength="500" rows="2">${U.esc(x[f])}</textarea>`;
+  w.innerHTML = `<div class="card hzc" role="dialog" aria-modal="true" aria-label="고위험작업 선정"><h2>고위험작업 ${only ? '수정' : '선정'} <small>${d} (${U.dow(d)})</small></h2>
+    <div class="hzl">${rows.map((x, i) => `${i && rows[i - 1].k === x.k ? '' : `<h3>${U.esc(x.co)}</h3>`}<div class="hzr"><label class="hzn"><input type="checkbox" data-i="${i}" data-f="on" ${x.on ? 'checked' : ''}><span><b>${U.esc(x.sub || x.con)}</b>${x.rk.hi.length ? '<span class="rk hi">상등급</span>' : ''}${x.hint && !x.h ? ' <span class="tag">추천</span>' : ''}${x.st === 'confirmed' ? '' : ' ' + badge(x.st)}${x.sub && x.con ? `<small>${U.esc(x.con)}</small>` : ''}<small>${U.esc([x.place, x.people ? x.people + '명' : '', x.time, x.equip].filter(Boolean).join(' · '))}</small></span></label>
+      <div class="hzf"><label>구분<select data-i="${i}" data-f="type">${types.map(t => `<option ${t === x.type ? 'selected' : ''}>${t}</option>`).join('')}</select></label><label>점검자 (선택)<input data-i="${i}" data-f="check" maxlength="20" value="${U.esc(x.check)}"></label><label class="s">유해위험요인${cut(x, 'risk')}</label><label class="s">감소대책${cut(x, 'plan')}</label></div></div>`).join('')}</div>
+    <p class="hzerr" role="alert"></p><div class="btns"><button type="button" data-x="1">닫기</button><button type="button" class="pri" data-ok="1"></button></div></div>`;
   document.body.appendChild(w);
-  const ok = w.querySelector('[data-ok]'), err = w.querySelector('.hzerr'), cnt = () => { if (ok) { const n = rows.filter(x => x.on).length; ok.textContent = `엑셀 받기 (${n}건)`; ok.disabled = !n; } };
-  cnt();
+  const ok = w.querySelector('[data-ok]'), err = w.querySelector('.hzerr'), close = () => { w.remove(); if (back && back.isConnected) back.focus(); };
+  const cnt = () => { ok.textContent = only ? '저장' : `${rows.filter(x => x.on).length}건 지정`; }; cnt(); w.querySelector('input').focus();
+  w.onkeydown = e => { if (e.key === 'Escape') close(); };
   w.oninput = e => { const t = e.target, x = rows[t.dataset.i]; if (!x) return; x[t.dataset.f] = t.type === 'checkbox' ? t.checked : t.value.trim(); t.classList.remove('bad'); err.textContent = ''; cnt(); };
-  w.onclick = async e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.x) { w.remove(); return; }
-    const pick = rows.filter(x => x.on); let first = null; w.querySelectorAll('.bad').forEach(n => n.classList.remove('bad'));
-    const say = (x, f, m) => { const n = w.querySelector(`[data-i="${rows.indexOf(x)}"][data-f="${f}"]`); if (n) n.classList.add('bad'); if (!first) { first = n; err.textContent = m; if (n) n.focus(); } };
-    pick.forEach(x => { if (!x.place) say(x, 'place', '작업 위치를 적어 주세요.'); if (!(+x.people >= 1 && +x.people <= 999 && Number.isInteger(+x.people))) say(x, 'people', '인원을 1~999 사이 숫자로 적어 주세요.'); if (!x.risk) say(x, 'risk', '유해위험요인을 적어 주세요.'); if (!x.plan) say(x, 'plan', '감소대책을 적어 주세요.');
-      const long = Object.keys(HZ_MAX).find(k => String(x[k] || '').length > HZ_MAX[k]); if (long) say(x, 'on', `‘${x.name}’의 ${{ name: '작업명', place: '작업 위치', co: '업체명', lead: '작업지휘자', watch: '안전감시단', equip: '사용 장비', risk: '유해위험요인', plan: '감소대책' }[long]}이(가) 공조 양식 한도(${HZ_MAX[long]}자)를 넘습니다. 계획서에서 줄여 주세요.`); });
-    if (pick.length > 200) err.textContent = '한 번에 200건까지 넣을 수 있습니다.'; if (err.textContent) return;
-    b.disabled = true; try { U.download(await hazFile(pick, d), `고위험작업_${d}.xlsx`); w.remove(); U.toast(`고위험작업 ${pick.length}건을 양식에 채웠습니다`); } catch (x) { err.textContent = '만들지 못했습니다: ' + x.message; b.disabled = false; } };
+  w.onclick = async e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.x) { close(); return; }
+    for (const x of rows.filter(x => x.on)) for (const [f, l] of [['risk', '유해위험요인'], ['plan', '감소대책']]) if (!x[f]) { const n = w.querySelector(`[data-i="${rows.indexOf(x)}"][data-f="${f}"]`); n.classList.add('bad'); err.textContent = `‘${x.sub || x.con}’의 ${l}을 적어 주세요.`; n.focus(); return; }
+    const upd = {}, now = Date.now(); let n = 0;
+    rows.forEach(x => { const P = `plans/${d}/${x.k}/haz/`; if (!x.on) { if (x.h) upd[P + x.h.id] = null; return; } n++;
+      const v = { i: x.i, sig: SP.Haz.sig(x.it), name: x.sub, type: x.type, check: x.check || null, risk: x.risk !== x.risk0 ? x.risk : null, plan: x.plan !== x.plan0 ? x.plan : null }, o = x.h;
+      if (o && !o.changed && Object.keys(v).every(k => (o[k] == null ? null : o[k]) === v[k])) return;   // 그대로면 지정한 사람·시각을 바꾸지 않음
+      upd[P + (o ? o.id : DB.key())] = { ...v, by: me.name, at: now }; });
+    b.disabled = true; try { if (Object.keys(upd).length) await DB.update(upd); close(); U.toast(only ? '저장했습니다' : `고위험작업 ${n}건을 지정했습니다`); } catch (x) { err.textContent = '저장하지 못했습니다: ' + x.message; b.disabled = false; } };
 }
 function regDaily(head) {
   const rows = dayRows();
-  $('main').innerHTML = `${head}${sosHelpCard()}<div class="card"><h2>${date} (${U.dow(date)}) 명일 안전작업계획서 <small>${rows.filter(r => r.st !== 'none').length}/${rows.length}곳 · 업체를 누르면 계획서가 팝업으로 열립니다</small></h2><div class="btns" style="justify-content:flex-start;margin:0 0 10px"><button type="button" data-hazf="1">공조 고위험작업 양식 받기</button></div><table class="t cot"><thead><tr><th>업체</th><th>상태</th><th>작업</th><th>인원</th><th>위험</th><th>최종</th></tr></thead><tbody>
+  $('main').innerHTML = `${head}${sosHelpCard()}<div class="card"><h2>${date} (${U.dow(date)}) 명일 안전작업계획서 <small>${rows.filter(r => r.st !== 'none').length}/${rows.length}곳 · 업체를 누르면 계획서가 팝업으로 열립니다</small></h2><table class="t cot"><thead><tr><th>업체</th><th>상태</th><th>작업</th><th>인원</th><th>위험</th><th>최종</th></tr></thead><tbody>
     ${rows.map(r => `<tr class="click ${sel === r.k ? 'sel' : ''}${r.st === 'none' ? ' none' : ''}" data-sel="${r.k}"><td><b>${U.esc(r.name)}</b></td><td>${r.st === 'none' ? '<span class="tag">미제출</span>' : badge(r.st)}${reviewTag(r.p)}${(r.p.state || {}).hdcEditedAt ? ' <span class="tag">당사 작성·수정</span>' : ''}</td><td data-l="작업" class="${r.f ? '' : 'nil'}">${r.f ? r.f.items.filter(i => i.content || i.sub).length + '건' : '-'}</td><td data-l="인원" class="${r.f ? '' : 'nil'}">${r.f ? r.workers + '명' : '-'}</td><td>${r.risks.some(x => x.hi.length) ? '<span class="rk hi">상등급</span>' : ''}${r.risks.some(x => x.hr.length) ? '<span class="rk hr">고위험</span>' : ''}</td><td class="sm mut">${U.fmtTime((r.p.state || {}).confirmedAt || (r.p.state || {}).updatedAt || (r.p.state || {}).hdcEditedAt)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">등록된 업체가 없습니다. ‘계정 관리’에서 업체를 등록하세요.</td></tr>'}
   </tbody></table></div><div id="detail"></div>`;
   if (sel) { const p = plans[sel] || {}; pop(dailyDetail(sel, p)); if (p.form) { drawDaily(sel, p); loadAtt(`attach/d/${date}/${sel}`); } }
@@ -835,7 +851,10 @@ async function onClick(e) {
   if (tab === 'form') { try { if (await FormTextAdmin.click(e, { me, rerender: render })) return; } catch (x) { U.toast('처리 실패: ' + x.message); return; } }
   const b = e.target.closest('button,[data-goreg],[data-goeq],tr[data-sel],tr[data-hisel],tr[data-ckdate],a[data-unz],.th'); if (!b) return; const d = b.dataset;
   try {
-    if (d.hazf) { hazPop(); return; }
+    if (d.hzpick) { hazPop(); return; }
+    if (d.hzedit) { hazPop(d.hzedit); return; }
+    if (d.hzplan) { openPop(d.hzplan); render(); return; }
+    if (d.hzoff) { const [k, id] = d.hzoff.split('|'); await DB.set(`plans/${date}/${k}/haz/${id}`, null); U.toast('고위험작업 지정을 해제했습니다'); return; }
     if (d.regkind) { regKind = d.regkind; sel = null; render(); return; }
     if (d.mapup) { b.disabled = true; try { await uploadMap(); } finally { b.disabled = false; } return; }
     if (d.mapsel) { mapSel = mapSel === d.mapsel ? null : d.mapsel; mapZone = null; render(); return; }

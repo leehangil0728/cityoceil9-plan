@@ -156,7 +156,7 @@ function dialog(o, apply, by) {
         prog(null);
       }
       guess = o.kind === 'daily' ? guessDaily(text) : guessEquip(text);
-      const rk = { hi: Risk.hiOf(text, o.company, o.date), hr: Risk.hrOf(text) };
+      const rk = { hi: Risk.hiOf(text, o.company, o.date), hr: [] };
       step(`${preps.reduce((s, p) => s + p.pages.length, 0)}쪽 준비됨 · ${how}`);
       $('#atOut').innerHTML = `<div class="att" style="margin:8px 0">${preps.flatMap(p => p.pages.map(u => `<div class="th"><img src="${u}" alt=""><span>${U.esc(p.name)}</span></div>`)).join('')}</div>
         ${preps.some(p => p.more) ? '<p class="hint">PDF는 앞 ' + MAX_PAGES + '쪽까지만 저장합니다.</p>' : ''}
