@@ -205,7 +205,7 @@ const Risk = {
   text(it) { return [it.sub, it.content].join(' '); },
   badges(r) { return (r.hi.length ? `<span class="rk hi" title="${U.esc('위험성평가 상등급: ' + r.hi.map(h => h.hz).join(' / '))}">상등급</span>` : '') + (r.hr.length ? `<span class="rk hr" title="${U.esc('고위험: ' + r.hr.join(', '))}">고위험</span>` : ''); },
 };
-/* ── 배치도(전경사진) 버전: 당사가 올림. 그 날짜부터 다음 버전 전날까지 적용(S.O.S 전경사진과 같은 방식) ──
+/* ── 배치도(전경사진) 버전: 당사가 올림. 그 날짜부터 다음 버전 전날까지 적용 ──
    mapIndex/{YYYY-MM-DD} = { w, h, at, by, zones:{동이름:{x,y,w,h}} }  ·  maps/{YYYY-MM-DD}/img = 사진(data URL)
    버전이 없는 날짜는 기본 배치도(map.jpg)와 config.js 의 구역을 씀. 사진 버전에서 아직 위치를 안 정한 동은 이름만 있고 칸이 없음 */
 const DEF_ZONES = JSON.parse(JSON.stringify(C.zones));
@@ -268,7 +268,7 @@ function zonesIn(text, zones = C.zones) {
 const EQ_KINDS = ['굴착 작업', '차량계 건설기계', '하역운반기계', '중량물 취급'];
 const CHECKS = ['작업장소의 지반 및 지장물 상태를 파악여부 확인', '운행경로의 지정 및 작업지휘자, 신호수(유도원)의 배치 확인', '작업구간 타근로자 접근통제 조치의 확인', '전도등의 방지조치 확인(갓길의 붕괴방지, 도로 폭)', '과부하방지장치, 권과방지장치등 방호장치의 작동유무', '제동/조종/하역/유압 장치 및 바퀴의 기능 이상 유무', '전도/후미/방향지시기 및 경보장치 기능 이상 유무', '고압선 등 작업반경내 장애물과의 접촉위험 시상 유무'];
 const SURVEY = [['terrain', '작업구간 지형 및 지반상태'], ['shape', '형상·지질 및 지층의 상태'], ['crack', '균열·함수·용수 및 동결의 유무 또는 상태'], ['buried', '매설물 등의 유무 또는 상태'], ['water', '지반의 지하수위 상태']];
-// SOS 등록 항목(작업시간·조출·작업지휘자·감시단·사용장비·작업대·절단공구·유해위험물질·CCTV·재해유형·작업제외구역·비고)도 작업 1건마다 둠
+// 작업 상세 항목(작업시간·조출·작업지휘자·감시단·사용장비·작업대·절단공구·유해위험물질·CCTV·재해유형·작업제외구역·비고)도 작업 1건마다 둠
 const blankItem = () => ({ loc: '', floor: '', ho: '', sub: '', content: '', measure: '', workers: '', leader: '', isNew: false, regions: [],
   tStart: '07:00', tEnd: '16:00', early: '정규', earlyTime: '06:00', director: '', guard: '배치', guardName: '', equipUse: '', platform: '', cutTool: '', hazmat: '미반입', cctv: '미설치', hazardType: '', exclusion: '', remarks: '' });
 // 결재라인 (공종)책임자: 공종을 고르고, 이름을 비우면 그 공종 담당자(건축은 원래 양식 이름 정주현)
@@ -279,7 +279,7 @@ const gongNames = g => [...new Set([...(g ? [gongChief(g)] : Object.values(GONG_
 // 이 날짜 작업분부터 결재라인 이름은 모두 직접 고름·적음(비우면 넣던 기본 이름 없음). 그 전 계획서는 다시 인쇄해도 예전 그대로
 const SIGN_REQ = '2026-12-27';
 const blankDaily = () => ({ workType: '', writer: '', chief: '', items: [blankItem()], staff: [{ role: '소장', name: '', phone: '', duty: '' }], equip: [], sign: { chief: '', construct: '', sigong: '', safety: '', site: '' } });
-// ‘해당 없음’으로 적은 값(필수 칸을 채우려고 적은 것)은 배치도 이름표·양식의 위치 칸·S.O.S에는 빈칸처럼 다룸
+// ‘해당 없음’으로 적은 값(필수 칸을 채우려고 적은 것)은 배치도 이름표·양식의 위치 칸에는 빈칸처럼 다룸
 const isNA = v => /^(없음|해당\s*없음|무|-|n\/?a)$/i.test(String(v == null ? '' : v).trim());
 const naless = v => isNA(v) ? '' : String(v == null ? '' : v).trim();
 const sfx = v => naless(v) ? ' ' + naless(v) : '';
@@ -805,77 +805,6 @@ async function exportEquip(form, meta) {
   U.download(blob, `작업(변경)계획서_${meta.company}_${form.machine}_${form.from}.pptx`);
 }
 
-/* ── S.O.S(현장 고위험 작업 등록 플랫폼)로 옮기기 ─────────────────
-   SOS는 고치지 않음. 당사가 승인한 작업을 SOS ‘작업등록’ 화면 입력칸 값(task)으로 바꿔 두면,
-   SOS 화면에서 ‘SOS 입력 도우미’(sosfill.js)가 그 값으로 입력칸을 채우고, 사람이 확인 후 SOS의 [작업 등록하기]를 누름.
-   작업 1건 = SOS 작업 1건. 배치도 구간은 SOS 배치도(2000×1140, 같은 도면)에 맞게 좌표를 바꿈(동 이름표 9곳으로 맞춘 값, 오차 2px 이내) */
-const SOS = {
-  url: 'https://hdciparksos.github.io/cityoceil9/', origin: 'https://hdciparksos.github.io',
-  RISK: ['타워크레인 설치/인상/해체', '호이스트 설치/인상/해체', '갱폼 설치/인상/해체', '시스템비계 및 동바리 설치/해체', '옥탑 구조물 작업', '로프,곤돌라 작업', '제연덕트 설치 작업', '밀폐공간 작업', '해당 없음'],
-  BLD: ['901동', '902동', '903동', '904동', '905동', '906동', '907동', '908동', '909동'],
-  WORKTYPES: ['골조', '토목', '철근', '거푸집', '비계', '양중', '마감', '설비', '전기'],
-  r2: v => Math.round(v * 100) / 100,
-  //  from: 이 구간을 그린 배치도 종류. S.O.S는 그 날짜에 적용되는 전경사진(없으면 기본 도면)을 쓴다고 봄 → 그쪽으로 옮김. 못 옮기면 null
-  region(g, from = MapV.k, d = MapV.date) {
-    const sk = MapV.keyFor(d) || 'base';
-    if (from !== sk) { g = convShape(g, from, sk); if (!g) return null; }
-    if (sk !== 'base') {   // 전경사진: S.O.S도 같은 사진을 1000:572 틀에 꽉 차게(가운데 기준 잘림) 보여 줌 → 잘린 만큼 옮김
-      const Fa = 1000 / 572, A = MapV.aspectK(sk); let { x, y, w, h } = g;
-      if (A < Fa) { const v = A / Fa, o = (1 - v) / 2 * 100; y = (y - o) / v; h = h / v; } else { const u = Fa / A, o = (1 - u) / 2 * 100; x = (x - o) / u; w = w / u; }
-      return { x: SOS.r2(x), y: SOS.r2(y), w: SOS.r2(w), h: SOS.r2(h) };
-    }
-    const X = 15 * 1.01207 / 20, Y = 11.22 * 1.0098 / 11.4; return { x: SOS.r2(g.x * X - 0.0275), y: SOS.r2(g.y * Y + 0.0613), w: SOS.r2(g.w * X), h: SOS.r2(g.h * Y) }; },
-  floors(it) {   // '3~5층, 지붕층' → ['3층','4층','5층','지붕층'] (SOS 층 목록에 있는 것만)
-    const out = []; SP_floorRanges(SP_itemFloor(it)).forEach(([a, b]) => SP_floorList(null).forEach(n => { if (a <= n && n <= b) { const l = SP_floorLabel(n); if (!out.includes(l)) out.push(l); } }));
-    return out;
-  },
-  sig(t) { const s = JSON.stringify(t, Object.keys(t).sort()); let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h.toString(36); },
-  /* 명일 안전작업계획서 1장 → [{i, task, warn}]  meta: {date, company, status, sos(당사 승인 정보), today} */
-  tasks(form, meta) {
-    const f = normDaily(form), s = meta.sos || {}, today = meta.today || U.iso(new Date());
-    const eqNames = f.equip.filter(e => e.name).map(e => e.name + (+e.count > 1 ? ' ' + e.count + '대' : ''));
-    const planYes = f.equip.some(e => e.name && e.plan === 'YES');
-    return f.items.map((it, i) => ({ it, i })).filter(({ it }) => it.sub || it.content).map(({ it, i }) => {
-      const si = (s.items || {})[i] || {}, warn = [];
-      const dongs = itemDongs(it), bld = dongs.filter(d => SOS.BLD.includes(d));
-      const buildings = bld.length ? bld : [dongs[0] || (f.workType === '토목' ? '토목부지' : String(it.loc || '').trim() || '기타')];
-      const floors = SOS.floors(it); if (!floors.length) warn.push('층 없음 — SOS에서 층을 골라야 함');
-      const ho = SP_itemHo(it), rk = Risk.item(it, meta.company, meta.date);
-      const equipText = isNA(it.equipUse) ? '' : String(it.equipUse || '').trim() || eqNames.join(', ');
-      const task = {
-        date: meta.date, company: meta.company,
-        taskName: [it.loc, SP_itemFloor(it), ho, it.sub].map(x => String(x || '').trim()).filter(Boolean).join(' ').slice(0, 60),
-        workType: f.workType || '기타',
-        status: meta.status === 'cancelled' ? '작업취소' : meta.date > today ? '예정' : '진행중',
-        buildings, floors, location: [it.loc, ho].map(x => String(x || '').trim()).filter(Boolean).join(' '),
-        workers: +it.workers || 0, timeStart: it.tStart || '07:00', timeEnd: it.tEnd || '16:00',
-        detail: [String(it.content || '').trim(), it.measure ? '[안전관리대책] ' + String(it.measure).trim() : ''].filter(Boolean).join('\n'),
-        equipmentUsed: !!equipText, equipmentType: equipText,
-        highRisk: (si.hr && si.hr.length) ? si.hr : ['해당 없음'],
-        platform: +it.platform || 0, cutTool: +it.cutTool || 0,
-        riskGradeHigh: si.rg != null ? !!si.rg : rk.hi.length > 0,
-        hazmat: it.hazmat === '반입', workPlanRequired: si.wp != null ? !!si.wp : planYes,
-        director: it.director || '', supervisorCo: f.chief || '',
-        supervisorHDC: s.supHDC || '', safetyManagerHDC: s.safHDC || '',
-        guardDeployed: it.guard !== '미배치', guardName: it.guard !== '미배치' ? (it.guardName || '') : '',
-        remarks: [naless(it.remarks), it.isNew ? '신규자 투입' : '', it.leader ? '작업팀장 ' + it.leader : ''].map(x => String(x || '').trim()).filter(Boolean).join(' · '),
-        hazardType: naless(it.hazardType), earlyStart: it.early === '조출', earlyStartTime: it.early === '조출' ? (it.earlyTime || '06:00') : '',
-        exclusionZone: naless(it.exclusion), mobileCCTV: it.cctv === '설치',
-        regions: [],
-      };
-      // 직접 그린 구간은 그린 배치도에서 S.O.S 배치도로 옮기고, 자동 구간(작업위치의 동)은 S.O.S 배치도의 동 칸으로
-      const from = MapV.kOf(f.mapK, meta.date), rg = itemRegions(it, f.workType, MapV.zonesK(MapV.keyFor(meta.date) || 'base')).map(g => SOS.region(g, g.auto ? (MapV.keyFor(meta.date) || 'base') : from, meta.date));
-      task.regions = rg.filter(Boolean);
-      if (rg.length > task.regions.length) warn.push(`배치도 구간 ${rg.length - task.regions.length}곳을 S.O.S 배치도로 옮기지 못함(동 위치 미지정) — S.O.S에서 직접 그리세요`);
-      if (!task.workers) warn.push('인원 없음');
-      if (!s.supHDC) warn.push('관리감독자(HDC) 미선택');
-      if (!s.safHDC) warn.push('안전관리자(HDC) 미선택');
-      return { i, task, warn, sig: SOS.sig(task) };
-    });
-  },
-};
-const SP_floorRanges = t => floorRanges(t), SP_itemFloor = it => itemFloor(it), SP_itemHo = it => itemHo(it), SP_floorList = d => floorList(d), SP_floorLabel = n => floorLabel(n);
-
 /* ── 로그인 화면(공통) ─────────────────────────── */
 // 하나의 로그인 화면: ‘당사’와 ‘협력업체’ 중 골라 로그인. 로그인한 계정 종류에 맞는 화면으로 자동 이동
 //  (당사 → admin.html 당사 관리 / 협력업체 → index.html 작성 화면). page: 지금 열린 화면이 받는 계정 종류
@@ -1147,5 +1076,5 @@ if (APP_PAGE && 'serviceWorker' in navigator) navigator.serviceWorker.addEventLi
   location.href = to;
 });
 
-window.SP = { Haz, signRow, isNA, naless, sfx, Push, WpReg, ICO, navBtn, NAV_ALL, C, U, DB, Auth, STATUS, badge, GONGS, gongChief, gongNames, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, DONG_HO, hoList, itemRegions, itemFloor, itemHo, DONG_UNITS, loadTemplate, mapImage, dailyCells, dailySheet, FormText, dailyTexts, equipCells, planPng, planSheet, exportDaily, exportEquip, loginScreen, pwScreen, headerWho, pageOf, SOS, MapV, placed, convShape, deleteDoc, CoPick, CoFix, CoLock };
+window.SP = { Haz, signRow, isNA, naless, sfx, Push, WpReg, ICO, navBtn, NAV_ALL, C, U, DB, Auth, STATUS, badge, GONGS, gongChief, gongNames, Risk, zonesIn, EQ_KINDS, CHECKS, SURVEY, blankItem, blankDaily, blankEquip, normDaily, normEquip, validateDaily, validateEquip, diff, MapView, COLORS, equipShapes, MAP_PINS, floorNum, floorRanges, floorLabel, floorList, itemDongs, DONG_TOP, DONG_HO, hoList, itemRegions, itemFloor, itemHo, DONG_UNITS, loadTemplate, mapImage, dailyCells, dailySheet, FormText, dailyTexts, equipCells, planPng, planSheet, exportDaily, exportEquip, loginScreen, pwScreen, headerWho, pageOf, MapV, placed, convShape, deleteDoc, CoPick, CoFix, CoLock };
 })();
