@@ -42,6 +42,7 @@ const picked = (o, defs) => defs.filter(([k]) => o && o[k]);
 const names = (o, defs) => picked(o, defs).map(([, l]) => l).join(', ');
 const catText = h => picked(h, CAT).map(([k, l]) => k === 'etc' && h.etcT ? `${l}(${h.etcT})` : l).join(', ');
 const rounds = p => Object.entries(p.c || {}).map(([id, c]) => ({ id, ...c })).sort((a, b) => (a.d || '').localeCompare(b.d || '') || (a.at || 0) - (b.at || 0));
+const logs = p => rounds(p).filter(c => !c.lg);   // lg: 매일 잰 혈압(관리대장에만 나옴)
 const bp = (s, d) => s || d ? `${s || ''} / ${d || ''}` : '';
 
 /* 근로자가 서명하는 내용(휴대폰에 그대로 보임). 서명 뒤 내용이 바뀌면 지문이 달라져 다시 서명해야 함 */
@@ -54,11 +55,11 @@ function lines(p, k) {
   const id = k.slice(2), rs = rounds(p), i = rs.findIndex(c => c.id === id), c = rs[i] || {};
   return [['협력회사', p.co], ['성명', p.name], ['상담일', dot(c.d)], ['혈압', bp(c.s, c.di)], ['작업위치', c.loc], ['상담 내용', c.memo]].map(([a, b]) => [a, b || '-']);
 }
-const titleOf = (p, k) => TITLE[k] || `취약근로자 상담일지 (${rounds(p).findIndex(c => 'c_' + c.id === k) + 1}차)`;
+const titleOf = (p, k) => TITLE[k] || `취약근로자 상담일지 (${logs(p).findIndex(c => 'c_' + c.id === k) + 1}차)`;
 const hash = (p, k) => fnv(JSON.stringify(lines(p, k)));
 const sigOf = (p, k) => { const s = p.sig && p.sig[k]; return s ? { ...s, ok: s.h === hash(p, k) } : null; };
 const agreed = p => { const s = sigOf(p, 'consent'); return !!(s && s.ok); };
-const nextOf = p => { const r = rounds(p).pop(); return p.out || !r ? '' : r.next || ''; };
+const nextOf = p => { const r = logs(p).pop(); return p.out || !r ? '' : r.next || ''; };
 const late = p => { const n = nextOf(p); return !!n && n < today(); };
 
 /* ── 시작 ── */
@@ -112,7 +113,7 @@ function listHtml() {
     <div class="g"><label class="s2">검색<input id="vQ" value="${E(q)}" placeholder="이름 · 업체 · 직종"></label><label>업체<select id="vCo"><option value="">전체</option>${cos.map(c => `<option ${c === coF ? 'selected' : ''}>${E(c)}</option>`).join('')}</select></label></div>
     <div class="chips sm" style="margin:8px 0 12px">${chipsF.map(([k, t]) => `<button type="button" data-vf="${k}" class="${listF === k ? 'on' : ''}">${t}</button>`).join('')}<label class="chk" style="margin-left:6px"><input type="checkbox" id="vOut" ${showOut ? 'checked' : ''}> 퇴사자도 보기</label></div>
     <div style="overflow-x:auto"><table class="t" style="min-width:860px"><thead><tr><th>이름</th><th>업체 · 직종</th><th>나이</th><th>분류</th><th>동의서</th><th>서약서</th><th>건강사실</th><th>최근 상담</th><th>다음 상담</th></tr></thead><tbody>
-    ${l.map(p => { const r = rounds(p), x = r[r.length - 1], a = age(p.birth); return `<tr class="click" data-vsel="${E(p.id)}"><td style="white-space:nowrap"><button type="button" class="sm" data-vsel="${E(p.id)}"><b>${E(p.name)}</b></button>${p.out ? ' <span class="tag">퇴사</span>' : ''}</td><td>${E(p.co)}<br><span class="mut sm">${E(p.trade)}</span></td><td style="white-space:nowrap">${a == null ? '' : a + '세'}</td><td>${E(catText(p.h))}</td><td>${sigTag(p, 'consent')}</td><td>${sigTag(p, 'h')}</td><td>${sigTag(p, 'f')}</td><td>${x ? `${dot(x.d)} (${r.length}차)<br><b>${E(bp(x.s, x.di))}</b>` : '<span class="mut">없음</span>'}</td><td>${nextOf(p) ? `<b style="white-space:nowrap;${late(p) ? 'color:var(--red)' : ''}">${dot(nextOf(p))}</b>` : '<span class="mut">-</span>'}</td></tr>`; }).join('') || `<tr><td colspan="9" class="empty">${all.length ? '조건에 맞는 근로자가 없습니다.' : '등록된 취약근로자가 없습니다. ‘+ 근로자 등록’을 누르세요.'}</td></tr>`}</tbody></table></div></div>`;
+    ${l.map(p => { const r = rounds(p), x = r[r.length - 1], a = age(p.birth); return `<tr class="click" data-vsel="${E(p.id)}"><td style="white-space:nowrap"><button type="button" class="sm" data-vsel="${E(p.id)}"><b>${E(p.name)}</b></button>${p.out ? ' <span class="tag">퇴사</span>' : ''}</td><td>${E(p.co)}<br><span class="mut sm">${E(p.trade)}</span></td><td style="white-space:nowrap">${a == null ? '' : a + '세'}</td><td>${E(catText(p.h))}</td><td>${sigTag(p, 'consent')}</td><td>${sigTag(p, 'h')}</td><td>${sigTag(p, 'f')}</td><td>${x ? `${dot(x.d)} (상담 ${logs(p).length}회)<br><b>${E(bp(x.s, x.di))}</b>` : '<span class="mut">없음</span>'}</td><td>${nextOf(p) ? `<b style="white-space:nowrap;${late(p) ? 'color:var(--red)' : ''}">${dot(nextOf(p))}</b>` : '<span class="mut">-</span>'}</td></tr>`; }).join('') || `<tr><td colspan="9" class="empty">${all.length ? '조건에 맞는 근로자가 없습니다.' : '등록된 취약근로자가 없습니다. ‘+ 근로자 등록’을 누르세요.'}</td></tr>`}</tbody></table></div></div>`;
 }
 
 /* 입력 칸: 적던 내용(draft)이 있으면 그것을, 없으면 저장된 값을 보여 줌 */
@@ -185,17 +186,18 @@ function factHtml(p) {
     ${saveBar('f')}${sigBar(p, 'f')}</div>`;
 }
 function logHtml(p) {
-  const v = val('q', p.q), rs = rounds(p), yn = (k, l) => `<div style="display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)"><span style="flex:1 1 260px">${l}</span>${R(v, k, 'y', '예')}${R(v, k, 'n', '아니오')}<input data-f="${k}T" maxlength="40" aria-label="${E(l)} 내용" placeholder="예일 때 내용" value="${E(v[k + 'T'])}" style="flex:0 1 180px"></div>`;
+  const v = val('q', p.q), rs = logs(p), dl = rounds(p).filter(r => r.lg), yn = (k, l) => `<div style="display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)"><span style="flex:1 1 260px">${l}</span>${R(v, k, 'y', '예')}${R(v, k, 'n', '아니오')}<input data-f="${k}T" maxlength="40" aria-label="${E(l)} 내용" placeholder="예일 때 내용" value="${E(v[k + 'T'])}" style="flex:0 1 180px"></div>`;
   const c = cid && (cid === 'new' ? {} : (p.c || {})[cid]), cv = c && val('c', c);
   return `<div class="card"><h2>건강상담 ${rs.length}회</h2>
     ${rs.map((r, i) => `<div class="row" style="border-left-color:var(--ink)"><div class="rowh"><b>${i + 1}차 · ${dot(r.d)} · 혈압 ${E(bp(r.s, r.di))}</b><span>${sigTag(p, 'c_' + r.id)}</span></div>
       <div style="white-space:pre-wrap">${E(r.memo)}</div><p class="mut" style="margin:6px 0 0">${[r.loc && '작업위치 ' + E(r.loc), r.next && '다음 상담 ' + dot(r.next), r.by && '상담자 ' + E(r.by)].filter(Boolean).join(' · ')}</p>
       ${cid === r.id ? '' : `<div class="btns" style="justify-content:flex-start"><button class="sm" data-vcid="${E(r.id)}">고치기 · 서명</button></div>`}</div>`).join('') || '<p class="mut">아직 상담 기록이 없습니다.</p>'}
     ${c ? '' : '<div class="btns" style="justify-content:flex-start"><button class="pri" data-vcid="new">+ 상담 기록</button><button data-vprint="q">상담일지 인쇄</button></div>'}</div>
-  ${c ? `<div class="card" data-form="c" id="vRound"><h2>${cid === 'new' ? rs.length + 1 : rs.findIndex(r => r.id === cid) + 1}차 상담</h2>
+  ${dl.length ? `<div class="card"><details ${c && c.lg ? 'open' : ''}><summary style="cursor:pointer;font-weight:700">매일 혈압 ${dl.length}일 (관리대장에만 나옴)</summary><div style="overflow-x:auto;margin-top:10px"><table class="t"><thead><tr><th>날짜</th><th>혈압</th><th>작업위치</th><th>특이사항</th><th></th></tr></thead><tbody>${dl.map(r => `<tr><td style="white-space:nowrap">${dot(r.d)}</td><td style="white-space:nowrap">${E(bp(r.s, r.di)) || '-'}</td><td>${E(r.loc)}</td><td>${E(r.memo)}</td><td><button class="sm" data-vcid="${E(r.id)}">고치기</button></td></tr>`).join('')}</tbody></table></div></details></div>` : ''}
+  ${c ? `<div class="card" data-form="c" id="vRound"><h2>${c.lg ? '매일 혈압' : `${cid === 'new' ? rs.length + 1 : rs.findIndex(r => r.id === cid) + 1}차 상담`}</h2>
     <div class="g">${F({ d: today(), ...cv }, 'd', '상담일', { type: 'date' })}${F(cv, 's', '혈압 최고', { num: 1, max: 3 })}${F(cv, 'di', '혈압 최저', { num: 1, max: 3 })}${F(cv, 'next', '다음 상담일(선택)', { type: 'date' })}${F({ by: me.name || '', ...cv }, 'by', '상담자', { max: 20 })}${F(cv, 'loc', '작업위치', { c: 's2' })}
-      ${F(cv, 'memo', '상담 내용', { c: 's4', area: 1, max: 350, ph: '개인지병 및 복용약, 작업위치·내용에 따른 업무 적합성, 보호구 지급 여부 등' })}</div>
-    ${saveBar('c')}${cid === 'new' ? '' : sigBar(p, 'c_' + cid)}
+      ${F(cv, 'memo', '상담 내용', { c: 's4', area: 1, max: 350, ph: '개인지병 및 복용약, 작업위치·내용에 따른 업무 적합성, 보호구 지급 여부 등' })}</div><div style="margin-top:10px">${K(cv, 'lg', '매일 혈압 기록(관리대장에만 나오고 상담일지에는 안 나옴)')}</div>
+    ${saveBar('c')}${cid === 'new' || c.lg ? '' : sigBar(p, 'c_' + cid)}
     <div class="btns" style="justify-content:flex-start"><button data-vcid="">닫기</button>${cid === 'new' ? '' : '<button class="warn" data-vcdel="1">이 상담 기록 삭제</button>'}</div></div>` : ''}
   <div class="card" data-form="q"><h2>문진표 · 혈압 · 보건관리자 의견</h2>
     ${yn('q1', '1. 고혈압, 당뇨, 결핵, 고지혈증 등 병원에서 진단 받은 적 있습니까?')}${yn('q11', '1-1. 이후 계속적인 진료를 받고 있습니까?')}${yn('q2', '2. 복용하고 계신 약물이 있습니까?')}
@@ -248,13 +250,13 @@ const impState = x => { const m = impHit(x), p = m && m[1]; return p && p.imp ==
 async function impOpen(file) {
   let o; try { o = JSON.parse(await file.text()); } catch (e) { throw new Error('불러올 수 없는 파일입니다'); }
   if (!o || o.kind !== 'swp-vul' || !Array.isArray(o.people) || !o.people.length) throw new Error('지난 서류 파일이 아닙니다');
-  IMP = { i: 0, l: o.people.map(x => ({ id: String(x.id), img: (x.img || []).filter(u => /^data:image\/jpeg;base64,[\w+/=]+$/.test(u)), v: x.v || {}, w: x.w || [] })) };
+  IMP = { i: 0, l: o.people.map(x => ({ id: String(x.id), img: (x.img || []).filter(u => /^data:image\/jpeg;base64,[\w+/=]+$/.test(u)), v: x.v || {}, w: x.w || [], ph: (x.ph || []).filter(r => /^\d{4}-\d\d-\d\d$/.test(r.d) && /^data:image\/jpeg;base64,[\w+/=]+$/.test(r.p)) })) };
   ver++; ctx.rerender(); scrollTo(0, 0);
 }
 function impHtml() {
   const x = impP(), v = x.v, m = impHit(x), had = m && agreed(m[1]), H = (k, l, o) => F(v, 'h.' + k, l, o), T1 = (k, l, o) => F(v, 'f.' + k, l, o), g = (t, k, defs) => group(t, defs.map(([a, l]) => K(v, `f.${k}.${a}`, l)).join(''));
   return `<style>.impG{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:16px;align-items:start}.impS{position:sticky;top:8px;max-height:calc(100vh - 16px);overflow:auto}.impS img{display:block;width:100%;border:1px solid var(--line);margin-bottom:8px}@media(max-width:900px){.impG{grid-template-columns:1fr}.impS{position:static;max-height:60vh}}
-    .impW{grid-column:1/-1;border:2px solid #e6b800;background:#fff8d6;border-radius:4px;padding:10px;margin:4px 0 8px}.impW.ok{border-color:var(--line);background:none}.impC{overflow:hidden;position:relative;background:#fff;border:1px solid var(--line);margin:6px 0}.impC img{position:absolute;max-width:none}.impW.ok .impC{display:none}.impY input:not([type=checkbox]):not([type=radio]){background:#fff3a6}</style>
+    .impW{grid-column:1/-1;border:2px solid #e6b800;background:#fff8d6;border-radius:4px;padding:10px;margin:4px 0 8px}.impW.ok{border-color:var(--line);background:none}.impC{overflow:hidden;position:relative;background:#fff;border:1px solid var(--line);margin:6px 0}.impC img{position:absolute;max-width:none}.impW.ok .impC{display:none}.impR{display:flex;gap:6px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}.impR input:not([type=checkbox]){min-width:0;padding:6px}.impR input[type=date]{flex:0 0 132px}.impR .n{flex:0 0 58px}.impR .w{flex:1 1 80px}.impY input:not([type=checkbox]):not([type=radio]){background:#fff3a6}</style>
   <div class="card"><h2>지난 서류 확인 <small>${IMP.l.length}명</small></h2><div class="chips">${IMP.l.map((y, i) => `<button type="button" data-vimi="${i}" class="${i === IMP.i ? 'on' : ''}">${E((y.v.base || {}).name || '이름 없음')} · ${impState(y)}</button>`).join('')}</div>
     <p class="hint">노란 칸은 글씨가 흐리거나 내용이 서로 맞지 않는 곳입니다. 종이와 대 보고 고치거나 ‘맞음’을 누르세요. 등록하기 전에는 저장되지 않습니다.</p><div class="btns" style="justify-content:flex-start"><button data-vimx="1">‹ 목록</button></div></div>
   <div class="impG"><div class="card impS">${x.img.map((u, i) => `<img src="${E(u)}" alt="스캔한 양식${i + 1}">`).join('')}</div>
@@ -264,14 +266,22 @@ function impHtml() {
     <div class="g" style="margin-top:12px">${H('work', '작업내용', { c: 's2' })}${H('rest', '휴식장소', { c: 's2' })}${H('mate', '동료근로자 이름', { max: 20 })}${H('mateP', '동료근로자 연락처', { type: 'tel', max: 20 })}${H('why', '채용사유', { c: 's2', max: 120 })}${F(v, 'sd.h', '종이 서명일', { type: 'date' })}</div>
     <h2 style="margin-top:24px">건강사실 확인서 (양식2)</h2>${g('의사로부터 진단받은 질병', 'dis', DIS)}<div class="g" style="margin-top:8px">${T1('disT', '기타 질병 이름', { c: 's2' })}</div>${g('과거에 다친 적이 있는 부위', 'inj', INJ)}${g('호흡기계 증상', 'res', RES)}${g('순환기계 증상', 'cir', CIR)}
     <div class="g" style="margin-top:12px">${T1('trN', '치료받은 질병·부상 부위', { c: 's2' })}${T1('trL', '병원 소재')}${T1('trH', '병원명')}${T1('trT', '치료 기간')}${T1('med', '복용 약물', { c: 's2', max: 120 })}${F(v, 'sd.f', '종이 서명일', { type: 'date' })}</div>${group('완치 여부', R(v, 'f.cure', 'y', '예') + R(v, 'f.cure', 'n', '아니오(치료중)'))}
+    ${v.q || v.c || x.ph.length ? impLog(x) : ''}
     <h2 style="margin-top:24px">등록</h2>${had ? '<p>이 근로자는 동의서를 이미 받았습니다.</p>' : `<div class="g">${F(v, 'sd.c', '개인정보·민감정보 동의서 서명일', { type: 'date', c: 's2' })}</div><p class="hint">종이 동의서를 받은 날짜입니다. 받지 않았으면 비워 두고 기본 정보만 먼저 등록하세요. 동의서를 받은 뒤 이 파일을 다시 열어 나머지를 등록하면 됩니다.</p>`}
     <div class="btns" style="justify-content:flex-start"><button class="pri" data-vimr="all">모두 등록</button>${had ? '' : '<button data-vimr="base">기본 정보만 등록</button>'}</div></div></div>`;
+}
+function impLog(x) {
+  const v = x.v, c = Object.entries(v.c || {}), Q = (k, l) => group(l, R(v, 'q.' + k, 'y', '예') + R(v, 'q.' + k, 'n', '아니오')), I = (i, k, l, cls, t) => `<input data-f="c.${i}.${k}" type="${t || 'text'}" class="${cls}" maxlength="${cls === 'n' ? 3 : 350}" aria-label="${l}" placeholder="${l}" value="${E(U.getPath(v, `c.${i}.${k}`))}">`;
+  return `<h2 style="margin-top:24px">상담일지 · 관리대장 (양식3)</h2><div class="g">${F(v, 'q.s0', '최초혈압 최고', { num: 1, max: 3 })}${F(v, 'q.d0', '최초혈압 최저', { num: 1, max: 3 })}${F(v, 'cb', '상담자', { max: 20 })}</div>
+    ${Q('q1', '1. 병원에서 진단받은 적')}${Q('q11', '1-1. 이후 계속 진료')}${Q('q2', '2. 복용 약물')}
+    ${group(`날짜별 기록 ${c.length}일`, `<div style="width:100%"><p class="hint" style="margin:0 0 6px">‘상담’에 체크한 날은 상담일지와 관리대장에, 나머지는 관리대장에만 나옵니다.</p>${c.map(([i]) => `<div class="impR">${I(i, 'd', '날짜', '', 'date')}${I(i, 's', '최고', 'n')}${I(i, 'di', '최저', 'n')}${I(i, 'loc', '작업위치', 'w')}${I(i, 'memo', '특이사항', 'w')}${K(v, `c.${i}.cs`, '상담')}</div>`).join('')}</div>`)}
+    ${x.ph.length ? group(`상담 사진 ${x.ph.length}장`, x.ph.map(r => `<figure style="margin:0"><img src="${E(r.p)}" alt="${dot(r.d)} 상담 사진" style="height:120px;display:block"><figcaption class="mut">${dot(r.d)}</figcaption></figure>`).join('')) : ''}`;
 }
 /* 노란 칸: 해당 칸 아래에 까닭과 스캔한 부분을 붙임 */
 function impMarks() {
   const x = impP(), f = document.querySelector('#vul [data-form="imp"]'); if (!f) return;
   x.w.forEach((w, i) => {
-    const el = f.querySelector(`[data-f="${CSS_ESC(w.k)}"]`), host = el && (el.closest('fieldset') || el.closest('label')); if (!host) return;
+    const el = f.querySelector(`[data-f="${CSS_ESC(w.k)}"]`), host = el && (el.closest('.impR') || el.closest('fieldset') || el.closest('label')); if (!host) return;
     const c = w.c || [], src = x.img[c[0]], W0 = c[3] - c[1], H0 = c[4] - c[2], b = document.createElement('div');
     b.className = 'impW' + (w.ok ? ' ok' : ''); b.dataset.w = i; host.classList.toggle('impY', !w.ok);
     b.innerHTML = `<b>${E(w.t)}</b>${src && W0 > 0 && H0 > 0 ? `<div class="impC" style="aspect-ratio:${(W0 / (H0 * 1.4142)).toFixed(3)};max-width:${Math.round(Math.min(560, W0 * 1100))}px"><img alt="스캔한 부분" src="${E(src)}" style="width:${(100 / W0).toFixed(1)}%;left:${(-100 * c[1] / W0).toFixed(1)}%;top:${(-100 * c[2] / H0).toFixed(1)}%"></div>` : ''}<label class="chk"><input type="checkbox" data-wok="${i}" ${w.ok ? 'checked' : ''}> 맞음</label>`;
@@ -287,19 +297,22 @@ function impInput(t) {
 }
 async function impReg(all) {
   const x = impP(); x.v = readForm('imp');
-  const v = x.v, b = v.base || {}, sd = v.sd || {}, hit = impHit(x), old = hit && hit[1], had = old && agreed(old), n = impLeft(x, all), late2 = Object.values(sd).some(d => d > today());
-  const bad = !b.name ? '성명을 적으세요' : !b.co ? '협력회사명을 적으세요' : !okBirth(b.birth || '') ? '생년월일 6자리를 확인하세요 (예: 580702)' : n ? `노란 칸 ${n}개를 확인하세요` : late2 ? '서명일이 오늘보다 뒤입니다' : all && !had && !sd.c ? '동의서 서명일을 넣으세요. 동의서를 받지 않았으면 기본 정보만 등록하세요' : '';
+  const v = x.v, b = v.base || {}, sd = v.sd || {}, hit = impHit(x), old = hit && hit[1], had = old && agreed(old), n = impLeft(x, all), late2 = [...Object.values(sd), ...Object.values(v.c || {}).map(c => c.d)].some(d => d > today()), cs = Object.values(v.c || {}).filter(c => c.d), cBad = all && cs.map(c => bpBad(c.s, c.di) && `${dot(c.d)} ${bpBad(c.s, c.di)}`).find(Boolean);
+  const bad = !b.name ? '성명을 적으세요' : !b.co ? '협력회사명을 적으세요' : !okBirth(b.birth || '') ? '생년월일 6자리를 확인하세요 (예: 580702)' : n ? `노란 칸 ${n}개를 확인하세요` : late2 ? '날짜가 오늘보다 뒤인 칸이 있습니다' : all && (cs.length || x.ph.length) && !v.cb ? '상담자 이름을 적으세요' : cBad || (all && bpBad((v.q || {}).s0, (v.q || {}).d0)) ? cBad || '최초혈압을 다시 확인하세요' : all && !had && !sd.c ? '동의서 서명일을 넣으세요. 동의서를 받지 않았으면 기본 정보만 등록하세요' : '';
   if (bad) { U.toast(bad); const y = n && document.querySelector('#vul .impW:not(.ok)'); if (y) y.scrollIntoView({ block: 'center' }); return; }
   if (old && !confirm(`${b.name}(${bdot(b.birth)}) 근로자가 이미 등록되어 있습니다.\n이 내용으로 ${all && (old.h || old.f) ? '서약서·건강사실 확인서까지 ' : ''}바꿀까요?`)) return;
   const id = hit ? hit[0] : DB.key(), by = me.name || '', at = d => Date.parse(d + 'T12:00:00+09:00'), p = { at: Date.now(), by, ...(old || {}), ...b, imp: x.id };
   if (all) {
     const h = { ...(v.h || {}) }, f = { ...(v.f || {}) }; if (h.etcT) h.etc = true; if (f.disT) { f.dis = { ...(f.dis || {}), etc: true }; delete f.dis.no; }
+    if (v.q) p.q = { ...(p.q || {}), ...v.q };
+    if (cs.length) p.c = { ...(p.c || {}), ...Object.fromEntries(cs.map(({ cs: y, ...c }) => ['im' + c.d.replace(/-/g, ''), { ...c, ...(y ? {} : { lg: true }), by: v.cb, at: at(c.d) }])) };
     delete p.h; delete p.f; if (Object.keys(h).length) p.h = h; if (Object.keys(f).length) p.f = f;
     p.sig = { ...(p.sig || {}) }; const put = (k, d) => { p.sig[k] = { at: at(d), via: 'paper', h: hash(p, k), by }; };
     if (!had) put('consent', sd.c);
     for (const k of ['h', 'f']) if (sd[k]) { const q2 = missing(p, k); if (q2) { U.toast(`${TITLE[k]}: ${q2}`); return; } put(k, sd[k]); } else delete p.sig[k];
   }
-  await DB.set('vul/w/' + id, p); W[id] = p;
+  const up = { ['vul/w/' + id]: p }; if (all) x.ph.forEach(r => { up[`vul/ph/${id}/im${r.d.replace(/-/g, '')}`] = { d: r.d, by: v.cb, at: at(r.d), p: [r.p] }; });
+  await DB.update(up); W[id] = p; delete PH[id];
   U.toast(`${b.name} 님을 ${all ? '' : '기본 정보만 '}등록했습니다`);
   const nx = IMP.l.findIndex((y, i) => i > IMP.i && !Object.values(W).some(q3 => q3.imp === y.id)); if (nx > 0) IMP.i = nx;
   ver++; ctx.rerender(); scrollTo(0, 0);
@@ -314,7 +327,7 @@ async function save(s) {
   if (s === 'h' && v.etcT && !v.etc) v.etc = true;
   if (s === 'f' && v.disT) { v.dis = v.dis || {}; v.dis.etc = true; delete v.dis.no; }
   if (s === 'q') bad = bpBad(v.s0, v.d0) || bpBad(v.s1, v.d1);
-  if (s === 'c') bad = !v.d ? '상담일을 고르세요' : v.d > today() ? '상담일이 오늘보다 뒤입니다' : bpBad(v.s, v.di, true) || (!v.memo ? '상담 내용을 적으세요' : v.next && v.next <= v.d ? '다음 상담일은 상담일보다 뒤여야 합니다' : '');
+  if (s === 'c') bad = !v.d ? '상담일을 고르세요' : v.d > today() ? '상담일이 오늘보다 뒤입니다' : bpBad(v.s, v.di, !(cid !== 'new' && !(((W[sel] || {}).c || {})[cid] || {}).s)) || (!v.memo ? '상담 내용을 적으세요' : v.next && v.next <= v.d ? '다음 상담일은 상담일보다 뒤여야 합니다' : '');
   if (bad) { U.toast(bad); return; }
   const old = dk(s);
   if (s === 'base') {
@@ -409,7 +422,7 @@ function pgFact(p) {
     + T(193, 723.5, 252, 740.5, E(p.co), 'n', 11) + T(193, 759, 252, 776, E(p.co), 'n', 11) + T(331, 759, 385, 776, E(p.name), 'n', 11.5) + T(408, 759, 566, 776, qrMark(p, 'f'), 'l n', 9));
 }
 function pgLog(p) {
-  const h = p.h || {}, v = p.q || {}, rs = rounds(p), M = 142.5, N = 406.5, L = 494.5, Z = 555;
+  const h = p.h || {}, v = p.q || {}, rs = logs(p), M = 142.5, N = 406.5, L = 494.5, Z = 555;
   const rh = (c, n) => c ? `${n}차측정(${dot(c.d).slice(2).replace(/\./g, '. ')})&ensp;&ensp;혈압 : ${E(c.s)} / ${E(c.di)}` : '__차측정(&emsp;&ensp;.&emsp;&ensp;.&emsp;&ensp;)&ensp;&ensp;혈압 :&emsp;&emsp;&ensp;/';
   /* 두 칸씩 한 줄: ys = [제목 위, 제목 아래, 내용 아래] */
   const cells = (from, ys) => ys.map(([a, b, d], i) => [[92.8, 317], [317, Z]].map(([x1, x2], j) => { const n = from + i * 2 + j, c = rs[n], q = c && qrMark(p, 'c_' + c.id);
