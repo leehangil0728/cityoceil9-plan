@@ -1,13 +1,14 @@
 /* 시티오씨엘9단지 Safety Work Plan — 당사 ‘취약근로자’ 탭 (회사 양식: 취약근로자 관리 양식 Rev.2)
    동의서 → 서약서/채용사유서(양식1) → 건강사실 확인서(양식2) → 상담일지(양식3) → 관리대장(양식3-2)
+   근로자는 QR 한 번으로 동의서·서약서·확인서를 직접 쓰고 한 번 서명함(vsign.html). 그 서명이 상담일지에도 쓰임(sig.consent.all)
    건강정보라 당사 계정만 읽고 씀(Firebase 규칙 vul). 동의를 받기 전에는 건강 관련 칸이 열리지 않음.
    사진대지: vul/ph/{근로자}/{id} = { d 일자, by 상담자, p:[JPEG 2장까지] } — 무거워서 그 근로자의 사진대지를 열 때만 읽음
-   저장: vul/w/{id} = { name, co, trade, birth YYMMDD, phone, edu, out, h:{분류·서약서}, f:{건강사실}, q:{문진}, c:{상담}, sig:{서류: {at, via, h}} }
-         vul/sign/{토큰} = 근로자 휴대폰 서명 요청(10분, 한 번) — vsign.html */
+   저장: vul/w/{id} = { name, co, trade, birth YYMMDD, phone, edu, out, h:{분류·서약서}, f:{건강사실}, q:{문진}, c:{상담}, sig:{서류: {at 0=날짜 없음, via qr|paper|old(지난 서류 서명으로 인정), h}}, chk:[지난 서류에서 확인할 것] }
+         vul/sign/{토큰} = 근로자 휴대폰 작성·서명 요청(30분, 한 번) — vsign.html */
 (function () {
 'use strict';
 const { U, DB } = SP, E = U.esc;
-const SITE = '시티오씨엘 9단지', COMPANY = 'IPARK현대산업개발', SIGN_MIN = 10, OLD = 68;   // OLD: 양식1 ‘만 68세 이상 채용 시 채용사유 작성’
+const SITE = '시티오씨엘 9단지', COMPANY = 'IPARK현대산업개발', SIGN_MIN = 30, OLD = 68;   // OLD: 양식1 ‘만 68세 이상 채용 시 채용사유 작성’
 const today = () => U.iso(new Date());
 const kst = t => new Date(t + 9 * 3600000).toISOString();
 const dot = d => String(d || '').replace(/-/g, '.');
@@ -23,12 +24,7 @@ const DIS = [['dm', '당뇨'], ['bp', '고혈압'], ['al', '알코올중독'], [
 const INJ = [['sh', '어깨'], ['nk', '목'], ['arm', '팔/팔꿈치'], ['hand', '손목/손/손가락'], ['bk', '허리'], ['leg', '다리/발/발가락'], ['no', '아니오']];
 const RES = [['chest', '가슴이 답답할 때가 있다'], ['cough', '기침과 가래가 많다'], ['no', '없다']];
 const CIR = [['head', '두통을 자주 겪는다'], ['red', '얼굴이 자주 붉어진다'], ['no', '없다']];
-const PLEDGE = ['근로자는 개인지병으로인한 건강장해를 예방하고자 의사 처방에 따른 약을 복용하고, 주기에 맞는 관리 및 건강상담 실시한다.',
-  '근로자는 매일 본인의 건강상태를 확인하고 작업중 이상을 느낄시 작업을 중단하고 즉시 관리감독자에게 알린다.',
-  '근로자는 원청에서 진행하는 건강상담 및 건강증진프로그램을 성실히 참여하고 건강관리에 필요 서류를 기한 내 제출한다.\n※ 의사소견서: 당일, 일반건강검진: 당일, 배치전건강검진: 당일',
-  '근로자는 고온 또는 저온 노출 시 무리한 연속작업을 피하고 정해진 휴식시간을 준수하도록 한다.',
-  '협력업체는 건강진단 결과 등에 따른 예방 대책(건강상담, 근로시간·노동강도·작업방식 조정 등)에 적극 협조하며 불이행시 근로자의 작업에 제한이 있음을 동의한다.'];
-const FACT_END = '상기 내용에 허위사항이 기재되어 있을 시, 이로 인한 일체의 사고에 관하여 본인이 책임지겠음을 확인합니다.';
+const PLEDGE = VUL_TEXT.form.ko.pl, FACT_END = VUL_TEXT.form.ko.end;
 const SEC = [['base', '기본 정보·동의서'], ['h', '서약서 (양식1)'], ['f', '건강사실 확인서 (양식2)'], ['q', '상담일지 (양식3)'], ['ph', '사진대지']];
 const TITLE = { consent: '개인정보·민감정보 동의서', h: '취약근로자 건강 관리 서약서/채용사유서', f: '건강사실 확인서' };
 
@@ -46,11 +42,11 @@ const rounds = p => Object.entries(p.c || {}).map(([id, c]) => ({ id, ...c })).s
 const logs = p => rounds(p).filter(c => !c.lg);   // lg: 매일 잰 혈압(관리대장에만 나옴)
 const bp = (s, d) => s || d ? `${s || ''} / ${d || ''}` : '';
 
-/* 근로자가 서명하는 내용(휴대폰에 그대로 보임). 서명 뒤 내용이 바뀌면 지문이 달라져 다시 서명해야 함 */
+/* 근로자 본인이 답한 내용. 서명 뒤 이것이 바뀌면 다시 서명해야 함(업체·공종·작업내용·제출서류 등은 바뀌어도 서명 유지) */
 function lines(p, k) {
-  const who = [['협력회사', p.co], ['성명', p.name], ['생년월일', bdot(p.birth)], ['공종', p.trade]];
+  const who = [['성명', p.name], ['생년월일', bdot(p.birth)]];
   if (k === 'consent') return [['동의서', 'v' + VUL_TEXT.v]];
-  if (k === 'h') { const h = p.h || {}; return [...who, ['작업내용', h.work], ['해당사항', catText(h)], ['제출서류', names(h, DOCS)], ['휴식장소', h.rest], ['동료근로자', [h.mate, h.mateP].filter(Boolean).join(' ')], ['채용사유', h.why], ...PLEDGE.map((t, i) => [`서약 ${i + 1}`, t])].map(([a, b]) => [a, b || '-']); }
+  if (k === 'h') { const h = p.h || {}; return [...who, ['해당사항', catText(h)], ['채용사유', h.why], ...PLEDGE.map((t, i) => [`서약 ${i + 1}`, t])].map(([a, b]) => [a, b || '-']); }
   if (k === 'f') { const f = p.f || {}, x = (o, defs, t) => names(o, defs) + (t ? `(${t})` : '');
     return [...who, ['의사로부터 진단받은 질병', x(f.dis, DIS, f.disT)], ['다친 적이 있는 부위', x(f.inj, INJ)], ['호흡기계 증상', x(f.res, RES)], ['순환기계 증상', x(f.cir, CIR)], ['치료받은 질병·부상 부위', f.trN], ['병원', [f.trL, f.trH].filter(Boolean).join(' ')], ['치료 기간', f.trT], ['복용 약물', f.med], ['완치 여부', f.cure === 'y' ? '예' : f.cure === 'n' ? '아니오 (치료중)' : ''], ['', FACT_END]].map(([a, b]) => [a, b || '-']); }
   const id = k.slice(2), rs = rounds(p), i = rs.findIndex(c => c.id === id), c = rs[i] || {};
@@ -58,7 +54,12 @@ function lines(p, k) {
 }
 const titleOf = (p, k) => TITLE[k] || `취약근로자 상담일지 (${logs(p).findIndex(c => 'c_' + c.id === k) + 1}차)`;
 const hash = (p, k) => fnv(JSON.stringify(lines(p, k)));
-const sigOf = (p, k) => { const s = p.sig && p.sig[k]; return s ? { ...s, ok: s.h === hash(p, k) } : null; };
+const sigOf = (p, k) => {
+  const g = p.sig || {}, s = g[k] ? { ...g[k], ok: g[k].h === hash(p, k) } : null, c = g.consent;
+  if (k.startsWith('c_') && !(s && s.ok) && c && c.h === hash(p, 'consent') && (c.all || (c.via === 'old' && k.startsWith('c_im')))) return { at: c.at, via: c.via, ok: true, one: true };   // 처음 한 번 받은 서명을 상담일지에도 씀
+  return s;
+};
+const VIA = { qr: 'QR 서명', paper: '종이 서명', old: '지난 서류 서명으로 인정' };
 const agreed = p => { const s = sigOf(p, 'consent'); return !!(s && s.ok); };
 const nextOf = p => { const r = logs(p).pop(); return p.out || !r ? '' : r.next || ''; };
 const late = p => { const n = nextOf(p); return !!n && n < today(); };
@@ -73,12 +74,28 @@ async function start() {
     await harvest();
   } catch (e) { started = false; err = /permission/i.test(e.message + e.code) ? '볼 수 있는 권한이 없습니다. 당사 계정으로 로그인했는지, Firebase 규칙이 게시됐는지 확인하세요.' : '불러오지 못했습니다: ' + e.message; if (ctx.isOn()) ctx.rerender(); }
 }
-/* 휴대폰에서 끝낸 서명을 근로자 기록으로 옮기고, 시간이 지난 요청은 지움 */
+/* 휴대폰에서 보낸 답은 아는 칸만 골라 담음 */
+function answers(d) {
+  const str = (o, x, ks) => { for (const [k, n] of Object.entries(ks)) if (typeof x[k] === 'string' && x[k].trim()) o[k] = x[k].trim().slice(0, n); return o; };
+  const pick = (x, defs) => { const l = defs.filter(([k]) => x && x[k] === true).map(([k]) => k); return Object.fromEntries((l.length > 1 ? l.filter(k => k !== 'no') : l).map(k => [k, true])); };
+  const h = d.h || {}, f = d.f || {}, F2 = str({}, f, { disT: 60, trN: 60, trL: 60, trH: 60, trT: 60, med: 120 });
+  for (const [k, defs] of [['dis', DIS], ['inj', INJ], ['res', RES], ['cir', CIR]]) F2[k] = pick(f[k], defs);
+  if (f.cure === 'y' || f.cure === 'n') F2.cure = f.cure;
+  return { h: str(pick(h, CAT), h, { etcT: 60, work: 60, rest: 60, mate: 20, mateP: 20, why: 120 }), f: F2 };
+}
+/* 휴대폰에서 끝낸 작성·서명을 근로자 기록으로 옮기고, 시간이 지난 요청은 지움 */
 async function harvest() {
   const all = await DB.get('vul/sign') || {}, upd = {}, now = Date.now() + off;
-  for (const [t, r] of Object.entries(all)) {
-    if (r.done) { if (await DB.get(`vul/w/${r.w}/birth`)) upd[`vul/w/${r.w}/sig/${r.k}`] = { at: r.done.at, via: 'qr', h: r.h, by: r.by || '' }; upd['vul/sign/' + t] = null; }
-    else if (!(r.exp > now)) upd['vul/sign/' + t] = null;
+  for (const [t, r] of Object.entries(all).sort(([, a], [, b]) => ((a.done || {}).at || 0) - ((b.done || {}).at || 0))) {
+    if (r.done) {
+      const p = await DB.get('vul/w/' + r.w), at = r.done.at, w = `vul/w/${r.w}/`;
+      if (p && p.birth && r.all && r.done.c3 === true) {
+        const a = answers(r.done), n = { ...p, f: a.f, h: { ...Object.fromEntries(DOCS.filter(([k]) => p.h && p.h[k]).map(([k]) => [k, true])), ...a.h } };   // 제출서류 체크는 관리자가 한 것을 그대로 둠
+        upd[w + 'h'] = n.h; upd[w + 'f'] = n.f;
+        for (const k of ['consent', 'h', 'f']) upd[w + 'sig/' + k] = { at, via: 'qr', h: hash(n, k), by: r.by || '', ...(k === 'consent' ? { all: true } : {}) };
+      }
+      upd['vul/sign/' + t] = null;
+    } else if (!(r.exp > now)) upd['vul/sign/' + t] = null;
   }
   if (Object.keys(upd).length) await DB.update(upd);
 }
@@ -104,7 +121,7 @@ function people() {
   return Object.entries(W).map(([id, p]) => ({ id, ...p })).filter(p => (showOut || !p.out) && (!coF || p.co === coF) && (!listF || (listF === 'late' ? late(p) : needSig(p))) && (!qq || [p.name, p.co, p.trade].some(v => String(v || '').toLowerCase().includes(qq))))
     .sort((a, b) => (a.out ? 1 : 0) - (b.out ? 1 : 0) || (late(b) ? 1 : 0) - (late(a) ? 1 : 0) || (a.co || '').localeCompare(b.co || '', 'ko') || (a.name || '').localeCompare(b.name || '', 'ko'));
 }
-const sigTag = (p, k) => { const s = sigOf(p, k); return !s ? '<span class="tag">서명 전</span>' : !s.ok ? '<span class="tag" style="background:#fff4e0;color:#b54708">다시 서명</span>' : '<span class="tag" style="background:#e4f4ec;color:#11845b">완료</span>'; };
+const sigTag = (p, k) => { const s = sigOf(p, k); return !s ? '<span class="tag">서명 전</span>' : !s.ok ? '<span class="tag" style="background:#fff4e0;color:#b54708">다시 서명</span>' : '<span class="tag" style="background:#e4f4ec;color:#11845b">' + (s.via === 'old' ? '지난 서류' : '완료') + '</span>'; };
 function listHtml() {
   const all = Object.values(W), act = all.filter(p => !p.out), l = people(), cos = [...new Set(all.map(p => p.co).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'ko'));
   const nl = act.filter(late).length, kpi = (v, t, c) => `<div class="kpi"><b${c ? ` style="color:${c}"` : ''}>${v}명</b>${t}</div>`;
@@ -114,7 +131,7 @@ function listHtml() {
     <div class="g"><label class="s2">검색<input id="vQ" value="${E(q)}" placeholder="이름 · 업체 · 직종"></label><label>업체<select id="vCo"><option value="">전체</option>${cos.map(c => `<option ${c === coF ? 'selected' : ''}>${E(c)}</option>`).join('')}</select></label></div>
     <div class="chips sm" style="margin:8px 0 12px">${chipsF.map(([k, t]) => `<button type="button" data-vf="${k}" class="${listF === k ? 'on' : ''}">${t}</button>`).join('')}<label class="chk" style="margin-left:6px"><input type="checkbox" id="vOut" ${showOut ? 'checked' : ''}> 퇴사자도 보기</label></div>
     <div style="overflow-x:auto"><table class="t" style="min-width:860px"><thead><tr><th>이름</th><th>업체 · 직종</th><th>나이</th><th>분류</th><th>동의서</th><th>서약서</th><th>건강사실</th><th>최근 상담</th><th>다음 상담</th></tr></thead><tbody>
-    ${l.map(p => { const r = rounds(p), x = r[r.length - 1], a = age(p.birth); return `<tr class="click" data-vsel="${E(p.id)}"><td style="white-space:nowrap"><button type="button" class="sm" data-vsel="${E(p.id)}"><b>${E(p.name)}</b></button>${p.out ? ' <span class="tag">퇴사</span>' : ''}</td><td>${E(p.co)}<br><span class="mut sm">${E(p.trade)}</span></td><td style="white-space:nowrap">${a == null ? '' : a + '세'}</td><td>${E(catText(p.h))}</td><td>${sigTag(p, 'consent')}</td><td>${sigTag(p, 'h')}</td><td>${sigTag(p, 'f')}</td><td>${x ? `${dot(x.d)} (상담 ${logs(p).length}회)<br><b>${E(bp(x.s, x.di))}</b>` : '<span class="mut">없음</span>'}</td><td>${nextOf(p) ? `<b style="white-space:nowrap;${late(p) ? 'color:var(--red)' : ''}">${dot(nextOf(p))}</b>` : '<span class="mut">-</span>'}</td></tr>`; }).join('') || `<tr><td colspan="9" class="empty">${all.length ? '조건에 맞는 근로자가 없습니다.' : '등록된 취약근로자가 없습니다. ‘+ 근로자 등록’을 누르세요.'}</td></tr>`}</tbody></table></div></div>`;
+    ${l.map(p => { const r = rounds(p), x = r[r.length - 1], a = age(p.birth); return `<tr class="click" data-vsel="${E(p.id)}"><td style="white-space:nowrap"><button type="button" class="sm" data-vsel="${E(p.id)}"><b>${E(p.name)}</b></button>${p.out ? ' <span class="tag">퇴사</span>' : ''}${(p.chk || []).length ? ` <span class="tag" style="background:#fff4e0;color:#b54708">확인 ${p.chk.length}</span>` : ''}</td><td>${E(p.co)}<br><span class="mut sm">${E(p.trade)}</span></td><td style="white-space:nowrap">${a == null ? '' : a + '세'}</td><td>${E(catText(p.h))}</td><td>${sigTag(p, 'consent')}</td><td>${sigTag(p, 'h')}</td><td>${sigTag(p, 'f')}</td><td>${x ? `${dot(x.d)} (상담 ${logs(p).length}회)<br><b>${E(bp(x.s, x.di))}</b>` : '<span class="mut">없음</span>'}</td><td>${nextOf(p) ? `<b style="white-space:nowrap;${late(p) ? 'color:var(--red)' : ''}">${dot(nextOf(p))}</b>` : '<span class="mut">-</span>'}</td></tr>`; }).join('') || `<tr><td colspan="9" class="empty">${all.length ? '조건에 맞는 근로자가 없습니다.' : '등록된 취약근로자가 없습니다. ‘+ 근로자 등록’을 누르세요.'}</td></tr>`}</tbody></table></div></div>`;
 }
 
 /* 입력 칸: 적던 내용(draft)이 있으면 그것을, 없으면 저장된 값을 보여 줌 */
@@ -145,14 +162,14 @@ const baseForm = v => `<datalist id="vCos">${Object.values(ctx.companies || {}).
 const saveBar = (s, l) => `<div class="btns" style="justify-content:flex-start;align-items:center"><button class="pri" data-vsave="${s}">${l || '저장'}</button><span class="vst mut" role="status">${draft[dk(s)] ? '저장 전입니다' : ''}</span></div>`;
 function newHtml() {
   return `<div class="card" data-form="base"><h2>근로자 등록</h2>${baseForm(val('base'))}
-    <p class="hint">먼저 기본 정보만 저장합니다. 건강 관련 내용은 동의서를 받은 뒤에 적을 수 있습니다.</p>
-    <div class="btns" style="justify-content:flex-start"><button class="pri" data-vsave="base">등록하고 동의서 받기</button><button data-vback="1">취소</button></div></div>`;
+    <p class="hint">먼저 기본 정보만 저장합니다. 그다음 근로자가 QR을 찍으면 동의서, 서약서, 건강사실 확인서를 휴대폰에서 직접 쓰고 한 번만 서명합니다.</p>
+    <div class="btns" style="justify-content:flex-start"><button class="pri" data-vsave="base">등록하고 QR 받기</button><button data-vback="1">취소</button></div></div>`;
 }
 /* 서명 받는 줄: QR 또는 종이 */
 function sigBar(p, k) {
-  const s = sigOf(p, k), done = s && s.ok;
-  return `<div style="border-top:1px solid var(--line);margin-top:14px;padding-top:12px"><p style="margin:0 0 8px"><b>${k === 'consent' ? '동의' : '근로자 서명'}:</b> ${done ? `<b style="color:#11845b">${s.via === 'qr' ? 'QR 서명' : '종이 서명'} 완료</b> · ${s.via === 'qr' ? stamp(s.at) : stamp(s.at).slice(0, 10)}` : s ? '<b style="color:#b54708">서명한 뒤 내용이 바뀌었습니다. 다시 서명받으세요.</b>' : '아직 받지 않았습니다'}</p>
-    <div class="btns" style="justify-content:flex-start">${done ? '' : `<button class="pri" data-vqr="${k}">QR로 서명받기</button>`}<button data-vprint="${k.startsWith('c_') ? 'q' : k}">인쇄</button>${done ? '' : `<button data-vpaper="${k}">종이로 서명받음</button>`}${done && s.via === 'paper' ? `<button data-vpaper="${k}">서명한 날짜 수정</button>` : ''}</div></div>`;
+  const s = sigOf(p, k), done = s && s.ok, qr = !done || (s.via === 'old' && k === 'consent');
+  return `<div style="border-top:1px solid var(--line);margin-top:14px;padding-top:12px"><p style="margin:0 0 8px"><b>${k === 'consent' ? '동의' : '근로자 서명'}:</b> ${done ? `<b style="color:#11845b">${VIA[s.via]}${s.via === 'old' ? '' : ' 완료'}</b> · ${s.at ? (s.via === 'qr' ? stamp(s.at) : stamp(s.at).slice(0, 10)) : '서류에 날짜 없음'}${s.one && s.via === 'qr' ? ' (처음 한 번 받은 서명)' : ''}` : s ? '<b style="color:#b54708">서명한 뒤 근로자가 답한 내용이 바뀌었습니다. 다시 서명받으세요.</b>' : '아직 받지 않았습니다'}</p>
+    <div class="btns" style="justify-content:flex-start">${qr ? `<button class="${done ? '' : 'pri'}" data-vqr="1">QR로 한 번에 작성·서명</button>` : ''}<button data-vprint="${k.startsWith('c_') ? 'q' : k}">인쇄</button>${done ? '' : `<button data-vpaper="${k}">종이로 서명받음</button>`}${done && s.via === 'paper' ? `<button data-vpaper="${k}">서명한 날짜 수정</button>` : ''}</div></div>`;
 }
 function personHtml(p) {
   const a = age(p.birth), ok = agreed(p);
@@ -160,12 +177,12 @@ function personHtml(p) {
   const head = `<div class="card"><h2>${E(p.name)} <small>${E(p.co)} · ${E(p.trade)} · ${E(bdot(p.birth))}${a == null ? '' : ` (만 ${a}세)`}${p.out ? ` · ${dot(p.out)} 퇴사` : ''}</small></h2>
     <div class="btns" style="justify-content:flex-start;margin:0 0 12px"><button data-vback="1">‹ 목록</button><button data-vprint="all" ${ok ? '' : 'disabled'}>서류 전체 인쇄</button></div>
     <div class="chips">${SEC.map(([k, t]) => `<button type="button" data-vsec="${k}" class="${sec === k ? 'on' : ''}" ${k !== 'base' && !ok ? 'disabled' : ''}>${t}</button>`).join('')}</div>
-    ${ok ? '' : '<p class="hint">동의서를 받으면 나머지 서류가 열립니다.</p>'}</div>`;
+    ${ok ? '' : '<p class="hint">동의서를 받으면 나머지 서류가 열립니다.</p>'}</div>${(p.chk || []).length ? `<div class="card"><h2>지난 서류에서 확인할 것 <small>${p.chk.length}개</small></h2>${p.chk.map((t, i) => `<div style="display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)"><span style="flex:1">${E(t)}</span><button class="sm" data-vchk="${i}">확인함</button></div>`).join('')}<p class="hint">종이와 다르면 해당 서류에서 고친 뒤 ‘확인함’을 누르세요.</p></div>` : ''}`;
   return head + { base: baseHtml, h: pledgeHtml, f: factHtml, q: logHtml, ph: photoHtml }[sec](p);
 }
 function baseHtml(p) {
   return `<div class="card" data-form="base"><h2>기본 정보</h2>${baseForm(val('base', p))}${saveBar('base')}</div>
-  <div class="card"><h2>${TITLE.consent}</h2><p style="margin:0">건강정보는 민감정보라서 기록하기 전에 본인 동의를 받아야 합니다.</p>${sigBar(p, 'consent')}</div>
+  <div class="card"><h2>${TITLE.consent}</h2><p style="margin:0">근로자가 QR을 찍으면 동의서, 서약서, 건강사실 확인서를 휴대폰에서 직접 쓰고 한 번 서명합니다. 그 서명이 상담일지에도 함께 쓰입니다.</p>${sigBar(p, 'consent')}</div>
   <div class="card"><h2>퇴사 · 삭제</h2><div class="btns" style="justify-content:flex-start;align-items:flex-end;margin:0"><label>퇴사일<input type="date" id="vOutD" max="${today()}" value="${E(p.out || today())}"></label><button data-vout="1">${p.out ? '퇴사일 수정' : '퇴사 처리'}</button>${p.out ? '<button data-vin="1">퇴사 취소</button>' : ''}<button class="warn" data-vdel="1">이 근로자 기록 삭제</button></div></div>`;
 }
 function pledgeHtml(p) {
@@ -299,7 +316,7 @@ function impHtml() {
     <h2 style="margin-top:24px">건강사실 확인서 (양식2)</h2>${g('의사로부터 진단받은 질병', 'dis', DIS)}<div class="g" style="margin-top:8px">${T1('disT', '기타 질병 이름', { c: 's2' })}</div>${g('과거에 다친 적이 있는 부위', 'inj', INJ)}${g('호흡기계 증상', 'res', RES)}${g('순환기계 증상', 'cir', CIR)}
     <div class="g" style="margin-top:12px">${T1('trN', '치료받은 질병·부상 부위', { c: 's2' })}${T1('trL', '병원 소재')}${T1('trH', '병원명')}${T1('trT', '치료 기간')}${T1('med', '복용 약물', { c: 's2', max: 120 })}${F(v, 'sd.f', '종이 서명일', { type: 'date' })}</div>${group('완치 여부', R(v, 'f.cure', 'y', '예') + R(v, 'f.cure', 'n', '아니오(치료중)'))}
     ${impLog(x)}
-    <h2 style="margin-top:24px">등록</h2>${had ? '<p>이 근로자는 동의서를 이미 받았습니다.</p>' : `<div class="g">${F(v, 'sd.c', '개인정보·민감정보 동의서 서명일', { type: 'date', c: 's2' })}</div><p class="hint">종이 동의서를 받은 날짜입니다. 받지 않았으면 비워 두고 기본 정보만 먼저 등록하세요. 동의서를 받은 뒤 이 파일을 다시 열어 나머지를 등록하면 됩니다.</p>`}
+    <h2 style="margin-top:24px">등록</h2>${had ? '<p>이 근로자는 동의서를 이미 받았습니다.</p>' : `<div class="g">${F(v, 'sd.c', '개인정보·민감정보 동의서 서명일', { type: 'date', c: 's2' })}</div><p class="hint">종이 동의서를 받은 날짜입니다. 비워 두면 지난 서약서와 확인서의 서명을 인정해서 등록합니다. 동의서 칸에는 ‘지난 서류 서명으로 인정’이라고 남습니다.</p>`}
     <div class="btns" style="justify-content:flex-start"><button class="pri" data-vimr="all">모두 등록</button>${had ? '' : '<button data-vimr="base">기본 정보만 등록</button>'}</div></div></div>`;
 }
 function impLog(x) {
@@ -366,18 +383,20 @@ async function impSave() {
 async function impReg(all) {
   const x = impP(); x.v = readForm('imp'); if (all) impMatch(x);
   const v = x.v, b = v.base || {}, sd = v.sd || {}, hit = impHit(x), old = hit && hit[1], had = old && agreed(old), n = impLeft(x, all), late2 = [...Object.values(sd), ...Object.values(v.c || {}).map(c => c.d)].some(d => d > today()), cs = Object.values(v.c || {}).filter(c => c.d), ds = cs.map(c => c.d), dup = ds.find((d, i) => ds.indexOf(d) !== i), cBad = all && Object.values(v.c || {}).some(c => !c.d && (c.s || c.di || c.memo)) ? '날짜가 비어 있는 기록이 있습니다' : all && dup ? `${dot(dup)} 기록이 두 줄입니다. 하나로 정리하세요` : all && x.ph.some(r => !r.d || r.d > today()) ? '상담 사진의 날짜를 확인하세요' : all && cs.map(c => bpBad(c.s, c.di) && `${dot(c.d)} ${bpBad(c.s, c.di)}`).find(Boolean);
-  const bad = !b.name ? '성명을 적으세요' : !b.co ? '협력회사명을 적으세요' : !okBirth(b.birth || '') ? '생년월일 6자리를 확인하세요 (예: 580702)' : n ? `노란 칸 ${n}개를 확인하세요` : late2 ? '날짜가 오늘보다 뒤인 칸이 있습니다' : all && (cs.length || x.ph.length) && !v.cb ? '상담자 이름을 적으세요' : cBad || (all && bpBad((v.q || {}).s0, (v.q || {}).d0)) ? cBad || '최초혈압을 다시 확인하세요' : all && !had && !sd.c ? '동의서 서명일을 넣으세요. 동의서를 받지 않았으면 기본 정보만 등록하세요' : '';
-  if (bad) { U.toast(bad); const y = n && document.querySelector('#vul .impW:not(.ok)'); if (y) y.scrollIntoView({ block: 'center' }); return; }
+  const bad = !b.name ? '성명을 적으세요' : !b.co ? '협력회사명을 적으세요' : !okBirth(b.birth || '') ? '생년월일 6자리를 확인하세요 (예: 580702)' : late2 ? '날짜가 오늘보다 뒤인 칸이 있습니다' : all && (cs.length || x.ph.length) && !v.cb ? '상담자 이름을 적으세요' : cBad || (all && bpBad((v.q || {}).s0, (v.q || {}).d0)) ? cBad || '최초혈압을 다시 확인하세요' : '';
+  if (bad) { U.toast(bad); return; }
+  if (n && !confirm(`노란 칸 ${n}개를 아직 확인하지 않았습니다.\n지금 값으로 등록하고 나중에 근로자 화면에서 확인할까요?`)) { const y = document.querySelector('#vul .impW:not(.ok)'); if (y) y.scrollIntoView({ block: 'center' }); return; }
   if (old && !confirm(`${b.name}(${bdot(b.birth)}) 근로자가 이미 등록되어 있습니다.\n이 내용으로 ${all && (old.h || old.f) ? '서약서·건강사실 확인서·상담 기록까지 ' : ''}바꿀까요?`)) return;
-  const id = hit ? hit[0] : DB.key(), by = me.name || '', at = d => Date.parse(d + 'T12:00:00+09:00'), p = { at: Date.now(), by, ...(old || {}), ...b, imp: x.id };
+  const id = hit ? hit[0] : DB.key(), by = me.name || '', at = d => d ? Date.parse(d + 'T12:00:00+09:00') : 0, p = { at: Date.now(), by, ...(old || {}), ...b, imp: x.id };
+  delete p.chk; const chk = x.w.filter(w => !w.ok && (all || w.k.startsWith('base.'))).map(w => w.t); if (chk.length) p.chk = chk;
   if (all) {
     const h = { ...(v.h || {}) }, f = { ...(v.f || {}) }; if (h.etcT) h.etc = true; if (f.disT) { f.dis = { ...(f.dis || {}), etc: true }; delete f.dis.no; }
     if (v.q) p.q = { ...(p.q || {}), ...v.q };
     if (cs.length) p.c = { ...Object.fromEntries(Object.entries(p.c || {}).filter(([k]) => !k.startsWith('im'))), ...Object.fromEntries(cs.map(({ cs: y, ...c }) => ['im' + c.d.replace(/-/g, ''), { ...c, ...(y ? {} : { lg: true }), by: v.cb, at: at(c.d) }])) };
     delete p.h; delete p.f; if (Object.keys(h).length) p.h = h; if (Object.keys(f).length) p.f = f;
     p.sig = { ...(p.sig || {}) }; const put = (k, d) => { p.sig[k] = { at: at(d), via: 'paper', h: hash(p, k), by }; };
-    if (!had) put('consent', sd.c);
-    for (const k of ['h', 'f']) if (sd[k]) { const q2 = missing(p, k); if (q2) { U.toast(`${TITLE[k]}: ${q2}`); return; } put(k, sd[k]); } else delete p.sig[k];
+    if (!had || (old.sig.consent.via === 'old' && sd.c)) { put('consent', sd.c || sd.h || sd.f); if (!sd.c) p.sig.consent.via = 'old'; }
+    for (const k of ['h', 'f']) { const q2 = missing(p, k), was = sigOf(p, k); if (q2) { U.toast(`${TITLE[k]}: ${q2}`); return; } if (!(was && was.ok && was.via === 'qr')) put(k, sd[k]); }   // 종이에 서명은 있는데 날짜가 없으면 at 0
   }
   const up = { ['vul/w/' + id]: p }; if (all) { Object.keys(await DB.get('vul/ph/' + id) || {}).filter(k => k.startsWith('im')).forEach(k => { up[`vul/ph/${id}/${k}`] = null; }); x.ph.forEach((r, i) => { up[`vul/ph/${id}/im${r.d.replace(/-/g, '')}_${i}`] = { d: r.d, by: v.cb, at: at(r.d) + i, p: [r.p] }; }); }
   await DB.update(up); W[id] = p; delete PH[id];
@@ -417,14 +436,14 @@ function missing(p, k) {
 
 /* ── QR 서명 ── */
 function loadQr() { if (window.QRCode) return Promise.resolve(); return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'; s.onload = res; s.onerror = () => rej(new Error('QR 만들기 도구를 불러오지 못했습니다(인터넷 연결 확인)')); document.head.appendChild(s); }); }
-async function askSign(k) {
-  const id = sel, p = W[id], m = missing(p, k); if (m) { U.toast(m); return; }
+async function askSign() {
+  const id = sel, p = W[id]; if (['base', 'h', 'f'].some(s => draft[dk(s)])) { U.toast('적은 내용을 먼저 저장하세요'); return; }
   await loadQr();
   const tk = [...crypto.getRandomValues(new Uint8Array(18))].map(b => b.toString(16).padStart(2, '0')).join(''), path = 'vul/sign/' + tk, exp = Date.now() + off + SIGN_MIN * 60000;
-  await DB.set(path, { w: id, k, n: p.name, co: p.co, title: titleOf(p, k), lines: k === 'consent' ? null : lines(p, k), h: hash(p, k), exp, by: me.name || '' });
+  await DB.set(path, { w: id, k: 'consent', all: true, n: p.name, co: p.co, old: age(p.birth) >= OLD, cur: { h: p.h || null, f: p.f || null }, exp, by: me.name || '' });
   const url = new URL('vsign.html#' + tk, location.href).href, el = document.createElement('div'), back = document.activeElement;
-  el.className = 'modal'; el.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-label="QR 서명" style="text-align:center;max-width:420px"><h2 style="text-align:left">${E(p.name)} 님 서명</h2><p style="margin:0 0 12px">${E(titleOf(p, k))}</p><div id="vQrBox" style="display:inline-block;padding:12px;background:#fff"></div>
-    <p style="margin:12px 0 4px"><b>근로자 본인 휴대폰으로 찍어 주세요</b></p><p class="mut" id="vLeft" style="margin:0"></p><div class="btns" style="justify-content:center"><button type="button" data-x="1">취소</button></div></div>`;
+  el.className = 'modal'; el.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-label="QR 작성·서명" style="text-align:center;max-width:420px"><h2 style="text-align:left">${E(p.name)} 님 작성·서명</h2><p style="margin:0 0 12px">동의서 → 서약서 → 건강사실 확인서 → 서명 한 번</p><div id="vQrBox" style="display:inline-block;padding:12px;background:#fff"></div>
+    <p style="margin:12px 0 4px"><b>근로자 본인 휴대폰으로 찍어 주세요</b><br>서명이 끝날 때까지 이 창을 열어 두세요</p><p class="mut" id="vLeft" style="margin:0"></p><div class="btns" style="justify-content:center"><button type="button" data-x="1">취소</button></div></div>`;
   document.body.appendChild(el); new QRCode(el.querySelector('#vQrBox'), { text: url, width: 240, height: 240, correctLevel: QRCode.CorrectLevel.M });
   let un = null, tm = null, closed = false;
   const close = async drop => { if (closed) return; closed = true; if (un) un(); clearInterval(tm); removeEventListener('keydown', esc); el.remove(); if (back && back.isConnected) back.focus(); if (drop) await DB.set(path, null).catch(() => {}); };
@@ -434,13 +453,13 @@ async function askSign(k) {
   tick(); tm = setInterval(tick, 1000);
   let got = false;
   un = DB.watch(path + '/done', async v => { if (!v || got) return; got = true;
-    try { await harvest(); await close(false); U.toast(`${p.name} 님이 서명했습니다`); } catch (e) { U.toast('서명을 옮기지 못했습니다: ' + e.message); } });
+    try { await harvest(); await close(false); U.toast(`${p.name} 님이 작성하고 서명했습니다`); } catch (e) { U.toast('서명을 옮기지 못했습니다: ' + e.message); } });
 }
 
 /* 종이 서명: 지난 서류도 넣을 수 있게 서명한 날짜를 고름 */
 function askPaper(k) {
   const id = sel, p = W[id], m = missing(p, k); if (m) { U.toast(m); return; }
-  const s = sigOf(p, k), was = s && s.via === 'paper' ? kst(s.at).slice(0, 10) : k.startsWith('c_') ? ((p.c || {})[k.slice(2)] || {}).d : today(), el = document.createElement('div'), back = document.activeElement;
+  const s = sigOf(p, k), was = s && s.via === 'paper' ? (s.at ? kst(s.at).slice(0, 10) : '') : k.startsWith('c_') ? ((p.c || {})[k.slice(2)] || {}).d : today(), el = document.createElement('div'), back = document.activeElement;
   el.className = 'modal'; el.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-label="종이 서명" style="max-width:420px"><h2>${E(p.name)} 님 종이 서명</h2><p style="margin:0 0 12px">${E(titleOf(p, k))}</p><label>종이에 서명한 날짜<input type="date" max="${today()}" value="${E(was)}"></label><p class="hint">서명한 종이는 따로 보관하세요.</p><div class="btns"><button type="button" data-x="1">취소</button><button type="button" class="pri" data-ok="1">저장</button></div></div>`;
   document.body.appendChild(el); const inp = el.querySelector('input'); inp.focus();
   const close = () => { removeEventListener('keydown', esc); el.remove(); if (back && back.isConnected) back.focus(); }, esc = e => { if (e.key === 'Escape') close(); };
@@ -456,7 +475,7 @@ function askPaper(k) {
 /* ── 인쇄 ── */
 const box = on => on ? '☑' : '☐';
 const signCell = (p, k, label) => { const s = sigOf(p, k), ok = s && s.ok && s.via === 'qr'; return `${label} <b>${E(p.name)}</b> ${ok ? `<span class="sg">QR 서명 ${stamp(s.at)}</span>` : '<span class="in">(인)</span>'}`; };
-const dateLine = (p, k) => { const s = sigOf(p, k); return s && s.ok ? kst(s.at).slice(0, 10).replace(/^(\d+)-(\d+)-(\d+)$/, '$1년 $2월 $3일') : '20&emsp;&emsp;년&emsp;&emsp;월&emsp;&emsp;일'; };
+const dateLine = (p, k) => { const s = sigOf(p, k); return s && s.ok && s.at && s.via !== 'old' ? kst(s.at).slice(0, 10).replace(/^(\d+)-(\d+)-(\d+)$/, '$1년 $2월 $3일') : '20&emsp;&emsp;년&emsp;&emsp;월&emsp;&emsp;일'; };
 function pgConsent(p) {
   const c = VUL_TEXT.consent.ko, s = sigOf(p, 'consent'), qr = s && s.ok && s.via === 'qr', ck = l => `<p class="ag">${box(qr)} ${E(l)}</p>`;
   return `<section class="pg"><h1 class="bx">${E(c.t)}</h1><table><tr><th>협력회사명</th><td>${E(p.co)}</td><th>공종</th><td>${E(p.trade)}</td></tr><tr><th>성명</th><td>${E(p.name)}</td><th>생년월일</th><td>${E(bdot(p.birth))}</td></tr></table>
@@ -479,7 +498,7 @@ function pgPledge(p) {
     + T(175, 347, 228, 363, E(p.name), 'n', 11) + T(277, 672, 365, 690, E(p.name), 'n', 12) + T(394, 672, 555, 690, qrMark(p, 'h'), 'l n', 9));
 }
 function pgFact(p) {
-  const f = p.f || {}, dis = f.dis || {}, s = sigOf(p, 'f'), dt = s && s.ok ? kst(s.at) : '', A = [118.7, 281.5], B = [355.1, 548.6];
+  const f = p.f || {}, dis = f.dis || {}, s = sigOf(p, 'f'), dt = s && s.ok && s.at ? kst(s.at) : '', A = [118.7, 281.5], B = [355.1, 548.6];
   const g = (k, y, xs) => Object.entries(xs).map(([x, l]) => V(f[k] && f[k][x], l, y)).join('');
   return sheet('2', T(A[0], 131.8, A[1], 155.1, E(p.co)) + T(B[0], 131.8, B[1], 155.1, E(p.trade)) + T(A[0], 155.1, A[1], 178, E(p.name)) + T(B[0], 155.1, B[1], 178, E(bdot(p.birth)))
     + V(DIS.some(([k]) => k !== 'no' && dis[k]), 48, 220.5) + V(dis.no, 48, 263.5) + g('dis', 220.5, { dm: 135, bp: 257, al: 371.4 }) + g('dis', 242, { gout: 135, ar: 257, etc: 371.4 }) + T(420, 240, 451, 254, E(f.disT), 'n', 9)
@@ -573,7 +592,8 @@ async function click(e) {
   if (d.vsave) { b.disabled = true; try { await save(d.vsave); } finally { if (b.isConnected) b.disabled = false; } return true; }
   if (d.vcid != null) { if (draft[dk('c')] && !confirm('저장하지 않은 상담 내용이 있습니다. 버리고 넘어갈까요?')) return true; delete draft[dk('c')]; ver++; cid = d.vcid || null; ctx.rerender(); const x = document.getElementById('vRound'); if (x) x.scrollIntoView({ block: 'start' }); return true; }
   if (d.vcdel) { if (!confirm('이 상담 기록을 삭제할까요? 되돌릴 수 없습니다.')) return true; const id = cid; cid = null; delete draft[dk('c')]; await DB.update({ [`vul/w/${sel}/c/${id}`]: null, [`vul/w/${sel}/sig/c_${id}`]: null }); return true; }
-  if (d.vqr) { b.disabled = true; try { await askSign(d.vqr); } finally { if (b.isConnected) b.disabled = false; } return true; }
+  if (d.vchk != null) { const l = W[sel].chk.filter((_, i) => i !== +d.vchk); await DB.set(`vul/w/${sel}/chk`, l.length ? l : null); return true; }
+  if (d.vqr) { b.disabled = true; try { await askSign(); } finally { if (b.isConnected) b.disabled = false; } return true; }
   if (d.vpaper) { askPaper(d.vpaper); return true; }
   if (d.vprint) { await printDoc(d.vprint); return true; }
   if (d.vimp) { document.getElementById('vImp').click(); return true; }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인 */
-window.APP_V='202612311101';
+window.APP_V='202612311326';
 (function(){
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -40,6 +40,12 @@ label.b small{display:block;font-weight:400;color:#54565a}
 #birth:focus{outline:2px solid #212121}
 button.main{width:100%;margin-top:18px;font:inherit;font-size:19px;font-weight:700;padding:16px;border:0;border-radius:4px;background:#212121;color:#fff}
 button.main:disabled{opacity:.5}
+.st{font-weight:700;color:#54565a;margin:0 0 6px}
+fieldset{border:0;padding:0;margin:22px 0 0}legend{font-weight:700;padding:0;margin-bottom:4px}legend small{display:block;font-weight:400;color:#54565a}
+.o{display:flex;gap:10px;align-items:center;min-height:46px;padding:6px 0;border-bottom:1px solid #e4e4e2}.o input{width:24px;height:24px;flex:none;margin:0}
+.t{display:block;margin:14px 0 0;font-weight:700}.t small{font-weight:400;color:#54565a}.t input{display:block;width:100%;margin-top:4px;font:inherit;padding:11px;border:1.5px solid #a8a8aa;border-radius:4px}
+ol{margin:0;padding-left:22px}ol li{margin:0 0 10px;white-space:pre-wrap}
+button.sub{width:100%;margin-top:10px;font:inherit;font-weight:700;padding:13px;border:1.5px solid #a8a8aa;border-radius:4px;background:#fff;color:#212121}
 .err{color:#c00d20;font-weight:700;margin:12px 0 0;min-height:1.5em}
 .res{text-align:center;padding:36px 0}
 .res b{display:block;font-size:26px;margin-bottom:8px}
@@ -54,50 +60,69 @@ button.main:disabled{opacity:.5}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202612311101"></script>
-<script src="common.js?v=202612311101"></script>
-<script src="vul-text.js?v=202612311101"></script>
+<script src="config.js?v=202612311326"></script>
+<script src="common.js?v=202612311326"></script>
+<script src="vul-text.js?v=202612311326"></script>
 <script>
-/* vul/sign/{토큰} = { w 근로자, k 서류, n 이름, co 업체, title, lines [[항목, 내용]…], h 내용 지문, exp 만료 시각 } — 토큰을 아는 휴대폰만 10분 동안 읽음
-   서명 = vul/sign/{토큰}/done { at 서버 시각, b 생년월일(규칙이 등록된 것과 맞는지 확인), u, c1, c2 } — 한 번만 쓸 수 있음 */
+/* vul/sign/{토큰} = { w 근로자, k:'consent', all, n 이름, co 업체, old 만 68세 이상, cur { h, f 이미 적힌 내용 }, exp 만료 시각 } — 토큰을 아는 휴대폰만 30분 동안 읽음
+   근로자가 동의서 → 서약서 → 건강사실 확인서를 차례로 쓰고 마지막에 한 번 서명함
+   서명 = vul/sign/{토큰}/done { at 서버 시각, b 생년월일(규칙이 등록된 것과 맞는지 확인), u, c1, c2, c3 서명을 함께 쓰는 데 동의, h 서약서 답, f 확인서 답 } — 한 번만 쓸 수 있음 */
 const T = {
-  ko: { label: '한국어', load: '불러오는 중…', who: n => `${n} 님`, birth: '본인 확인: 생년월일 6자리', birthS: '예: 1958년 7월 2일 → 580702', agree: '위 내용을 확인했으며 사실과 같습니다', btn: '확인하고 서명하기', eCk: '확인·동의 칸을 모두 눌러 주세요.', eB: '생년월일 6자리를 숫자로 입력해 주세요.', eNo: '생년월일이 등록된 것과 다르거나 QR 시간이 지났습니다. 다시 확인해 주세요.', ok: '서명이 끝났습니다', okM: '이 화면을 닫아도 됩니다.', bad: '쓸 수 없는 QR입니다', badM: '시간이 지났거나 이미 서명한 QR입니다. 관리자에게 새 QR을 요청해 주세요.', net: '인터넷 연결을 확인하고 QR을 다시 찍어 주세요.', note: '' },
-  zh: { label: '中文', load: '正在加载…', who: n => n, birth: '本人确认：出生日期6位数', birthS: '例：1958年7月2日 → 580702', agree: '我已确认以上内容，且与事实相符', btn: '确认并签名', eCk: '请勾选所有确认/同意项。', eB: '请输入6位数字的出生日期。', eNo: '出生日期与登记信息不符，或二维码已过期。请重新确认。', ok: '签名完成', okM: '可以关闭此页面。', bad: '该二维码无法使用', badM: '二维码已过期或已签名。请向管理人员索取新的二维码。', net: '请检查网络连接后重新扫描二维码。', note: '以下内容为韩语。不明白时请先向管理人员询问，再签名。' },
-  vi: { label: 'Tiếng Việt', load: 'Đang tải…', who: n => n, birth: 'Xác nhận: ngày sinh 6 chữ số (năm-tháng-ngày)', birthS: 'VD: 2/7/1958 → 580702', agree: 'Tôi đã xem nội dung trên và xác nhận là đúng', btn: 'Xác nhận và ký', eCk: 'Vui lòng đánh dấu tất cả các ô.', eB: 'Vui lòng nhập ngày sinh 6 chữ số.', eNo: 'Ngày sinh không khớp hoặc mã QR đã hết hạn. Vui lòng kiểm tra lại.', ok: 'Đã ký xong', okM: 'Bạn có thể đóng trang này.', bad: 'Mã QR không dùng được', badM: 'Mã đã hết hạn hoặc đã được ký. Hãy xin quản lý mã QR mới.', net: 'Kiểm tra kết nối mạng rồi quét lại mã QR.', note: 'Nội dung bên dưới bằng tiếng Hàn. Nếu chưa hiểu, hãy hỏi quản lý trước khi ký.' },
-  en: { label: 'English', load: 'Loading…', who: n => n, birth: 'Confirm it is you: 6-digit date of birth (YYMMDD)', birthS: 'e.g. 2 July 1958 → 580702', agree: 'I have read the above and it is correct', btn: 'Confirm and sign', eCk: 'Please tick every box.', eB: 'Please enter your date of birth as 6 digits.', eNo: 'The date of birth does not match, or the QR has expired. Please check again.', ok: 'Signed', okM: 'You can close this page.', bad: 'This QR cannot be used', badM: 'It has expired or was already signed. Please ask the manager for a new QR.', net: 'Check your internet connection and scan the QR again.', note: 'The content below is in Korean. If anything is unclear, ask the manager before you sign.' },
-  ru: { label: 'Русский', load: 'Загрузка…', who: n => n, birth: 'Подтвердите личность: дата рождения, 6 цифр (ГГММДД)', birthS: 'напр.: 2 июля 1958 → 580702', agree: 'Я ознакомился(-ась) с содержанием, всё верно', btn: 'Подтвердить и подписать', eCk: 'Отметьте все пункты.', eB: 'Введите дату рождения из 6 цифр.', eNo: 'Дата рождения не совпадает или срок QR-кода истёк. Проверьте ещё раз.', ok: 'Подписано', okM: 'Эту страницу можно закрыть.', bad: 'Этот QR-код недействителен', badM: 'Срок истёк или код уже использован. Попросите у руководителя новый QR-код.', net: 'Проверьте интернет и отсканируйте QR-код ещё раз.', note: 'Текст ниже на корейском языке. Если что-то непонятно, спросите руководителя до подписания.' },
+  ko: { label: '한국어', load: '불러오는 중…', who: n => `${n} 님`, birth: '본인 확인: 생년월일 6자리', birthS: '예: 1958년 7월 2일 → 580702', btn: '확인하고 서명하기', eCk: '확인·동의 칸을 모두 눌러 주세요.', eB: '생년월일 6자리를 숫자로 입력해 주세요.', eNo: '생년월일이 등록된 것과 다르거나 QR 시간이 지났습니다. 다시 확인해 주세요.', ok: '서명이 끝났습니다', okM: '이 화면을 닫아도 됩니다.', bad: '쓸 수 없는 QR입니다', badM: '시간이 지났거나 이미 서명한 QR입니다. 관리자에게 새 QR을 요청해 주세요.', net: '인터넷 연결을 확인하고 QR을 다시 찍어 주세요.' },
+  zh: { label: '中文', load: '正在加载…', who: n => n, birth: '本人确认：出生日期6位数', birthS: '例：1958年7月2日 → 580702', btn: '确认并签名', eCk: '请勾选所有确认/同意项。', eB: '请输入6位数字的出生日期。', eNo: '出生日期与登记信息不符，或二维码已过期。请重新确认。', ok: '签名完成', okM: '可以关闭此页面。', bad: '该二维码无法使用', badM: '二维码已过期或已签名。请向管理人员索取新的二维码。', net: '请检查网络连接后重新扫描二维码。' },
+  vi: { label: 'Tiếng Việt', load: 'Đang tải…', who: n => n, birth: 'Xác nhận: ngày sinh 6 chữ số (năm-tháng-ngày)', birthS: 'VD: 2/7/1958 → 580702', btn: 'Xác nhận và ký', eCk: 'Vui lòng đánh dấu tất cả các ô.', eB: 'Vui lòng nhập ngày sinh 6 chữ số.', eNo: 'Ngày sinh không khớp hoặc mã QR đã hết hạn. Vui lòng kiểm tra lại.', ok: 'Đã ký xong', okM: 'Bạn có thể đóng trang này.', bad: 'Mã QR không dùng được', badM: 'Mã đã hết hạn hoặc đã được ký. Hãy xin quản lý mã QR mới.', net: 'Kiểm tra kết nối mạng rồi quét lại mã QR.' },
+  en: { label: 'English', load: 'Loading…', who: n => n, birth: 'Confirm it is you: 6-digit date of birth (YYMMDD)', birthS: 'e.g. 2 July 1958 → 580702', btn: 'Confirm and sign', eCk: 'Please tick every box.', eB: 'Please enter your date of birth as 6 digits.', eNo: 'The date of birth does not match, or the QR has expired. Please check again.', ok: 'Signed', okM: 'You can close this page.', bad: 'This QR cannot be used', badM: 'It has expired or was already signed. Please ask the manager for a new QR.', net: 'Check your internet connection and scan the QR again.' },
+  ru: { label: 'Русский', load: 'Загрузка…', who: n => n, birth: 'Подтвердите личность: дата рождения, 6 цифр (ГГММДД)', birthS: 'напр.: 2 июля 1958 → 580702', btn: 'Подтвердить и подписать', eCk: 'Отметьте все пункты.', eB: 'Введите дату рождения из 6 цифр.', eNo: 'Дата рождения не совпадает или срок QR-кода истёк. Проверьте ещё раз.', ok: 'Подписано', okM: 'Эту страницу можно закрыть.', bad: 'Этот QR-код недействителен', badM: 'Срок истёк или код уже использован. Попросите у руководителя новый QR-код.', net: 'Проверьте интернет и отсканируйте QR-код ещё раз.' },
 };
 (async () => {
 const { U, DB, Auth } = SP, $ = id => document.getElementById(id), esc = U.esc, LK = 'rest_lang_v1';
 let lang = 'ko'; try { const s = localStorage.getItem(LK); lang = T[s] ? s : (navigator.languages || [navigator.language || '']).map(x => String(x).slice(0, 2).toLowerCase()).find(x => T[x]) || 'ko'; } catch (e) {}
 const tk = (location.hash.match(/^#([A-Za-z0-9_-]{20,64})$/) || [])[1];
 let req = null, st = 'load', uid = 'local';
-const keep = {};
+const keep = {}, A = { h: {}, f: {} }; let step = 0;   // step 0 동의서, 1 서약서, 2 건강사실 확인서, 3 서명
+const get = k => k.split('.').reduce((o, x) => (o || {})[x], A), put = (k, x) => { const l = k.split('.'), z = l.pop(); let o = A; for (const y of l) o = o[y] = o[y] || {}; if (x) o[z] = x; else delete o[z]; };
 function draw() {
-  const t = T[lang], c = VUL_TEXT.consent[lang];
+  const t = T[lang], c = VUL_TEXT.consent[lang], f = VUL_TEXT.form[lang];
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang;
   $('langs').innerHTML = Object.keys(T).map(k => `<button type="button" data-l="${k}" lang="${k}" class="${k === lang ? 'on' : ''}" aria-pressed="${k === lang}">${T[k].label}</button>`).join('');
   if (st === 'load') { $('app').innerHTML = `<p class="res">${esc(t.load)}</p>`; return; }
   if (st !== 'form') { const m = { ok: [t.ok, t.okM], bad: [t.bad, t.badM], net: [t.bad, t.net] }[st]; $('app').innerHTML = `<div class="res"><b>${esc(m[0])}</b>${esc(m[1])}</div>`; return; }
-  const cons = req.k === 'consent', rows = cons ? ['purpose', 'p', 's', 'keep', 'who', 'where', 'no'].map(k => c[k]) : req.lines || [];
-  $('app').innerHTML = `<h1>${esc(cons ? c.t : req.title)}</h1><p class="who">${esc(req.co)} · <b>${esc(t.who(req.n))}</b></p>
-    ${!cons && t.note ? `<p class="ck" style="margin:0 0 14px">${esc(t.note)}</p>` : ''}
-    <dl ${cons ? '' : 'lang="ko"'}>${rows.map(([a, b]) => `<div>${a ? `<dt>${esc(a)}</dt>` : ''}<dd>${esc(b)}</dd></div>`).join('')}</dl>
-    ${(cons ? [c.a1, c.a2] : [t.agree]).map((x, i) => `<label class="ck"><input type="checkbox" id="c${i + 1}" ${keep['c' + (i + 1)] ? 'checked' : ''}><span>${esc(x)}</span></label>`).join('')}
-    <label class="b" for="birth">${esc(t.birth)}<small>${esc(t.birthS)}</small></label><input id="birth" inputmode="numeric" maxlength="6" autocomplete="off" value="${esc(keep.b || '')}">
-    <p class="err" id="err" role="alert"></p><button type="button" class="main" id="go">${esc(t.btn)}</button>`;
-  $('go').onclick = sign;
-  $('app').oninput = () => { ['c1', 'c2'].forEach(k => { if ($(k)) keep[k] = $(k).checked; }); keep.b = $('birth').value; };
+  const ck = (id, x) => `<label class="ck"><input type="checkbox" data-c="${id}" ${keep[id] ? 'checked' : ''}><span>${esc(x)}</span></label>`;
+  const grp = (k, q, o) => `<fieldset><legend>${esc(q)}<small>${esc(f.multi)}</small></legend>${Object.entries(o).map(([x, l]) => `<label class="o"><input type="checkbox" data-f="${k}.${x}" ${get(`${k}.${x}`) ? 'checked' : ''}><span>${esc(l)}</span></label>`).join('')}</fieldset>`;
+  const txt = (k, l, max, req2) => `<label class="t">${esc(l)}${req2 ? '' : ` <small>(${esc(f.opt)})</small>`}<input data-f="${k}" maxlength="${max || 60}" ${k === 'h.mateP' ? 'inputmode="tel"' : ''} value="${esc(get(k) || '')}"></label>`;
+  const page = [
+    () => `<dl>${['purpose', 'p', 's', 'keep', 'who', 'where', 'no'].map(k => c[k]).map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>${ck('c1', c.a1)}${ck('c2', c.a2)}`,
+    () => grp('h', f.cat, f.cats) + txt('h.etcT', f.etcT) + (req.old ? txt('h.why', f.why, 120, true) : '') + txt('h.work', f.work) + txt('h.rest', f.rest) + txt('h.mate', f.mate, 20) + txt('h.mateP', f.mateP, 20) + `<fieldset><legend>${esc(f.plT)}</legend><ol>${f.pl.map(x => `<li>${esc(x)}</li>`).join('')}</ol></fieldset>`,
+    () => grp('f.dis', f.dis, f.diss) + txt('f.disT', f.disT) + grp('f.inj', f.inj, f.injs) + grp('f.res', f.res, f.ress) + grp('f.cir', f.cir, f.cirs) + `<fieldset><legend>${esc(f.tr)}</legend>${txt('f.trN', f.trN)}${txt('f.trL', f.trL)}${txt('f.trH', f.trH)}${txt('f.trT', f.trT)}${txt('f.med', f.med, 120)}</fieldset><fieldset><legend>${esc(f.cure)}<small>(${esc(f.opt)})</small></legend>${['y', 'n'].map(x => `<label class="o"><input type="radio" name="cure" data-f="f.cure" value="${x}" ${A.f.cure === x ? 'checked' : ''}><span>${esc(f[x])}</span></label>`).join('')}</fieldset>`,
+    () => `<p>${esc(f.end)}</p>${ck('c3', f.c3)}<label class="b" for="birth">${esc(t.birth)}<small>${esc(t.birthS)}</small></label><input id="birth" inputmode="numeric" maxlength="6" autocomplete="off" value="${esc(keep.b || '')}">`][step]();
+  $('app').innerHTML = `<p class="st">${step + 1} / 4</p><h1>${esc([c.t, f.hT, f.fT, f.sT][step])}</h1><p class="who">${esc(req.co)} · <b>${esc(t.who(req.n))}</b></p>${page}
+    <p class="err" id="err" role="alert"></p><button type="button" class="main" id="go">${esc(step < 3 ? f.next : t.btn)}</button>${step ? `<button type="button" class="sub" id="back">${esc(f.prev)}</button>` : ''}`;
+  $('go').onclick = step < 3 ? next : sign;
+  if (step) $('back').onclick = () => { step--; draw(); scrollTo(0, 0); };
+  $('app').oninput = e => {
+    const x = e.target, k = x.dataset.f; if (x.dataset.c) keep[x.dataset.c] = x.checked; if (x.id === 'birth') keep.b = x.value; if (!k) return;
+    put(k, x.type === 'checkbox' ? x.checked : x.value.trim());
+    if (x.type === 'checkbox' && x.checked && k.startsWith('f.')) {   // ‘아니오·없다’와 다른 답은 같이 못 고름
+      const g = k.replace(/\.[^.]+$/, ''), no = k === g + '.no'; $('app').querySelectorAll(`[data-f^="${g}."]`).forEach(y => { if (y !== x && y.type === 'checkbox' && (no || y.dataset.f === g + '.no')) { y.checked = false; put(y.dataset.f, false); } }); }
+  };
+}
+const any = o => Object.values(o || {}).some(x => x === true);
+function next() {
+  const f = VUL_TEXT.form[lang], err = m => { $('err').textContent = m; };
+  if (step === 0 && !(keep.c1 && keep.c2)) return err(T[lang].eCk);
+  if (step === 1) { if (A.h.etcT) A.h.etc = true; if (!any(Object.fromEntries(Object.keys(f.cats).map(k => [k, A.h[k]])))) return err(`${f.eSel}: ${f.cat}`); if (req.old && !A.h.why) return err(f.eWhy); }
+  if (step === 2) { if (A.f.disT) { put('f.dis.etc', true); put('f.dis.no', false); } const m = ['dis', 'inj', 'res', 'cir'].find(k => !any(A.f[k])); if (m) return err(`${f.eSel}: ${f[m]}`); }
+  step++; draw(); scrollTo(0, 0);
 }
 $('langs').onclick = e => { const b = e.target.closest('[data-l]'); if (!b) return; lang = b.dataset.l; try { localStorage.setItem(LK, lang); } catch (x) {} draw(); };
 async function sign() {
-  const t = T[lang], cons = req.k === 'consent', b = $('birth').value.trim(), err = m => { $('err').textContent = m; };
-  if (!$('c1').checked || (cons && !$('c2').checked)) return err(t.eCk);
+  const t = T[lang], b = $('birth').value.trim(), err = m => { $('err').textContent = m; };
+  if (!keep.c3) return err(t.eCk);
   if (!/^\d{6}$/.test(b)) return err(t.eB);
   err(''); $('go').disabled = true;
   try {
     if (!DB.online && b !== await DB.get(`vul/w/${req.w}/birth`)) throw new Error('PERMISSION_DENIED');   // 시험 모드에서만 직접 비교(실제는 Firebase 규칙이 확인)
-    await DB.set(`vul/sign/${tk}/done`, { at: DB.online ? firebase.database.ServerValue.TIMESTAMP : Date.now(), b, u: uid, c1: true, ...(cons ? { c2: true } : {}) });
+    await DB.set(`vul/sign/${tk}/done`, { at: DB.online ? firebase.database.ServerValue.TIMESTAMP : Date.now(), b, u: uid, c1: true, c2: true, c3: true, h: A.h, f: A.f });
     st = 'ok'; draw(); scrollTo(0, 0); if (DB.online) firebase.database().goOffline();
   } catch (e) { $('go').disabled = false; err(/permission/i.test(e.message + e.code) ? t.eNo : t.net); }
 }
@@ -107,7 +132,8 @@ try {
   await Auth.init();
   if (DB.online) { const fa = firebase.auth(); if (!fa.currentUser) await fa.signInAnonymously(); uid = fa.currentUser.uid; }
   req = await DB.get('vul/sign/' + tk);
-  st = req && !req.done && (DB.online || req.exp > Date.now()) ? 'form' : 'bad';
+  if (req && req.cur) { const c = JSON.parse(JSON.stringify(req.cur)); A.h = c.h || {}; A.f = c.f || {}; }
+  st = req && req.all && !req.done && (DB.online || req.exp > Date.now()) ? 'form' : 'bad';
 } catch (e) { st = /permission/i.test(e.message + e.code) ? 'bad' : 'net'; }
 draw();
 })();
