@@ -1,6 +1,7 @@
 /* 시티오씨엘9단지 Safety Work Plan — 당사 ‘취약근로자’ 탭 (회사 양식: 취약근로자 관리 양식 Rev.2)
    동의서 → 서약서/채용사유서(양식1) → 건강사실 확인서(양식2) → 상담일지(양식3) → 관리대장(양식3-2)
    건강정보라 당사 계정만 읽고 씀(Firebase 규칙 vul). 동의를 받기 전에는 건강 관련 칸이 열리지 않음.
+   사진대지: vul/ph/{근로자}/{id} = { d 일자, by 상담자, p:[JPEG 2장까지] } — 무거워서 그 근로자의 사진대지를 열 때만 읽음
    저장: vul/w/{id} = { name, co, trade, birth YYMMDD, phone, edu, out, h:{분류·서약서}, f:{건강사실}, q:{문진}, c:{상담}, sig:{서류: {at, via, h}} }
          vul/sign/{토큰} = 근로자 휴대폰 서명 요청(10분, 한 번) — vsign.html */
 (function () {
@@ -28,10 +29,11 @@ const PLEDGE = ['근로자는 개인지병으로 인한 건강장해를 예방�
   '근로자는 고온 또는 저온 노출 시 무리한 연속작업을 피하고 정해진 휴식시간을 준수하도록 한다.',
   '협력업체는 건강진단 결과 등에 따른 예방 대책(건강상담, 근로시간·노동강도·작업방식 조정 등)에 적극 협조하며 불이행 시 근로자의 작업에 제한이 있음을 동의한다.'];
 const FACT_END = '상기 내용에 허위사항이 기재되어 있을 시, 이로 인한 일체의 사고에 관하여 본인이 책임지겠음을 확인합니다.';
-const SEC = [['base', '기본 정보·동의서'], ['h', '서약서 (양식1)'], ['f', '건강사실 확인서 (양식2)'], ['q', '상담일지 (양식3)']];
+const SEC = [['base', '기본 정보·동의서'], ['h', '서약서 (양식1)'], ['f', '건강사실 확인서 (양식2)'], ['q', '상담일지 (양식3)'], ['ph', '사진대지']];
 const TITLE = { consent: '개인정보·민감정보 동의서', h: '취약근로자 건강 관리 서약서/채용사유서', f: '건강사실 확인서' };
 
 let W = {}, ready = false, err = '', started = false, me = null, ctx = null, sel = null, sec = 'base', cid = null, q = '', coF = '', listF = '', showOut = false, off = 0;
+let PH = {}, phBusy = '';   // PH: 근로자별로 읽어 둔 사진
 let ver = 0;   // 저장·상담 바꾸기 뒤에는 꼭 다시 그림
 const draft = {};   // 저장 전에 적던 내용: '근로자|칸' → 값 (다른 사람이 저장해 화면이 다시 그려져도 남음)
 const dk = s => `${sel}|${s}`;
@@ -155,7 +157,7 @@ function personHtml(p) {
     <div class="btns" style="justify-content:flex-start;margin:0 0 12px"><button data-vback="1">‹ 목록</button><button data-vprint="all" ${ok ? '' : 'disabled'}>서류 전체 인쇄</button></div>
     <div class="chips">${SEC.map(([k, t]) => `<button type="button" data-vsec="${k}" class="${sec === k ? 'on' : ''}" ${k !== 'base' && !ok ? 'disabled' : ''}>${t}</button>`).join('')}</div>
     ${ok ? '' : '<p class="hint">동의서를 받으면 나머지 서류가 열립니다.</p>'}</div>`;
-  return head + { base: baseHtml, h: pledgeHtml, f: factHtml, q: logHtml }[sec](p);
+  return head + { base: baseHtml, h: pledgeHtml, f: factHtml, q: logHtml, ph: photoHtml }[sec](p);
 }
 function baseHtml(p) {
   return `<div class="card" data-form="base"><h2>기본 정보</h2>${baseForm(val('base', p))}${saveBar('base')}</div>
@@ -199,6 +201,39 @@ function logHtml(p) {
       ${F(v, 's0', '최초혈압 최고', { num: 1, max: 3 })}${F(v, 'd0', '최초혈압 최저', { num: 1, max: 3 })}${F(v, 's1', '검진(소견서)혈압 최고', { num: 1, max: 3 })}${F(v, 'd1', '검진(소견서)혈압 최저', { num: 1, max: 3 })}
       ${F(v, 'op', '보건관리자 의견', { c: 's4', area: 1, rows: 3, max: 200, ph: '예: 일반건강검진 제출 기한, 보호구 착용 지시 등' })}</div>
     ${saveBar('q')}</div>`;
+}
+
+/* ── 사진대지 ── */
+const photos = id => Object.entries(PH[id] || {}).map(([k, v]) => ({ k, ...v })).sort((a, b) => (a.d || '').localeCompare(b.d || '') || (a.at || 0) - (b.at || 0));
+async function loadPhotos(id, force) { if (!PH[id] || force) PH[id] = await DB.get('vul/ph/' + id) || {}; }
+function photoHtml(p) {
+  const id = sel;
+  if (!PH[id]) { loadPhotos(id).then(() => { ver++; if (ctx.isOn()) ctx.rerender(); }, e => U.toast('사진을 불러오지 못했습니다: ' + e.message)); return '<div class="card"><p class="mut">사진을 불러오는 중…</p></div>'; }
+  const l = photos(id), last = rounds(p).pop(), v = { d: last ? last.d : today(), by: (last && last.by) || me.name || '', ...draft[dk('ph')] };
+  return `<div class="card" data-form="ph"><h2>상담 사진 올리기</h2>
+    <div class="g">${F(v, 'd', '일자', { type: 'date' })}${F(v, 'by', '상담자 이름', { max: 20 })}<label class="s2">상담 사진<input type="file" id="vPh" accept="image/*" multiple ${phBusy ? 'disabled' : ''}></label></div>
+    <p class="hint" role="status">${phBusy || '일자와 상담자를 확인하고 사진을 고르면 바로 올라갑니다. 한 줄에 2장씩 들어갑니다.'}</p></div>
+  <div class="card"><h2>개인 상담 사진 대지 <small>${l.length}줄</small></h2>
+    ${l.length ? `<div style="overflow-x:auto"><table class="t"><thead><tr><th style="width:110px">일자/상담자</th><th>상담사진</th></tr></thead><tbody>${l.map(x => `<tr><td>${dot(x.d).slice(2)}.<br>${E(x.by)}<br><button class="sm warn" data-vphdel="${E(x.k)}" style="margin-top:8px">삭제</button></td><td><div style="display:flex;gap:8px">${(x.p || []).map((s, i) => `<img src="${E(s)}" alt="${E(dot(x.d))} 상담 사진 ${i + 1}" style="flex:0 1 auto;min-width:0;max-width:calc(50% - 4px);max-height:220px;object-fit:contain">`).join('')}</div></td></tr>`).join('')}</tbody></table></div>
+    <div class="btns" style="justify-content:flex-start"><button class="pri" data-vprint="ph">사진대지 인쇄</button></div>` : '<p class="mut">아직 올린 사진이 없습니다.</p>'}</div>`;
+}
+/* 사진을 긴 변 1100px JPEG로 줄여 저장(위치 같은 사진 속 정보도 이때 빠짐) */
+async function shrinkPhoto(file) {
+  const u = URL.createObjectURL(file), im = new Image(); im.src = u;
+  try { await im.decode(); } catch (e) { throw new Error(`${file.name}: 열 수 없는 사진입니다(JPG·PNG로 올려 주세요)`); } finally { URL.revokeObjectURL(u); }
+  const k = Math.min(1, 1100 / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement('canvas'); cv.width = Math.round(im.naturalWidth * k); cv.height = Math.round(im.naturalHeight * k);
+  const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, 0, cv.width, cv.height); return cv.toDataURL('image/jpeg', .75);
+}
+async function addPhotos(files) {
+  const id = sel, v = readForm('ph'), bad = !v.d ? '일자를 고르세요' : v.d > today() ? '일자가 오늘보다 뒤입니다' : !v.by ? '상담자 이름을 적으세요' : files.length > 20 ? '한 번에 20장까지 올릴 수 있습니다' : '';
+  if (bad) { U.toast(bad); document.getElementById('vPh').value = ''; return; }
+  const say = t => { phBusy = t; ver++; if (ctx.isOn()) ctx.rerender(); };
+  try {
+    say(`사진 ${files.length}장 준비 중…`);
+    const pics = []; for (const f of files) pics.push(await shrinkPhoto(f));
+    for (let i = 0; i < pics.length; i += 2) { say(`올리는 중… ${i}/${pics.length}장`); const k = DB.key(), row = { d: v.d, by: v.by, at: Date.now() + i, p: pics.slice(i, i + 2) }; await DB.set(`vul/ph/${id}/${k}`, row); (PH[id] = PH[id] || {})[k] = row; }
+    U.toast(`사진 ${pics.length}장을 올렸습니다`);
+  } finally { say(''); }
 }
 
 /* ── 저장 ── */
@@ -308,16 +343,23 @@ const CSS = `@page{size:A4 portrait;margin:10mm}*{box-sizing:border-box}body{mar
 .sn{margin-top:4mm;font-size:14px}.sg{border:1px solid #333;border-radius:2mm;padding:.3mm 2mm;font-size:.82em;white-space:nowrap}.in{padding-left:14mm}.bl{display:inline-block;width:24mm}.to{margin-top:10mm;font-size:16px;font-weight:700}
 .lg th{background:#fff}.lg td,.lg th{padding:1.5mm 2mm}.cw{display:flex;border:1px solid #333;border-top:0;height:131mm}.cw.tall{height:218mm}.cl{flex:none;width:10%;display:flex;align-items:center;justify-content:center;font-weight:600;border-right:1px solid #333}.cg{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
 .rc{display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden}.rc:nth-child(odd){border-right:1px solid #333}.rc:nth-child(n+3){border-top:1px solid #333}.rh{border-bottom:1px solid #333;padding:1mm 3mm;font-weight:600}.rb{flex:1;padding:2mm 3mm;white-space:pre-wrap;overflow-wrap:anywhere;font-size:11.5px;overflow:hidden}.rs{padding:1mm 3mm;text-align:right;font-size:11.5px}.rs .in{padding-left:6mm}
+.ph1{border:1px solid #333;font-size:22px;padding:2mm;margin:0 0 2mm}.pht td{height:61mm;padding:1.5mm}.pht th{padding:1.2mm}.phr{display:flex;gap:2mm;height:58mm;align-items:center;justify-content:center}.phr img{max-width:calc(50% - 1mm);max-height:58mm;object-fit:contain}
 .opn{display:flex;border:1px solid #333;border-top:0;height:24mm}.opn b{flex:none;width:10%;display:flex;align-items:center;justify-content:center;text-align:center;font-size:10.5px;border-right:1px solid #333}.opn div{padding:2mm 3mm;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}`;
+function pgPhoto(p, id) {
+  const l = photos(id), out = []; for (let i = 0; i < Math.max(1, l.length); i += 4) out.push([0, 1, 2, 3].map(j => l[i + j]));
+  return out.map(g => `<section class="pg"><h1 class="ph1">개인 상담 사진 대지</h1><p style="text-align:right;height:6mm">${E(p.co)} · ${E(p.name)}</p><table class="pht"><colgroup><col style="width:12.5%"><col></colgroup><tr><th>일자/상담자</th><th>상담사진</th></tr>
+    ${g.map(x => `<tr><td>${x ? `${dot(x.d).slice(2)}.<br>${E(x.by)}` : ''}</td><td><div class="phr">${x ? (x.p || []).map(s => `<img src="${E(s)}" alt="">`).join('') : ''}</div></td></tr>`).join('')}</table></section>`).join('');
+}
 function openPrint(title, body, css) {
   const w = window.open('', '_blank'); if (!w) { U.toast('팝업이 막혔습니다. 이 사이트의 팝업을 허용해 주세요'); return; }
   w.document.write(`<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>${E(title)}</title><style>${CSS}${css || ''}</style></head><body><div class="bar"><button onclick="print()">인쇄하기</button><span>${E(title)}</span></div>${body}<script>document.querySelectorAll('.rb,.opn div').forEach(function(x){for(var f=12;x.scrollHeight>x.clientHeight&&f>6;f-=.5)x.style.fontSize=f+'px'})<\/script></body></html>`); w.document.close();
 }
-function printDoc(k) {
-  const p = W[sel], s = k === 'consent' ? 'base' : k;
-  if (k === 'all' ? Object.keys(draft).some(x => x.startsWith(sel + '|')) : draft[dk(s)] || (k === 'q' && draft[dk('c')])) { U.toast('적은 내용을 먼저 저장하세요'); return; }
-  const P = { consent: pgConsent, h: pgPledge, f: pgFact, q: pgLog };
-  openPrint(`취약근로자 ${p.name}`, k === 'all' ? pgConsent(p) + pgPledge(p) + pgFact(p) + pgLog(p) : P[k](p));
+async function printDoc(k) {
+  const id = sel, p = W[id], s = k === 'consent' ? 'base' : k;
+  if (k === 'all' ? Object.keys(draft).some(x => x.startsWith(sel + '|') && x !== sel + '|ph') : (k !== 'ph' && draft[dk(s)]) || (k === 'q' && draft[dk('c')])) { U.toast('적은 내용을 먼저 저장하세요'); return; }
+  if (k === 'all' || k === 'ph') await loadPhotos(id, true);
+  const P = { consent: pgConsent, h: pgPledge, f: pgFact, q: pgLog, ph: x => pgPhoto(x, id) };
+  openPrint(`취약근로자 ${p.name}`, k === 'all' ? pgConsent(p) + pgPledge(p) + pgFact(p) + pgLog(p) + (photos(id).length ? pgPhoto(p, id) : '') : P[k](p));
 }
 const docsText = h => picked(h, DOCS).map(([, l]) => `${l}(O)`).join(', ');
 function printLedger() {
@@ -349,24 +391,26 @@ async function click(e) {
   if (d.vnew) { sel = ''; sec = 'base'; go(); return true; }
   if (d.vsel) { sel = d.vsel; sec = agreed(W[sel]) ? 'q' : 'base'; cid = null; go(); return true; }
   if (d.vback) { if (sel === '') delete draft['|base']; sel = null; cid = null; go(); return true; }
-  if (d.vsec) { sec = d.vsec; ctx.rerender(); return true; }
+  if (d.vphdel) { if (!confirm('이 줄의 사진을 삭제할까요? 되돌릴 수 없습니다.')) return true; await DB.set(`vul/ph/${sel}/${d.vphdel}`, null); delete PH[sel][d.vphdel]; ver++; ctx.rerender(); return true; }
+  if (d.vsec) { if (d.vsec === 'ph') delete PH[sel]; sec = d.vsec; ctx.rerender(); return true; }
   if (d.vsave) { b.disabled = true; try { await save(d.vsave); } finally { if (b.isConnected) b.disabled = false; } return true; }
   if (d.vcid != null) { if (draft[dk('c')] && !confirm('저장하지 않은 상담 내용이 있습니다. 버리고 넘어갈까요?')) return true; delete draft[dk('c')]; ver++; cid = d.vcid || null; ctx.rerender(); const x = document.getElementById('vRound'); if (x) x.scrollIntoView({ block: 'start' }); return true; }
   if (d.vcdel) { if (!confirm('이 상담 기록을 삭제할까요? 되돌릴 수 없습니다.')) return true; const id = cid; cid = null; delete draft[dk('c')]; await DB.update({ [`vul/w/${sel}/c/${id}`]: null, [`vul/w/${sel}/sig/c_${id}`]: null }); return true; }
   if (d.vqr) { b.disabled = true; try { await askSign(d.vqr); } finally { if (b.isConnected) b.disabled = false; } return true; }
   if (d.vpaper) { const p = W[sel], m = missing(p, d.vpaper); if (m) { U.toast(m); return true; } if (!confirm(`${p.name} 님이 인쇄한 종이에 직접 서명했습니까?\n서명한 종이는 따로 보관하세요.`)) return true;
     await DB.set(`vul/w/${sel}/sig/${d.vpaper}`, { at: Date.now() + off, via: 'paper', h: hash(p, d.vpaper), by: me.name || '' }); U.toast('종이 서명으로 기록했습니다'); return true; }
-  if (d.vprint) { printDoc(d.vprint); return true; }
+  if (d.vprint) { await printDoc(d.vprint); return true; }
   if (d.vledger) { printLedger(); return true; }
   if (d.vcsv) { csv(); return true; }
   if (d.vout) { await DB.set(`vul/w/${sel}/out`, today()); U.toast('퇴사로 처리했습니다'); return true; }
   if (d.vin) { await DB.set(`vul/w/${sel}/out`, null); return true; }
-  if (d.vdel) { const p = W[sel], id = sel; if (!confirm(`${p.name} 님의 동의서·서약서·건강사실 확인서·상담 기록을 모두 삭제합니다.\n되돌릴 수 없습니다. 삭제할까요?`)) return true;
-    Object.keys(draft).forEach(k => { if (k.startsWith(id + '|')) delete draft[k]; }); await DB.set('vul/w/' + id, null); U.toast('삭제했습니다'); return true; }
+  if (d.vdel) { const p = W[sel], id = sel; if (!confirm(`${p.name} 님의 동의서·서약서·건강사실 확인서·상담 기록·사진을 모두 삭제합니다.\n되돌릴 수 없습니다. 삭제할까요?`)) return true;
+    Object.keys(draft).forEach(k => { if (k.startsWith(id + '|')) delete draft[k]; }); delete PH[id]; await DB.update({ ['vul/w/' + id]: null, ['vul/ph/' + id]: null }); U.toast('삭제했습니다'); return true; }
   return false;
 }
 async function change(e) {
   const t = e.target;
+  if (t.id === 'vPh') { const f = [...t.files]; if (f.length) try { await addPhotos(f); } catch (x) { U.toast(x.message); } return true; }
   if (t.id === 'vQ') { q = t.value; ctx.rerender(); return true; }
   if (t.id === 'vCo') { coF = t.value; ctx.rerender(); return true; }
   if (t.id === 'vOut') { showOut = t.checked; ctx.rerender(); return true; }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인 */
-window.APP_V='202612310941';
+window.APP_V='202612310955';
 (function(){
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -54,9 +54,9 @@ button.main:disabled{opacity:.5}
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202612310941"></script>
-<script src="common.js?v=202612310941"></script>
-<script src="vul-text.js?v=202612310941"></script>
+<script src="config.js?v=202612310955"></script>
+<script src="common.js?v=202612310955"></script>
+<script src="vul-text.js?v=202612310955"></script>
 <script>
 /* vul/sign/{토큰} = { w 근로자, k 서류, n 이름, co 업체, title, lines [[항목, 내용]…], h 내용 지문, exp 만료 시각 } — 토큰을 아는 휴대폰만 10분 동안 읽음
    서명 = vul/sign/{토큰}/done { at 서버 시각, b 생년월일(규칙이 등록된 것과 맞는지 확인), u, c1, c2 } — 한 번만 쓸 수 있음 */
