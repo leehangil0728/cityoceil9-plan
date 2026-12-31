@@ -250,15 +250,15 @@ const impState = x => { const m = impHit(x), p = m && m[1]; return p && p.imp ==
 async function impOpen(file) {
   let o; try { o = JSON.parse(await file.text()); } catch (e) { throw new Error('불러올 수 없는 파일입니다'); }
   if (!o || o.kind !== 'swp-vul' || !Array.isArray(o.people) || !o.people.length) throw new Error('지난 서류 파일이 아닙니다');
-  IMP = { i: 0, l: o.people.map(x => ({ id: String(x.id), img: (x.img || []).filter(u => /^data:image\/jpeg;base64,[\w+/=]+$/.test(u)), v: x.v || {}, w: x.w || [], ph: (x.ph || []).filter(r => /^\d{4}-\d\d-\d\d$/.test(r.d) && /^data:image\/jpeg;base64,[\w+/=]+$/.test(r.p)) })) };
+  IMP = { i: 0, name: file.name, dirty: false, l: o.people.map(x => ({ id: String(x.id), img: (x.img || []).filter(u => /^data:image\/jpeg;base64,[\w+/=]+$/.test(u)), v: x.v || {}, w: x.w || [], ph: (x.ph || []).filter(r => /^\d{4}-\d\d-\d\d$/.test(r.d) && /^data:image\/jpeg;base64,[\w+/=]+$/.test(r.p)) })) };
   ver++; ctx.rerender(); scrollTo(0, 0);
 }
 function impHtml() {
   const x = impP(), v = x.v, m = impHit(x), had = m && agreed(m[1]), H = (k, l, o) => F(v, 'h.' + k, l, o), T1 = (k, l, o) => F(v, 'f.' + k, l, o), g = (t, k, defs) => group(t, defs.map(([a, l]) => K(v, `f.${k}.${a}`, l)).join(''));
   return `<style>.impG{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:16px;align-items:start}.impS{position:sticky;top:8px;max-height:calc(100vh - 16px);overflow:auto}.impS img{display:block;width:100%;border:1px solid var(--line);margin-bottom:8px}@media(max-width:900px){.impG{grid-template-columns:1fr}.impS{position:static;max-height:60vh}}
-    .impW{grid-column:1/-1;border:2px solid #e6b800;background:#fff8d6;border-radius:4px;padding:10px;margin:4px 0 8px}.impW.ok{border-color:var(--line);background:none}.impC{overflow:hidden;position:relative;background:#fff;border:1px solid var(--line);margin:6px 0}.impC img{position:absolute;max-width:none}.impW.ok .impC{display:none}.impR{display:flex;gap:6px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}.impR input:not([type=checkbox]){min-width:0;padding:6px}.impR input[type=date]{flex:0 0 132px}.impR .n{flex:0 0 58px}.impR .w{flex:1 1 80px}.impY input:not([type=checkbox]):not([type=radio]){background:#fff3a6}</style>
+    .impW{grid-column:1/-1;border:2px solid #e6b800;background:#fff8d6;border-radius:4px;padding:10px;margin:4px 0 8px}.impW.ok{border-color:var(--line);background:none}.impC{overflow:hidden;position:relative;background:#fff;border:1px solid var(--line);margin:6px 0}.impC img{position:absolute;max-width:none}.impW.ok .impC{display:none}.impR{display:flex;gap:6px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line)}.impR input:not([type=checkbox]){min-width:0;padding:6px}.impR input[type=date]{flex:0 0 132px}.impR .n{flex:0 0 58px}.impR .w{flex:1 1 80px}.impR button{white-space:nowrap}@media(max-width:600px){.impR{flex-wrap:wrap}.impR .w{flex-basis:120px}}.impY input:not([type=checkbox]):not([type=radio]){background:#fff3a6}</style>
   <div class="card"><h2>지난 서류 확인 <small>${IMP.l.length}명</small></h2><div class="chips">${IMP.l.map((y, i) => `<button type="button" data-vimi="${i}" class="${i === IMP.i ? 'on' : ''}">${E((y.v.base || {}).name || '이름 없음')} · ${impState(y)}</button>`).join('')}</div>
-    <p class="hint">노란 칸은 글씨가 흐리거나 내용이 서로 맞지 않는 곳입니다. 종이와 대 보고 고치거나 ‘맞음’을 누르세요. 등록하기 전에는 저장되지 않습니다.</p><div class="btns" style="justify-content:flex-start"><button data-vimx="1">‹ 목록</button></div></div>
+    <p class="hint">노란 칸은 글씨가 흐리거나 내용이 서로 맞지 않는 곳입니다. 종이와 대 보고 고치거나 ‘맞음’을 누르세요. 모든 칸을 직접 고칠 수 있습니다. 바로 등록하지 않을 때는 ‘고친 내용 저장’을 누르세요. 이 파일은 내 PC에만 저장되고, 다음에 그 파일을 열면 이어서 할 수 있습니다.</p><div class="btns" style="justify-content:flex-start;align-items:center"><button data-vimx="1">‹ 목록</button><button class="pri" data-vims="1">고친 내용 저장</button><span id="vImSt" class="mut" role="status">${IMP.dirty ? '저장 전입니다' : ''}</span></div></div>
   <div class="impG"><div class="card impS">${x.img.map((u, i) => `<img src="${E(u)}" alt="스캔한 양식${i + 1}">`).join('')}</div>
   <div class="card" data-form="imp"><h2>기본 정보</h2><datalist id="vCos">${Object.values(ctx.companies || {}).map(c => c && c.name).filter(Boolean).map(n => `<option value="${E(n)}">`).join('')}</datalist>
     <div class="g">${F(v, 'base.name', '성명', { max: 20 })}${F(v, 'base.co', '협력회사명', { list: 'vCos', max: 40 })}${F(v, 'base.trade', '공종(직종)', { max: 30 })}${F(v, 'base.birth', '생년월일 6자리', { num: 1, max: 6 })}${F(v, 'base.phone', '연락처', { type: 'tel', max: 20 })}${F(v, 'base.edu', '신규교육일', { type: 'date' })}</div>
@@ -266,7 +266,7 @@ function impHtml() {
     <div class="g" style="margin-top:12px">${H('work', '작업내용', { c: 's2' })}${H('rest', '휴식장소', { c: 's2' })}${H('mate', '동료근로자 이름', { max: 20 })}${H('mateP', '동료근로자 연락처', { type: 'tel', max: 20 })}${H('why', '채용사유', { c: 's2', max: 120 })}${F(v, 'sd.h', '종이 서명일', { type: 'date' })}</div>
     <h2 style="margin-top:24px">건강사실 확인서 (양식2)</h2>${g('의사로부터 진단받은 질병', 'dis', DIS)}<div class="g" style="margin-top:8px">${T1('disT', '기타 질병 이름', { c: 's2' })}</div>${g('과거에 다친 적이 있는 부위', 'inj', INJ)}${g('호흡기계 증상', 'res', RES)}${g('순환기계 증상', 'cir', CIR)}
     <div class="g" style="margin-top:12px">${T1('trN', '치료받은 질병·부상 부위', { c: 's2' })}${T1('trL', '병원 소재')}${T1('trH', '병원명')}${T1('trT', '치료 기간')}${T1('med', '복용 약물', { c: 's2', max: 120 })}${F(v, 'sd.f', '종이 서명일', { type: 'date' })}</div>${group('완치 여부', R(v, 'f.cure', 'y', '예') + R(v, 'f.cure', 'n', '아니오(치료중)'))}
-    ${v.q || v.c || x.ph.length ? impLog(x) : ''}
+    ${impLog(x)}
     <h2 style="margin-top:24px">등록</h2>${had ? '<p>이 근로자는 동의서를 이미 받았습니다.</p>' : `<div class="g">${F(v, 'sd.c', '개인정보·민감정보 동의서 서명일', { type: 'date', c: 's2' })}</div><p class="hint">종이 동의서를 받은 날짜입니다. 받지 않았으면 비워 두고 기본 정보만 먼저 등록하세요. 동의서를 받은 뒤 이 파일을 다시 열어 나머지를 등록하면 됩니다.</p>`}
     <div class="btns" style="justify-content:flex-start"><button class="pri" data-vimr="all">모두 등록</button>${had ? '' : '<button data-vimr="base">기본 정보만 등록</button>'}</div></div></div>`;
 }
@@ -274,8 +274,8 @@ function impLog(x) {
   const v = x.v, c = Object.entries(v.c || {}), Q = (k, l) => group(l, R(v, 'q.' + k, 'y', '예') + R(v, 'q.' + k, 'n', '아니오')), I = (i, k, l, cls, t) => `<input data-f="c.${i}.${k}" type="${t || 'text'}" class="${cls}" maxlength="${cls === 'n' ? 3 : 350}" aria-label="${l}" placeholder="${l}" value="${E(U.getPath(v, `c.${i}.${k}`))}">`;
   return `<h2 style="margin-top:24px">상담일지 · 관리대장 (양식3)</h2><div class="g">${F(v, 'q.s0', '최초혈압 최고', { num: 1, max: 3 })}${F(v, 'q.d0', '최초혈압 최저', { num: 1, max: 3 })}${F(v, 'cb', '상담자', { max: 20 })}</div>
     ${Q('q1', '1. 병원에서 진단받은 적')}${Q('q11', '1-1. 이후 계속 진료')}${Q('q2', '2. 복용 약물')}
-    ${group(`날짜별 기록 ${c.length}일`, `<div style="width:100%"><p class="hint" style="margin:0 0 6px">‘상담’에 체크한 날은 상담일지와 관리대장에, 나머지는 관리대장에만 나옵니다.</p>${c.map(([i]) => `<div class="impR">${I(i, 'd', '날짜', '', 'date')}${I(i, 's', '최고', 'n')}${I(i, 'di', '최저', 'n')}${I(i, 'loc', '작업위치', 'w')}${I(i, 'memo', '특이사항', 'w')}${K(v, `c.${i}.cs`, '상담')}</div>`).join('')}</div>`)}
-    ${x.ph.length ? group(`상담 사진 ${x.ph.length}장`, x.ph.map(r => `<figure style="margin:0"><img src="${E(r.p)}" alt="${dot(r.d)} 상담 사진" style="height:120px;display:block"><figcaption class="mut">${dot(r.d)}</figcaption></figure>`).join('')) : ''}`;
+    ${group(`날짜별 기록 ${c.length}일`, `<div style="width:100%"><p class="hint" style="margin:0 0 6px">‘상담’에 체크한 날은 상담일지와 관리대장에, 나머지는 관리대장에만 나옵니다.</p>${c.map(([i]) => `<div class="impR">${I(i, 'd', '날짜', '', 'date')}${I(i, 's', '최고', 'n')}${I(i, 'di', '최저', 'n')}${I(i, 'loc', '작업위치', 'w')}${I(i, 'memo', '특이사항', 'w')}${K(v, `c.${i}.cs`, '상담')}<button type="button" class="sm" data-vird="${i}" aria-label="이 날짜 삭제">삭제</button></div>`).join('')}<div class="btns" style="justify-content:flex-start"><button type="button" data-vira="1">+ 날짜 추가</button></div></div>`)}
+    ${group(`상담 사진 ${x.ph.length}장`, x.ph.map((r, i) => `<div style="width:170px"><img src="${E(r.p)}" alt="${dot(r.d)} 상담 사진" style="height:120px;max-width:100%;display:block"><input type="date" data-phd="${i}" value="${E(r.d)}" aria-label="사진 날짜" style="margin:6px 0"><button type="button" class="sm" data-virp="${i}">사진 삭제</button></div>`).join('') + '<label style="flex:1 1 100%">사진 추가<input type="file" id="vImpPh" accept="image/*" multiple></label>')}`;
 }
 /* 노란 칸: 해당 칸 아래에 까닭과 스캔한 부분을 붙임 */
 function impMarks() {
@@ -291,27 +291,54 @@ function impMarks() {
 const CSS_ESC = k => String(k).replace(/["\\]/g, '');
 function impInput(t) {
   const x = impP(), mark = (w, i, on) => { w.ok = on; const b = document.querySelector(`#vul .impW[data-w="${i}"]`); if (b) { b.classList.toggle('ok', on); b.previousElementSibling && b.previousElementSibling.classList.toggle('impY', !on); b.querySelector('[data-wok]').checked = on; } };
+  if (t.type === 'file') return;
+  impDirty();
+  if (t.dataset.phd != null) { x.ph[t.dataset.phd].d = t.value; return; }
   if (t.dataset.wok != null) mark(x.w[t.dataset.wok], t.dataset.wok, t.checked);
   else { x.v = readForm('imp'); const k = t.dataset.f, gr = a => a.replace(/^(f\.(dis|inj|res|cir))\..*$/, '$1'); x.w.forEach((w, i) => { if (!w.ok && gr(w.k) === gr(k)) mark(w, i, true); }); }
   const c = document.querySelector(`#vul [data-vimi="${IMP.i}"]`); if (c) c.textContent = `${(x.v.base || {}).name || '이름 없음'} · ${impState(x)}`;
 }
+function impDirty(on = true) { IMP.dirty = on; const e = document.getElementById('vImSt'); if (e) e.textContent = on ? '저장 전입니다' : '저장했습니다'; }
+addEventListener('beforeunload', e => { if (IMP && IMP.dirty) { e.preventDefault(); e.returnValue = ''; } });
+/* 화면을 다시 그려도 보던 자리를 지킴 */
+function impRedraw() { const y = scrollY; impDirty(); ver++; ctx.rerender(); scrollTo(0, y); }
+function impRow(del) {
+  const x = impP(); x.v = readForm('imp'); const c = x.v.c = { ...(x.v.c || {}) };
+  if (del == null) { const ks = Object.keys(c).map(Number), i = Math.max(-1, ...ks, ...x.w.map(w => +(/^c\.(\d+)\./.exec(w.k) || [])[1]).filter(n => n >= 0)) + 1; c[i] = { d: '', loc: ks.length ? c[Math.max(...ks)].loc : '' }; }
+  else { if (!confirm(`${c[del] && c[del].d ? dot(c[del].d) : '이'} 기록을 삭제할까요?`)) return; delete c[del]; x.w = x.w.filter(w => !w.k.startsWith(`c.${del}.`)); }
+  impRedraw();
+}
+async function impPics(files) {
+  const x = impP(); x.v = readForm('imp'); for (const f of files) x.ph.push({ d: '', p: await shrinkPhoto(f) });
+  impRedraw(); U.toast('추가한 사진의 날짜를 넣으세요');
+}
+/* 고친 내용을 내 PC 파일로 저장(사이트에는 올라가지 않음) */
+async function impSave() {
+  impP().v = readForm('imp');
+  const b = new Blob([JSON.stringify({ kind: 'swp-vul', people: IMP.l })], { type: 'application/json' });
+  if (window.showSaveFilePicker) {
+    try { const h = await showSaveFilePicker({ suggestedName: IMP.name, types: [{ accept: { 'application/json': ['.json'] } }] }), w = await h.createWritable(); await w.write(b); await w.close(); impDirty(false); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = IMP.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); impDirty(false); U.toast('다운로드 폴더에 저장했습니다');
+}
 async function impReg(all) {
   const x = impP(); x.v = readForm('imp');
-  const v = x.v, b = v.base || {}, sd = v.sd || {}, hit = impHit(x), old = hit && hit[1], had = old && agreed(old), n = impLeft(x, all), late2 = [...Object.values(sd), ...Object.values(v.c || {}).map(c => c.d)].some(d => d > today()), cs = Object.values(v.c || {}).filter(c => c.d), cBad = all && cs.map(c => bpBad(c.s, c.di) && `${dot(c.d)} ${bpBad(c.s, c.di)}`).find(Boolean);
+  const v = x.v, b = v.base || {}, sd = v.sd || {}, hit = impHit(x), old = hit && hit[1], had = old && agreed(old), n = impLeft(x, all), late2 = [...Object.values(sd), ...Object.values(v.c || {}).map(c => c.d)].some(d => d > today()), cs = Object.values(v.c || {}).filter(c => c.d), ds = cs.map(c => c.d), dup = ds.find((d, i) => ds.indexOf(d) !== i), cBad = all && Object.values(v.c || {}).some(c => !c.d && (c.s || c.di || c.memo)) ? '날짜가 비어 있는 기록이 있습니다' : all && dup ? `${dot(dup)} 기록이 두 줄입니다. 하나로 정리하세요` : all && x.ph.some(r => !r.d || r.d > today()) ? '상담 사진의 날짜를 확인하세요' : all && cs.map(c => bpBad(c.s, c.di) && `${dot(c.d)} ${bpBad(c.s, c.di)}`).find(Boolean);
   const bad = !b.name ? '성명을 적으세요' : !b.co ? '협력회사명을 적으세요' : !okBirth(b.birth || '') ? '생년월일 6자리를 확인하세요 (예: 580702)' : n ? `노란 칸 ${n}개를 확인하세요` : late2 ? '날짜가 오늘보다 뒤인 칸이 있습니다' : all && (cs.length || x.ph.length) && !v.cb ? '상담자 이름을 적으세요' : cBad || (all && bpBad((v.q || {}).s0, (v.q || {}).d0)) ? cBad || '최초혈압을 다시 확인하세요' : all && !had && !sd.c ? '동의서 서명일을 넣으세요. 동의서를 받지 않았으면 기본 정보만 등록하세요' : '';
   if (bad) { U.toast(bad); const y = n && document.querySelector('#vul .impW:not(.ok)'); if (y) y.scrollIntoView({ block: 'center' }); return; }
-  if (old && !confirm(`${b.name}(${bdot(b.birth)}) 근로자가 이미 등록되어 있습니다.\n이 내용으로 ${all && (old.h || old.f) ? '서약서·건강사실 확인서까지 ' : ''}바꿀까요?`)) return;
+  if (old && !confirm(`${b.name}(${bdot(b.birth)}) 근로자가 이미 등록되어 있습니다.\n이 내용으로 ${all && (old.h || old.f) ? '서약서·건강사실 확인서·상담 기록까지 ' : ''}바꿀까요?`)) return;
   const id = hit ? hit[0] : DB.key(), by = me.name || '', at = d => Date.parse(d + 'T12:00:00+09:00'), p = { at: Date.now(), by, ...(old || {}), ...b, imp: x.id };
   if (all) {
     const h = { ...(v.h || {}) }, f = { ...(v.f || {}) }; if (h.etcT) h.etc = true; if (f.disT) { f.dis = { ...(f.dis || {}), etc: true }; delete f.dis.no; }
     if (v.q) p.q = { ...(p.q || {}), ...v.q };
-    if (cs.length) p.c = { ...(p.c || {}), ...Object.fromEntries(cs.map(({ cs: y, ...c }) => ['im' + c.d.replace(/-/g, ''), { ...c, ...(y ? {} : { lg: true }), by: v.cb, at: at(c.d) }])) };
+    if (cs.length) p.c = { ...Object.fromEntries(Object.entries(p.c || {}).filter(([k]) => !k.startsWith('im'))), ...Object.fromEntries(cs.map(({ cs: y, ...c }) => ['im' + c.d.replace(/-/g, ''), { ...c, ...(y ? {} : { lg: true }), by: v.cb, at: at(c.d) }])) };
     delete p.h; delete p.f; if (Object.keys(h).length) p.h = h; if (Object.keys(f).length) p.f = f;
     p.sig = { ...(p.sig || {}) }; const put = (k, d) => { p.sig[k] = { at: at(d), via: 'paper', h: hash(p, k), by }; };
     if (!had) put('consent', sd.c);
     for (const k of ['h', 'f']) if (sd[k]) { const q2 = missing(p, k); if (q2) { U.toast(`${TITLE[k]}: ${q2}`); return; } put(k, sd[k]); } else delete p.sig[k];
   }
-  const up = { ['vul/w/' + id]: p }; if (all) x.ph.forEach(r => { up[`vul/ph/${id}/im${r.d.replace(/-/g, '')}`] = { d: r.d, by: v.cb, at: at(r.d), p: [r.p] }; });
+  const up = { ['vul/w/' + id]: p }; if (all) { Object.keys(await DB.get('vul/ph/' + id) || {}).filter(k => k.startsWith('im')).forEach(k => { up[`vul/ph/${id}/${k}`] = null; }); x.ph.forEach((r, i) => { up[`vul/ph/${id}/im${r.d.replace(/-/g, '')}_${i}`] = { d: r.d, by: v.cb, at: at(r.d) + i, p: [r.p] }; }); }
   await DB.update(up); W[id] = p; delete PH[id];
   U.toast(`${b.name} 님을 ${all ? '' : '기본 정보만 '}등록했습니다`);
   const nx = IMP.l.findIndex((y, i) => i > IMP.i && !Object.values(W).some(q3 => q3.imp === y.id)); if (nx > 0) IMP.i = nx;
@@ -507,7 +534,11 @@ async function click(e) {
   if (d.vprint) { await printDoc(d.vprint); return true; }
   if (d.vimp) { document.getElementById('vImp').click(); return true; }
   if (d.vimi != null) { IMP.i = +d.vimi; ver++; go(); return true; }
-  if (d.vimx) { if (IMP.l.some(y => !Object.values(W).some(p => p.imp === y.id)) && !confirm('아직 등록하지 않은 사람이 있습니다. 고친 내용은 저장되지 않습니다. 나갈까요?')) return true; IMP = null; go(); return true; }
+  if (d.vimx) { if (IMP.l.some(y => !Object.values(W).some(p => p.imp === y.id)) && IMP.dirty && !confirm('고친 내용을 저장하지 않았습니다. 그래도 나갈까요?')) return true; IMP = null; go(); return true; }
+  if (d.vims) { await impSave(); return true; }
+  if (d.vira) { impRow(); return true; }
+  if (d.vird != null) { impRow(d.vird); return true; }
+  if (d.virp != null) { if (confirm('이 사진을 뺄까요?')) { const x = impP(); x.v = readForm('imp'); x.ph.splice(+d.virp, 1); impRedraw(); } return true; }
   if (d.vimr) { b.disabled = true; try { await impReg(d.vimr === 'all'); } finally { if (b.isConnected) b.disabled = false; } return true; }
   if (d.vledger) { printLedger(); return true; }
   if (d.vcsv) { csv(); return true; }
@@ -521,6 +552,7 @@ async function change(e) {
   const t = e.target;
   if (t.id === 'vPh') { const f = [...t.files]; if (f.length) try { await addPhotos(f); } catch (x) { U.toast(x.message); } return true; }
   if (t.id === 'vImp') { const f = t.files[0]; if (f) try { await impOpen(f); } catch (x) { U.toast(x.message); } t.value = ''; return true; }
+  if (t.id === 'vImpPh') { try { if (t.files.length) await impPics([...t.files]); } catch (x) { U.toast(x.message); } return true; }
   if (t.id === 'vQ') { q = t.value; ctx.rerender(); return true; }
   if (t.id === 'vCo') { coF = t.value; ctx.rerender(); return true; }
   if (t.id === 'vOut') { showOut = t.checked; ctx.rerender(); return true; }
