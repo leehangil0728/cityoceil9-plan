@@ -57,6 +57,7 @@ const hash = (p, k) => fnv(JSON.stringify(lines(p, k)));
 const sigOf = (p, k) => {
   const g = p.sig || {}, s = g[k] ? { ...g[k], ok: g[k].h === hash(p, k) } : null, c = g.consent;
   if (k.startsWith('c_') && !(s && s.ok) && c && c.h === hash(p, 'consent') && (c.all || (c.via === 'old' && k.startsWith('c_im')))) return { at: c.at, via: c.via, ok: true, one: true };   // 처음 한 번 받은 서명을 상담일지에도 씀
+  if (k.startsWith('c_im') && !(s && s.ok) && c && c.h === hash(p, 'consent') && g.h && g.h.via === 'paper') return { at: g.h.at, via: 'old', ok: true, one: true };   // 지난 서류에서 가져온 상담일지: 종이 서약서에 서명한 근로자면 인정
   return s;
 };
 const VIA = { qr: 'QR 서명', paper: '종이 서명', old: '지난 서류 서명으로 인정' };

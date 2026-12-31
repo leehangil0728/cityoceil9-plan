@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <script>/* 새 버전 확인 */
-window.APP_V='202612311326';
+window.APP_V='202612311334';
 (function(){
   fetch('version.json?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(j){
     if(!j||!j.v||j.v===window.APP_V) return;
@@ -60,9 +60,9 @@ button.sub{width:100%;margin-top:10px;font:inherit;font-weight:700;padding:13px;
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
-<script src="config.js?v=202612311326"></script>
-<script src="common.js?v=202612311326"></script>
-<script src="vul-text.js?v=202612311326"></script>
+<script src="config.js?v=202612311334"></script>
+<script src="common.js?v=202612311334"></script>
+<script src="vul-text.js?v=202612311334"></script>
 <script>
 /* vul/sign/{토큰} = { w 근로자, k:'consent', all, n 이름, co 업체, old 만 68세 이상, cur { h, f 이미 적힌 내용 }, exp 만료 시각 } — 토큰을 아는 휴대폰만 30분 동안 읽음
    근로자가 동의서 → 서약서 → 건강사실 확인서를 차례로 쓰고 마지막에 한 번 서명함
