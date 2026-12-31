@@ -236,6 +236,19 @@
       }
     },
 
+    "vul": {
+      ".read": "auth != null && auth.token.email != null && auth.token.email.endsWith('@hdc.sos9.app') && root.child('staff').child(auth.token.email.replace('@hdc.sos9.app', '')).exists() && root.child('users').child(auth.uid).child('mustChange').val() === false",
+      ".write": "auth != null && auth.token.email != null && auth.token.email.endsWith('@hdc.sos9.app') && root.child('staff').child(auth.token.email.replace('@hdc.sos9.app', '')).exists() && root.child('users').child(auth.uid).child('mustChange').val() === false",
+      "sign": {
+        "$t": {
+          ".read": "auth != null && data.child('exp').val() > now",
+          "done": {
+            ".write": "auth != null && !data.exists() && newData.exists() && data.parent().child('exp').val() > now && newData.child('at').val() === now && newData.child('u').val() === auth.uid && newData.child('c1').val() === true && (data.parent().child('k').val() !== 'consent' || newData.child('c2').val() === true) && newData.child('b').isString() && newData.child('b').val() === root.child('vul').child('w').child(data.parent().child('w').val()).child('birth').val()"
+          }
+        }
+      }
+    },
+
     "cold": {
       ".read": "auth != null && auth.token.email != null && auth.token.email.endsWith('@hdc.sos9.app') && root.child('staff').child(auth.token.email.replace('@hdc.sos9.app', '')).exists()",
       ".write": "auth != null && auth.token.email != null && auth.token.email.endsWith('@hdc.sos9.app') && root.child('staff').child(auth.token.email.replace('@hdc.sos9.app', '')).exists() && root.child('users').child(auth.uid).child('mustChange').val() === false",

@@ -1,7 +1,7 @@
 /* 휴대폰 앱 동작: 항상 새 파일을 먼저 받고, 인터넷이 끊겼을 때만 마지막에 받아 둔 화면 파일을 씀.
    작업계획 자료(Firebase)와 근로자 QR·TV 화면은 건드리지 않음 */
 const CACHE = 'swp-1';
-const SKIP = /\/(version\.json|rest\.html|health\.html|tv\.html|sw\.js)$/;
+const SKIP = /\/(version\.json|rest\.html|health\.html|vsign\.html|tv\.html|sw\.js)$/;
 
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(
