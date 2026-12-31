@@ -33,7 +33,7 @@ const SEC = [['base', '기본 정보·동의서'], ['h', '서약서 (양식1)'],
 const TITLE = { consent: '개인정보·민감정보 동의서', h: '취약근로자 건강 관리 서약서/채용사유서', f: '건강사실 확인서' };
 
 let W = {}, ready = false, err = '', started = false, me = null, ctx = null, sel = null, sec = 'base', cid = null, q = '', coF = '', listF = '', showOut = false, off = 0;
-let PH = {}, phBusy = '', phEd = null;   // PH: 근로자별로 읽어 둔 사진
+let PH = {}, phBusy = '', phEd = null, IMP = null;   // PH: 근로자별로 읽어 둔 사진
 let ver = 0;   // 저장·상담 바꾸기 뒤에는 꼭 다시 그림
 const draft = {};   // 저장 전에 적던 내용: '근로자|칸' → 값 (다른 사람이 저장해 화면이 다시 그려져도 남음)
 const dk = s => `${sel}|${s}`;
@@ -88,11 +88,12 @@ function render(main, c) {
   if (sel && ready && !W[sel]) sel = null;
   const p = sel && W[sel];
   const html = err ? `<div class="card"><p style="color:var(--red);font-weight:700;margin:0 0 10px">${E(err)}</p><button data-vretry="1">다시 불러오기</button></div>`
-    : !ready ? '<div class="card"><p class="mut">불러오는 중…</p></div>' : sel === '' ? newHtml() : p ? personHtml(p) : listHtml();
-  const old = main.querySelector('#vul'), s = fnv(p ? JSON.stringify([sel, sec, cid, ver, p]) : sel === '' ? 'new' + ver : html);
+    : !ready ? '<div class="card"><p class="mut">불러오는 중…</p></div>' : sel === '' ? newHtml() : p ? personHtml(p) : IMP ? impHtml() : listHtml();
+  const old = main.querySelector('#vul'), s = fnv(p ? JSON.stringify([sel, sec, cid, ver, p]) : sel === '' ? 'new' + ver : IMP ? 'imp' + ver + ready : html);
   if (old && old.dataset.s === s) return;   // 다른 자료가 바뀌어 다시 부른 경우: 적던 칸·커서를 건드리지 않음
   main.innerHTML = `<div id="vul" data-s="${s}">${html}</div>`;
   main.querySelector('#vul').addEventListener('input', onInput);
+  if (IMP && sel === null && ready && !err) impMarks();
 }
 const chipsF = [['', '관리 중'], ['late', '상담일 지남'], ['need', '서명·동의 필요']];
 const needSig = p => !p.out && (!agreed(p) || ['h', 'f'].some(k => { const s = sigOf(p, k); return !s || !s.ok; }));
@@ -107,7 +108,7 @@ function listHtml() {
   const nl = act.filter(late).length, kpi = (v, t, c) => `<div class="kpi"><b${c ? ` style="color:${c}"` : ''}>${v}명</b>${t}</div>`;
   return `<div class="kpis">${kpi(act.length, '관리 중')}${kpi(nl, '상담일 지남', nl ? 'var(--red)' : '')}${kpi(act.filter(needSig).length, '서명·동의 필요')}</div>
   <div class="card"><h2>취약근로자 ${l.length}명</h2>
-    <div class="btns" style="justify-content:flex-start;margin:0 0 12px"><button class="pri" data-vnew="1">+ 근로자 등록</button><button data-vledger="1">관리대장 인쇄</button><button data-vcsv="1">관리대장 내려받기(CSV)</button></div>
+    <div class="btns" style="justify-content:flex-start;margin:0 0 12px"><button class="pri" data-vnew="1">+ 근로자 등록</button><button data-vledger="1">관리대장 인쇄</button><button data-vcsv="1">관리대장 내려받기(CSV)</button><button data-vimp="1">지난 서류 불러오기</button><input type="file" id="vImp" accept=".json" hidden></div>
     <div class="g"><label class="s2">검색<input id="vQ" value="${E(q)}" placeholder="이름 · 업체 · 직종"></label><label>업체<select id="vCo"><option value="">전체</option>${cos.map(c => `<option ${c === coF ? 'selected' : ''}>${E(c)}</option>`).join('')}</select></label></div>
     <div class="chips sm" style="margin:8px 0 12px">${chipsF.map(([k, t]) => `<button type="button" data-vf="${k}" class="${listF === k ? 'on' : ''}">${t}</button>`).join('')}<label class="chk" style="margin-left:6px"><input type="checkbox" id="vOut" ${showOut ? 'checked' : ''}> 퇴사자도 보기</label></div>
     <div style="overflow-x:auto"><table class="t" style="min-width:860px"><thead><tr><th>이름</th><th>업체 · 직종</th><th>나이</th><th>분류</th><th>동의서</th><th>서약서</th><th>건강사실</th><th>최근 상담</th><th>다음 상담</th></tr></thead><tbody>
@@ -129,10 +130,11 @@ function onInput(e) {
   if (e.target.id === 'vQ') { q = e.target.value; return; }
   const f = e.target.closest('[data-form]'); if (!f) return;
   const x = e.target;
-  if (x.type === 'checkbox' && x.checked && /^(dis|inj|res|cir)\./.test(x.dataset.f)) {   // ‘아니오·없다’와 다른 답은 같이 못 고름
-    const g = x.dataset.f.split('.')[0], no = x.dataset.f === g + '.no';
+  if (x.type === 'checkbox' && x.checked && /^(f\.)?(dis|inj|res|cir)\./.test(x.dataset.f)) {   // ‘아니오·없다’와 다른 답은 같이 못 고름
+    const g = x.dataset.f.replace(/\.[^.]+$/, ''), no = x.dataset.f === g + '.no';
     f.querySelectorAll(`[data-f^="${g}."]`).forEach(y => { if (y !== x && (no || y.dataset.f === g + '.no')) y.checked = false; });
   }
+  if (f.dataset.form === 'imp') { impInput(x); return; }
   draft[dk(f.dataset.form)] = readForm(f.dataset.form);
   const n = f.querySelector('.vst'); if (n) n.textContent = '저장 전입니다';
 }
@@ -234,6 +236,73 @@ async function addPhotos(files) {
     for (let i = 0; i < pics.length; i += 2) { say(`올리는 중… ${i}/${pics.length}장`); const k = DB.key(), row = { d: v.d, by: v.by, at: Date.now() + i, p: pics.slice(i, i + 2) }; await DB.set(`vul/ph/${id}/${k}`, row); (PH[id] = PH[id] || {})[k] = row; }
     U.toast(`사진 ${pics.length}장을 올렸습니다`);
   } finally { say(''); }
+}
+
+/* ── 지난 서류 불러오기 ──
+   스캔한 종이를 읽어 정리한 파일(JSON)을 이 화면에서만 열어 확인하고 고친 뒤 등록함. 스캔 그림은 저장하지 않음.
+   { kind:'swp-vul', people:[{ id, img:[양식1, 양식2], v:{ base, h, f, sd:{h,f 서명일} }, w:[{ k 칸, t 까닭, c:[쪽, x1, y1, x2, y2](쪽 크기에 대한 비율) }] }] } */
+const impP = () => IMP.l[IMP.i];
+const impHit = x => Object.entries(W).find(([, p]) => p.imp === x.id) || Object.entries(W).find(([, p]) => !p.out && p.name === ((x.v.base || {}).name) && p.birth === ((x.v.base || {}).birth));
+const impLeft = (x, all) => (x.w || []).filter(w => !w.ok && (all || w.k.startsWith('base.'))).length;
+const impState = x => { const m = impHit(x), p = m && m[1]; return p && p.imp === x.id ? (p.h || p.f ? '등록 완료' : '기본 정보만 등록') : impLeft(x, true) ? `확인할 칸 ${impLeft(x, true)}` : '확인 끝'; };
+async function impOpen(file) {
+  let o; try { o = JSON.parse(await file.text()); } catch (e) { throw new Error('불러올 수 없는 파일입니다'); }
+  if (!o || o.kind !== 'swp-vul' || !Array.isArray(o.people) || !o.people.length) throw new Error('지난 서류 파일이 아닙니다');
+  IMP = { i: 0, l: o.people.map(x => ({ id: String(x.id), img: (x.img || []).filter(u => /^data:image\/jpeg;base64,[\w+/=]+$/.test(u)), v: x.v || {}, w: x.w || [] })) };
+  ver++; ctx.rerender(); scrollTo(0, 0);
+}
+function impHtml() {
+  const x = impP(), v = x.v, m = impHit(x), had = m && agreed(m[1]), H = (k, l, o) => F(v, 'h.' + k, l, o), T1 = (k, l, o) => F(v, 'f.' + k, l, o), g = (t, k, defs) => group(t, defs.map(([a, l]) => K(v, `f.${k}.${a}`, l)).join(''));
+  return `<style>.impG{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:16px;align-items:start}.impS{position:sticky;top:8px;max-height:calc(100vh - 16px);overflow:auto}.impS img{display:block;width:100%;border:1px solid var(--line);margin-bottom:8px}@media(max-width:900px){.impG{grid-template-columns:1fr}.impS{position:static;max-height:60vh}}
+    .impW{grid-column:1/-1;border:2px solid #e6b800;background:#fff8d6;border-radius:4px;padding:10px;margin:4px 0 8px}.impW.ok{border-color:var(--line);background:none}.impC{overflow:hidden;position:relative;background:#fff;border:1px solid var(--line);margin:6px 0}.impC img{position:absolute;max-width:none}.impW.ok .impC{display:none}.impY input:not([type=checkbox]):not([type=radio]){background:#fff3a6}</style>
+  <div class="card"><h2>지난 서류 확인 <small>${IMP.l.length}명</small></h2><div class="chips">${IMP.l.map((y, i) => `<button type="button" data-vimi="${i}" class="${i === IMP.i ? 'on' : ''}">${E((y.v.base || {}).name || '이름 없음')} · ${impState(y)}</button>`).join('')}</div>
+    <p class="hint">노란 칸은 글씨가 흐리거나 내용이 서로 맞지 않는 곳입니다. 종이와 대 보고 고치거나 ‘맞음’을 누르세요. 등록하기 전에는 저장되지 않습니다.</p><div class="btns" style="justify-content:flex-start"><button data-vimx="1">‹ 목록</button></div></div>
+  <div class="impG"><div class="card impS">${x.img.map((u, i) => `<img src="${E(u)}" alt="스캔한 양식${i + 1}">`).join('')}</div>
+  <div class="card" data-form="imp"><h2>기본 정보</h2><datalist id="vCos">${Object.values(ctx.companies || {}).map(c => c && c.name).filter(Boolean).map(n => `<option value="${E(n)}">`).join('')}</datalist>
+    <div class="g">${F(v, 'base.name', '성명', { max: 20 })}${F(v, 'base.co', '협력회사명', { list: 'vCos', max: 40 })}${F(v, 'base.trade', '공종(직종)', { max: 30 })}${F(v, 'base.birth', '생년월일 6자리', { num: 1, max: 6 })}${F(v, 'base.phone', '연락처', { type: 'tel', max: 20 })}${F(v, 'base.edu', '신규교육일', { type: 'date' })}</div>
+    <h2 style="margin-top:24px">서약서 (양식1)</h2>${group('해당사항(분류)', CAT.map(([k, l]) => K(v, 'h.' + k, l)).join(''))}<div class="g" style="margin-top:8px">${H('etcT', '그 외 지병·약물 이름', { c: 's2' })}</div>${group('제출서류', DOCS.map(([k, l]) => K(v, 'h.' + k, l)).join(''))}
+    <div class="g" style="margin-top:12px">${H('work', '작업내용', { c: 's2' })}${H('rest', '휴식장소', { c: 's2' })}${H('mate', '동료근로자 이름', { max: 20 })}${H('mateP', '동료근로자 연락처', { type: 'tel', max: 20 })}${H('why', '채용사유', { c: 's2', max: 120 })}${F(v, 'sd.h', '종이 서명일', { type: 'date' })}</div>
+    <h2 style="margin-top:24px">건강사실 확인서 (양식2)</h2>${g('의사로부터 진단받은 질병', 'dis', DIS)}<div class="g" style="margin-top:8px">${T1('disT', '기타 질병 이름', { c: 's2' })}</div>${g('과거에 다친 적이 있는 부위', 'inj', INJ)}${g('호흡기계 증상', 'res', RES)}${g('순환기계 증상', 'cir', CIR)}
+    <div class="g" style="margin-top:12px">${T1('trN', '치료받은 질병·부상 부위', { c: 's2' })}${T1('trL', '병원 소재')}${T1('trH', '병원명')}${T1('trT', '치료 기간')}${T1('med', '복용 약물', { c: 's2', max: 120 })}${F(v, 'sd.f', '종이 서명일', { type: 'date' })}</div>${group('완치 여부', R(v, 'f.cure', 'y', '예') + R(v, 'f.cure', 'n', '아니오(치료중)'))}
+    <h2 style="margin-top:24px">등록</h2>${had ? '<p>이 근로자는 동의서를 이미 받았습니다.</p>' : `<div class="g">${F(v, 'sd.c', '개인정보·민감정보 동의서 서명일', { type: 'date', c: 's2' })}</div><p class="hint">종이 동의서를 받은 날짜입니다. 받지 않았으면 비워 두고 기본 정보만 먼저 등록하세요. 동의서를 받은 뒤 이 파일을 다시 열어 나머지를 등록하면 됩니다.</p>`}
+    <div class="btns" style="justify-content:flex-start"><button class="pri" data-vimr="all">모두 등록</button>${had ? '' : '<button data-vimr="base">기본 정보만 등록</button>'}</div></div></div>`;
+}
+/* 노란 칸: 해당 칸 아래에 까닭과 스캔한 부분을 붙임 */
+function impMarks() {
+  const x = impP(), f = document.querySelector('#vul [data-form="imp"]'); if (!f) return;
+  x.w.forEach((w, i) => {
+    const el = f.querySelector(`[data-f="${CSS_ESC(w.k)}"]`), host = el && (el.closest('fieldset') || el.closest('label')); if (!host) return;
+    const c = w.c || [], src = x.img[c[0]], W0 = c[3] - c[1], H0 = c[4] - c[2], b = document.createElement('div');
+    b.className = 'impW' + (w.ok ? ' ok' : ''); b.dataset.w = i; host.classList.toggle('impY', !w.ok);
+    b.innerHTML = `<b>${E(w.t)}</b>${src && W0 > 0 && H0 > 0 ? `<div class="impC" style="aspect-ratio:${(W0 / (H0 * 1.4142)).toFixed(3)};max-width:${Math.round(Math.min(560, W0 * 1100))}px"><img alt="스캔한 부분" src="${E(src)}" style="width:${(100 / W0).toFixed(1)}%;left:${(-100 * c[1] / W0).toFixed(1)}%;top:${(-100 * c[2] / H0).toFixed(1)}%"></div>` : ''}<label class="chk"><input type="checkbox" data-wok="${i}" ${w.ok ? 'checked' : ''}> 맞음</label>`;
+    host.after(b);
+  });
+}
+const CSS_ESC = k => String(k).replace(/["\\]/g, '');
+function impInput(t) {
+  const x = impP(), mark = (w, i, on) => { w.ok = on; const b = document.querySelector(`#vul .impW[data-w="${i}"]`); if (b) { b.classList.toggle('ok', on); b.previousElementSibling && b.previousElementSibling.classList.toggle('impY', !on); b.querySelector('[data-wok]').checked = on; } };
+  if (t.dataset.wok != null) mark(x.w[t.dataset.wok], t.dataset.wok, t.checked);
+  else { x.v = readForm('imp'); const k = t.dataset.f, gr = a => a.replace(/^(f\.(dis|inj|res|cir))\..*$/, '$1'); x.w.forEach((w, i) => { if (!w.ok && gr(w.k) === gr(k)) mark(w, i, true); }); }
+  const c = document.querySelector(`#vul [data-vimi="${IMP.i}"]`); if (c) c.textContent = `${(x.v.base || {}).name || '이름 없음'} · ${impState(x)}`;
+}
+async function impReg(all) {
+  const x = impP(); x.v = readForm('imp');
+  const v = x.v, b = v.base || {}, sd = v.sd || {}, hit = impHit(x), old = hit && hit[1], had = old && agreed(old), n = impLeft(x, all), late2 = Object.values(sd).some(d => d > today());
+  const bad = !b.name ? '성명을 적으세요' : !b.co ? '협력회사명을 적으세요' : !okBirth(b.birth || '') ? '생년월일 6자리를 확인하세요 (예: 580702)' : n ? `노란 칸 ${n}개를 확인하세요` : late2 ? '서명일이 오늘보다 뒤입니다' : all && !had && !sd.c ? '동의서 서명일을 넣으세요. 동의서를 받지 않았으면 기본 정보만 등록하세요' : '';
+  if (bad) { U.toast(bad); const y = n && document.querySelector('#vul .impW:not(.ok)'); if (y) y.scrollIntoView({ block: 'center' }); return; }
+  if (old && !confirm(`${b.name}(${bdot(b.birth)}) 근로자가 이미 등록되어 있습니다.\n이 내용으로 ${all && (old.h || old.f) ? '서약서·건강사실 확인서까지 ' : ''}바꿀까요?`)) return;
+  const id = hit ? hit[0] : DB.key(), by = me.name || '', at = d => Date.parse(d + 'T12:00:00+09:00'), p = { at: Date.now(), by, ...(old || {}), ...b, imp: x.id };
+  if (all) {
+    const h = { ...(v.h || {}) }, f = { ...(v.f || {}) }; if (h.etcT) h.etc = true; if (f.disT) { f.dis = { ...(f.dis || {}), etc: true }; delete f.dis.no; }
+    delete p.h; delete p.f; if (Object.keys(h).length) p.h = h; if (Object.keys(f).length) p.f = f;
+    p.sig = { ...(p.sig || {}) }; const put = (k, d) => { p.sig[k] = { at: at(d), via: 'paper', h: hash(p, k), by }; };
+    if (!had) put('consent', sd.c);
+    for (const k of ['h', 'f']) if (sd[k]) { const q2 = missing(p, k); if (q2) { U.toast(`${TITLE[k]}: ${q2}`); return; } put(k, sd[k]); } else delete p.sig[k];
+  }
+  await DB.set('vul/w/' + id, p); W[id] = p;
+  U.toast(`${b.name} 님을 ${all ? '' : '기본 정보만 '}등록했습니다`);
+  const nx = IMP.l.findIndex((y, i) => i > IMP.i && !Object.values(W).some(q3 => q3.imp === y.id)); if (nx > 0) IMP.i = nx;
+  ver++; ctx.rerender(); scrollTo(0, 0);
 }
 
 /* ── 저장 ── */
@@ -423,6 +492,10 @@ async function click(e) {
   if (d.vqr) { b.disabled = true; try { await askSign(d.vqr); } finally { if (b.isConnected) b.disabled = false; } return true; }
   if (d.vpaper) { askPaper(d.vpaper); return true; }
   if (d.vprint) { await printDoc(d.vprint); return true; }
+  if (d.vimp) { document.getElementById('vImp').click(); return true; }
+  if (d.vimi != null) { IMP.i = +d.vimi; ver++; go(); return true; }
+  if (d.vimx) { if (IMP.l.some(y => !Object.values(W).some(p => p.imp === y.id)) && !confirm('아직 등록하지 않은 사람이 있습니다. 고친 내용은 저장되지 않습니다. 나갈까요?')) return true; IMP = null; go(); return true; }
+  if (d.vimr) { b.disabled = true; try { await impReg(d.vimr === 'all'); } finally { if (b.isConnected) b.disabled = false; } return true; }
   if (d.vledger) { printLedger(); return true; }
   if (d.vcsv) { csv(); return true; }
   if (d.vout) { const o = document.getElementById('vOutD').value; if (!o || o > today()) { U.toast('퇴사일을 확인하세요(오늘까지)'); return true; } await DB.set(`vul/w/${sel}/out`, o); U.toast(`${dot(o)} 퇴사로 저장했습니다`); return true; }
@@ -434,6 +507,7 @@ async function click(e) {
 async function change(e) {
   const t = e.target;
   if (t.id === 'vPh') { const f = [...t.files]; if (f.length) try { await addPhotos(f); } catch (x) { U.toast(x.message); } return true; }
+  if (t.id === 'vImp') { const f = t.files[0]; if (f) try { await impOpen(f); } catch (x) { U.toast(x.message); } t.value = ''; return true; }
   if (t.id === 'vQ') { q = t.value; ctx.rerender(); return true; }
   if (t.id === 'vCo') { coF = t.value; ctx.rerender(); return true; }
   if (t.id === 'vOut') { showOut = t.checked; ctx.rerender(); return true; }
