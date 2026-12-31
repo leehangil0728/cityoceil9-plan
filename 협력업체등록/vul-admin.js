@@ -33,7 +33,8 @@ const SEC = [['base', '기본 정보·동의서'], ['h', '서약서 (양식1)'],
 const TITLE = { consent: '개인정보·민감정보 동의서', h: '취약근로자 건강 관리 서약서/채용사유서', f: '건강사실 확인서' };
 
 let W = {}, ready = false, err = '', started = false, me = null, ctx = null, sel = null, sec = 'base', cid = null, q = '', coF = '', listF = '', showOut = false, off = 0;
-let PH = {}, phBusy = '', phEd = null, IMP = null;   // PH: 근로자별로 읽어 둔 사진
+let PH = {}, phBusy = '', phEd = null, IMP = null, PND = null;   // PND: 날짜를 넣는 중인 새 사진 { id 근로자, l:[{ d, p }] }
+// PH: 근로자별로 읽어 둔 사진
 let ver = 0;   // 저장·상담 바꾸기 뒤에는 꼭 다시 그림
 const draft = {};   // 저장 전에 적던 내용: '근로자|칸' → 값 (다른 사람이 저장해 화면이 다시 그려져도 남음)
 const dk = s => `${sel}|${s}`;
@@ -187,10 +188,11 @@ function factHtml(p) {
 }
 function logHtml(p) {
   const v = val('q', p.q), rs = logs(p), dl = rounds(p).filter(r => r.lg), yn = (k, l) => `<div style="display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)"><span style="flex:1 1 260px">${l}</span>${R(v, k, 'y', '예')}${R(v, k, 'n', '아니오')}<input data-f="${k}T" maxlength="40" aria-label="${E(l)} 내용" placeholder="예일 때 내용" value="${E(v[k + 'T'])}" style="flex:0 1 180px"></div>`;
+  if (!PH[sel]) { const id = sel; loadPhotos(id).then(() => { if (Object.keys(PH[id]).length) { ver++; if (ctx.isOn()) ctx.rerender(); } }, () => {}); }
   const c = cid && (cid === 'new' ? {} : (p.c || {})[cid]), cv = c && val('c', c);
   return `<div class="card"><h2>건강상담 ${rs.length}회</h2>
     ${rs.map((r, i) => `<div class="row" style="border-left-color:var(--ink)"><div class="rowh"><b>${i + 1}차 · ${dot(r.d)} · 혈압 ${E(bp(r.s, r.di))}</b><span>${sigTag(p, 'c_' + r.id)}</span></div>
-      <div style="white-space:pre-wrap">${E(r.memo)}</div><p class="mut" style="margin:6px 0 0">${[r.loc && '작업위치 ' + E(r.loc), r.next && '다음 상담 ' + dot(r.next), r.by && '상담자 ' + E(r.by)].filter(Boolean).join(' · ')}</p>
+      <div style="white-space:pre-wrap">${E(r.memo) || (r.s ? '' : '<b style="color:#b54708">혈압과 상담 내용을 적으세요</b>')}</div>${dayPics(sel, r.d).length ? `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:8px">${dayPics(sel, r.d).map(x => `<img src="${E(x)}" alt="${dot(r.d)} 상담 사진" style="height:110px;max-width:100%">`).join('')}</div>` : ''}<p class="mut" style="margin:6px 0 0">${[r.loc && '작업위치 ' + E(r.loc), r.next && '다음 상담 ' + dot(r.next), r.by && '상담자 ' + E(r.by)].filter(Boolean).join(' · ')}</p>
       ${cid === r.id ? '' : `<div class="btns" style="justify-content:flex-start"><button class="sm" data-vcid="${E(r.id)}">고치기 · 서명</button></div>`}</div>`).join('') || '<p class="mut">아직 상담 기록이 없습니다.</p>'}
     ${c ? '' : '<div class="btns" style="justify-content:flex-start"><button class="pri" data-vcid="new">+ 상담 기록</button><button data-vprint="q">상담일지 인쇄</button></div>'}</div>
   ${dl.length ? `<div class="card"><details ${c && c.lg ? 'open' : ''}><summary style="cursor:pointer;font-weight:700">매일 혈압 ${dl.length}일 (관리대장에만 나옴)</summary><div style="overflow-x:auto;margin-top:10px"><table class="t"><thead><tr><th>날짜</th><th>혈압</th><th>작업위치</th><th>특이사항</th><th></th></tr></thead><tbody>${dl.map(r => `<tr><td style="white-space:nowrap">${dot(r.d)}</td><td style="white-space:nowrap">${E(bp(r.s, r.di)) || '-'}</td><td>${E(r.loc)}</td><td>${E(r.memo)}</td><td><button class="sm" data-vcid="${E(r.id)}">고치기</button></td></tr>`).join('')}</tbody></table></div></details></div>` : ''}
@@ -209,14 +211,36 @@ function logHtml(p) {
 
 /* ── 사진대지 ── */
 const photos = id => Object.entries(PH[id] || {}).map(([k, v]) => ({ k, ...v })).sort((a, b) => (a.d || '').localeCompare(b.d || '') || (a.at || 0) - (b.at || 0));
+const okDay = d => /^20\d\d-\d\d-\d\d$/.test(d || '') && d <= today();
+const dayPics = (id, d) => photos(id).filter(x => x.d === d).flatMap(x => x.p || []);
+/* 사진 날짜에 상담 기록이 없으면 만들고, 그날 ‘매일 혈압’만 있으면 상담으로 올림 → 상담일지에도 나옴 */
+async function ensureRounds(id, days, by) {
+  const c = { ...((W[id] || {}).c || {}) }, up = {}; let n = 0;
+  for (const d of new Set(days)) {
+    const l = Object.entries(c).filter(([, r]) => r.d === d); if (l.some(([, r]) => !r.lg)) continue;
+    const [k, r] = l[0] || [DB.key(), { d, by, at: Date.now() }], x = { ...r, by: r.by || by }; delete x.lg; if (!l[0]) n++;
+    c[k] = x; up[`vul/w/${id}/c/${k}`] = x;
+  }
+  if (Object.keys(up).length) { await DB.update(up); W[id] = { ...W[id], c }; }
+  return n;
+}
+/* 사진 때문에 만들어졌던 빈 상담 기록은 그날 사진이 없어지면 지움 */
+async function dropEmpty(id, day) {
+  if (dayPics(id, day).length) return;
+  const c = { ...((W[id] || {}).c || {}) }, up = {};
+  for (const [k, r] of Object.entries(c)) if (r.d === day && !r.lg && !r.s && !r.di && !r.memo && !r.loc && !(W[id].sig || {})[`c_${k}`]) { delete c[k]; up[`vul/w/${id}/c/${k}`] = null; }
+  if (Object.keys(up).length) { await DB.update(up); W[id] = { ...W[id], c }; }
+}
 async function loadPhotos(id, force) { if (!PH[id] || force) PH[id] = await DB.get('vul/ph/' + id) || {}; }
 function photoHtml(p) {
   const id = sel;
   if (!PH[id]) { loadPhotos(id).then(() => { ver++; if (ctx.isOn()) ctx.rerender(); }, e => U.toast('사진을 불러오지 못했습니다: ' + e.message)); return '<div class="card"><p class="mut">사진을 불러오는 중…</p></div>'; }
-  const l = photos(id), last = rounds(p).pop(), v = { d: last ? last.d : today(), by: (last && last.by) || me.name || '', ...draft[dk('ph')] };
+  const l = photos(id), last = logs(p).pop(), pn = PND && PND.id === id ? PND.l : [], v = { by: (last && last.by) || me.name || '', ...draft[dk('ph')] };
   return `<div class="card" data-form="ph"><h2>상담 사진 올리기</h2>
-    <div class="g">${F(v, 'd', '일자', { type: 'date' })}${F(v, 'by', '상담자 이름', { max: 20 })}<label class="s2">상담 사진<input type="file" id="vPh" accept="image/*" multiple ${phBusy ? 'disabled' : ''}></label></div>
-    <p class="hint" role="status">${phBusy || '일자와 상담자를 확인하고 사진을 고르면 바로 올라갑니다. 지난 사진은 일자를 그 날짜로 먼저 바꾸세요. 한 줄에 2장씩 들어갑니다.'}</p></div>
+    <div class="g">${F(v, 'by', '상담자 이름', { max: 20 })}<label class="s2">상담 사진<input type="file" id="vPh" accept="image/*" multiple ${phBusy ? 'disabled' : ''}></label></div>
+    <p class="hint" role="status">${phBusy || '사진을 고른 뒤 사진마다 상담한 날짜를 넣으세요. 그 날짜의 상담일지와 사진대지에 함께 들어갑니다.'}</p>
+    ${pn.length && !phBusy ? `<label style="max-width:220px">모든 사진에 같은 날짜 넣기<input type="date" id="vPAll" max="${today()}"></label><div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:12px">${pn.map((r, i) => `<div style="width:170px"><img src="${E(r.p)}" alt="새 사진 ${i + 1}" style="height:120px;max-width:100%;display:block"><input type="date" data-pnd="${i}" max="${today()}" value="${E(r.d)}" aria-label="새 사진 ${i + 1} 날짜" style="margin:6px 0"><button type="button" class="sm" data-pndx="${i}">빼기</button></div>`).join('')}</div>
+    <div class="btns" style="justify-content:flex-start"><button class="pri" data-pndup="1">사진 ${pn.length}장 올리기</button><button data-pndx="all">취소</button></div>` : ''}</div>
   <div class="card"><h2>개인 상담 사진 대지 <small>${l.length}줄</small></h2>
     ${l.length ? `<div style="overflow-x:auto"><table class="t"><thead><tr><th style="width:110px">일자/상담자</th><th>상담사진</th></tr></thead><tbody>${l.map(x => `<tr>${phEd === x.k ? `<td data-form="phe" style="min-width:150px">${F({ d: x.d, by: x.by, ...draft[dk('phe')] }, 'd', '일자', { type: 'date' })}${F({ d: x.d, by: x.by, ...draft[dk('phe')] }, 'by', '상담자', { max: 20 })}<div class="btns" style="justify-content:flex-start"><button class="sm pri" data-vphsave="${E(x.k)}">저장</button><button class="sm" data-vphed="">취소</button></div></td>` : `<td>${dot(x.d).slice(2)}.<br>${E(x.by)}<br><button class="sm" data-vphed="${E(x.k)}" style="margin-top:8px">날짜 수정</button><br><button class="sm warn" data-vphdel="${E(x.k)}" style="margin-top:4px">삭제</button></td>`}<td><div style="display:flex;gap:8px">${(x.p || []).map((s, i) => `<img src="${E(s)}" alt="${E(dot(x.d))} 상담 사진 ${i + 1}" style="flex:0 1 auto;min-width:0;max-width:calc(50% - 4px);max-height:220px;object-fit:contain">`).join('')}</div></td></tr>`).join('')}</tbody></table></div>
     <div class="btns" style="justify-content:flex-start"><button class="pri" data-vprint="ph">사진대지 인쇄</button></div>` : '<p class="mut">아직 올린 사진이 없습니다.</p>'}</div>`;
@@ -228,15 +252,23 @@ async function shrinkPhoto(file) {
   const k = Math.min(1, 1100 / Math.max(im.naturalWidth, im.naturalHeight)), cv = document.createElement('canvas'); cv.width = Math.round(im.naturalWidth * k); cv.height = Math.round(im.naturalHeight * k);
   const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(im, 0, 0, cv.width, cv.height); return cv.toDataURL('image/jpeg', .75);
 }
-async function addPhotos(files) {
-  const id = sel, v = readForm('ph'), bad = !v.d ? '일자를 고르세요' : v.d > today() ? '일자가 오늘보다 뒤입니다' : !v.by ? '상담자 이름을 적으세요' : files.length > 20 ? '한 번에 20장까지 올릴 수 있습니다' : '';
-  if (bad) { U.toast(bad); document.getElementById('vPh').value = ''; return; }
+async function pickPhotos(files) {
+  const id = sel, l = PND && PND.id === id ? PND.l : []; draft[dk('ph')] = readForm('ph');
+  if (l.length + files.length > 20) { U.toast('한 번에 20장까지 올릴 수 있습니다'); document.getElementById('vPh').value = ''; return; }
   const say = t => { phBusy = t; ver++; if (ctx.isOn()) ctx.rerender(); };
+  try { say(`사진 ${files.length}장 준비 중…`); const add = []; for (const f of files) add.push({ d: '', p: await shrinkPhoto(f) }); PND = { id, l: [...l, ...add] }; } finally { say(''); }
+}
+async function addPhotos() {
+  const id = sel, l = PND.l, by = readForm('ph').by, no = l.findIndex(r => !okDay(r.d)), bad = !by ? '상담자 이름을 적으세요' : no >= 0 ? `${no + 1}번째 사진의 날짜를 확인하세요(오늘까지)` : '';
+  if (bad) { U.toast(bad); return; }
+  draft[dk('ph')] = { by }; const days = [...new Set(l.map(r => r.d))].sort(), say = t => { phBusy = t; ver++; if (ctx.isOn()) ctx.rerender(); };
   try {
-    say(`사진 ${files.length}장 준비 중…`);
-    const pics = []; for (const f of files) pics.push(await shrinkPhoto(f));
-    for (let i = 0; i < pics.length; i += 2) { say(`올리는 중… ${i}/${pics.length}장`); const k = DB.key(), row = { d: v.d, by: v.by, at: Date.now() + i, p: pics.slice(i, i + 2) }; await DB.set(`vul/ph/${id}/${k}`, row); (PH[id] = PH[id] || {})[k] = row; }
-    U.toast(`사진 ${pics.length}장을 올렸습니다`);
+    let n = 0; for (const d of days) while (l.some(r => r.d === d)) {
+      say(`올리는 중… ${n}장`); const g = l.filter(r => r.d === d).slice(0, 2), k = DB.key(), row = { d, by, at: Date.now() + n, p: g.map(r => r.p) };
+      await DB.set(`vul/ph/${id}/${k}`, row); (PH[id] = PH[id] || {})[k] = row; g.forEach(r => l.splice(l.indexOf(r), 1)); n += g.length;
+    }
+    PND = null; const m = await ensureRounds(id, days, by);
+    U.toast(m ? `사진 ${n}장을 올리고 상담 기록 ${m}건을 만들었습니다. 상담일지에서 혈압과 내용을 적으세요` : `사진 ${n}장을 상담일지와 사진대지에 넣었습니다`);
   } finally { say(''); }
 }
 
@@ -271,11 +303,11 @@ function impHtml() {
     <div class="btns" style="justify-content:flex-start"><button class="pri" data-vimr="all">모두 등록</button>${had ? '' : '<button data-vimr="base">기본 정보만 등록</button>'}</div></div></div>`;
 }
 function impLog(x) {
-  const v = x.v, c = Object.entries(v.c || {}), Q = (k, l) => group(l, R(v, 'q.' + k, 'y', '예') + R(v, 'q.' + k, 'n', '아니오')), I = (i, k, l, cls, t) => `<input data-f="c.${i}.${k}" type="${t || 'text'}" class="${cls}" maxlength="${cls === 'n' ? 3 : 350}" aria-label="${l}" placeholder="${l}" value="${E(U.getPath(v, `c.${i}.${k}`))}">`;
+  const v = x.v, c = Object.entries(v.c || {}).sort(([, a], [, b]) => (a.d || '9').localeCompare(b.d || '9')), Q = (k, l) => group(l, R(v, 'q.' + k, 'y', '예') + R(v, 'q.' + k, 'n', '아니오')), I = (i, k, l, cls, t) => `<input data-f="c.${i}.${k}" type="${t || 'text'}" class="${cls}" maxlength="${cls === 'n' ? 3 : 350}" aria-label="${l}" placeholder="${l}" value="${E(U.getPath(v, `c.${i}.${k}`))}">`;
   return `<h2 style="margin-top:24px">상담일지 · 관리대장 (양식3)</h2><div class="g">${F(v, 'q.s0', '최초혈압 최고', { num: 1, max: 3 })}${F(v, 'q.d0', '최초혈압 최저', { num: 1, max: 3 })}${F(v, 'cb', '상담자', { max: 20 })}</div>
     ${Q('q1', '1. 병원에서 진단받은 적')}${Q('q11', '1-1. 이후 계속 진료')}${Q('q2', '2. 복용 약물')}
     ${group(`날짜별 기록 ${c.length}일`, `<div style="width:100%"><p class="hint" style="margin:0 0 6px">‘상담’에 체크한 날은 상담일지와 관리대장에, 나머지는 관리대장에만 나옵니다.</p>${c.map(([i]) => `<div class="impR">${I(i, 'd', '날짜', '', 'date')}${I(i, 's', '최고', 'n')}${I(i, 'di', '최저', 'n')}${I(i, 'loc', '작업위치', 'w')}${I(i, 'memo', '특이사항', 'w')}${K(v, `c.${i}.cs`, '상담')}<button type="button" class="sm" data-vird="${i}" aria-label="이 날짜 삭제">삭제</button></div>`).join('')}<div class="btns" style="justify-content:flex-start"><button type="button" data-vira="1">+ 날짜 추가</button></div></div>`)}
-    ${group(`상담 사진 ${x.ph.length}장`, x.ph.map((r, i) => `<div style="width:170px"><img src="${E(r.p)}" alt="${dot(r.d)} 상담 사진" style="height:120px;max-width:100%;display:block"><input type="date" data-phd="${i}" value="${E(r.d)}" aria-label="사진 날짜" style="margin:6px 0"><button type="button" class="sm" data-virp="${i}">사진 삭제</button></div>`).join('') + '<label style="flex:1 1 100%">사진 추가<input type="file" id="vImpPh" accept="image/*" multiple></label>')}`;
+    ${group(`상담 사진 ${x.ph.length}장`, '<p class="hint" style="flex:1 1 100%;margin:0">사진 날짜를 넣으면 그 날짜의 상담일지와 사진대지에 함께 들어갑니다. 위에 그 날짜 줄이 없으면 등록할 때 만들어집니다. <button type="button" class="sm" data-virm="1">지금 줄 만들기</button></p>' + x.ph.map((r, i) => `<div style="width:170px"><img src="${E(r.p)}" alt="${dot(r.d)} 상담 사진" style="height:120px;max-width:100%;display:block"><input type="date" data-phd="${i}" value="${E(r.d)}" aria-label="사진 날짜" style="margin:6px 0"><button type="button" class="sm" data-virp="${i}">사진 삭제</button></div>`).join('') + '<label style="flex:1 1 100%">사진 추가<input type="file" id="vImpPh" accept="image/*" multiple></label>')}`;
 }
 /* 노란 칸: 해당 칸 아래에 까닭과 스캔한 부분을 붙임 */
 function impMarks() {
@@ -302,15 +334,24 @@ function impDirty(on = true) { IMP.dirty = on; const e = document.getElementById
 addEventListener('beforeunload', e => { if (IMP && IMP.dirty) { e.preventDefault(); e.returnValue = ''; } });
 /* 화면을 다시 그려도 보던 자리를 지킴 */
 function impRedraw() { const y = scrollY; impDirty(); ver++; ctx.rerender(); scrollTo(0, y); }
+function impMatch(x) {   // 사진 날짜의 줄에 ‘상담’ 표시, 줄이 없으면 만듦
+  const c = x.v.c = { ...(x.v.c || {}) }; let n = 0;
+  for (const d of new Set(x.ph.map(r => r.d).filter(okDay))) {
+    const r = Object.values(c).find(y => y.d === d); if (r) { if (!r.cs) { r.cs = true; n++; } continue; }
+    c[impKey(x)] = { d, cs: true }; n++;
+  }
+  return n;
+}
+const impKey = x => Math.max(-1, ...Object.keys(x.v.c || {}).map(Number), ...x.w.map(w => +(/^c\.(\d+)\./.exec(w.k) || [])[1]).filter(n => n >= 0)) + 1;
 function impRow(del) {
   const x = impP(); x.v = readForm('imp'); const c = x.v.c = { ...(x.v.c || {}) };
-  if (del == null) { const ks = Object.keys(c).map(Number), i = Math.max(-1, ...ks, ...x.w.map(w => +(/^c\.(\d+)\./.exec(w.k) || [])[1]).filter(n => n >= 0)) + 1; c[i] = { d: '', loc: ks.length ? c[Math.max(...ks)].loc : '' }; }
+  if (del == null) { const ks = Object.keys(c).map(Number), i = impKey(x); c[i] = { d: '', loc: ks.length ? c[Math.max(...ks)].loc : '' }; }
   else { if (!confirm(`${c[del] && c[del].d ? dot(c[del].d) : '이'} 기록을 삭제할까요?`)) return; delete c[del]; x.w = x.w.filter(w => !w.k.startsWith(`c.${del}.`)); }
   impRedraw();
 }
 async function impPics(files) {
   const x = impP(); x.v = readForm('imp'); for (const f of files) x.ph.push({ d: '', p: await shrinkPhoto(f) });
-  impRedraw(); U.toast('추가한 사진의 날짜를 넣으세요');
+  impRedraw(); U.toast('추가한 사진마다 날짜를 넣으세요');
 }
 /* 고친 내용을 내 PC 파일로 저장(사이트에는 올라가지 않음) */
 async function impSave() {
@@ -323,7 +364,7 @@ async function impSave() {
   const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = IMP.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); impDirty(false); U.toast('다운로드 폴더에 저장했습니다');
 }
 async function impReg(all) {
-  const x = impP(); x.v = readForm('imp');
+  const x = impP(); x.v = readForm('imp'); if (all) impMatch(x);
   const v = x.v, b = v.base || {}, sd = v.sd || {}, hit = impHit(x), old = hit && hit[1], had = old && agreed(old), n = impLeft(x, all), late2 = [...Object.values(sd), ...Object.values(v.c || {}).map(c => c.d)].some(d => d > today()), cs = Object.values(v.c || {}).filter(c => c.d), ds = cs.map(c => c.d), dup = ds.find((d, i) => ds.indexOf(d) !== i), cBad = all && Object.values(v.c || {}).some(c => !c.d && (c.s || c.di || c.memo)) ? '날짜가 비어 있는 기록이 있습니다' : all && dup ? `${dot(dup)} 기록이 두 줄입니다. 하나로 정리하세요` : all && x.ph.some(r => !r.d || r.d > today()) ? '상담 사진의 날짜를 확인하세요' : all && cs.map(c => bpBad(c.s, c.di) && `${dot(c.d)} ${bpBad(c.s, c.di)}`).find(Boolean);
   const bad = !b.name ? '성명을 적으세요' : !b.co ? '협력회사명을 적으세요' : !okBirth(b.birth || '') ? '생년월일 6자리를 확인하세요 (예: 580702)' : n ? `노란 칸 ${n}개를 확인하세요` : late2 ? '날짜가 오늘보다 뒤인 칸이 있습니다' : all && (cs.length || x.ph.length) && !v.cb ? '상담자 이름을 적으세요' : cBad || (all && bpBad((v.q || {}).s0, (v.q || {}).d0)) ? cBad || '최초혈압을 다시 확인하세요' : all && !had && !sd.c ? '동의서 서명일을 넣으세요. 동의서를 받지 않았으면 기본 정보만 등록하세요' : '';
   if (bad) { U.toast(bad); const y = n && document.querySelector('#vul .impW:not(.ok)'); if (y) y.scrollIntoView({ block: 'center' }); return; }
@@ -448,12 +489,13 @@ function pgFact(p) {
     + (dt ? T(261, 688, 275, 704.5, dt.slice(2, 4), 'n', 12) + T(288, 688, 304, 704.5, dt.slice(5, 7), 'n', 12) + T(317.5, 688, 333.5, 704.5, dt.slice(8, 10), 'n', 12) : '')
     + T(193, 723.5, 252, 740.5, E(p.co), 'n', 11) + T(193, 759, 252, 776, E(p.co), 'n', 11) + T(331, 759, 385, 776, E(p.name), 'n', 11.5) + T(408, 759, 566, 776, qrMark(p, 'f'), 'l n', 9));
 }
-function pgLog(p) {
+function pgLog(p, id) {
   const h = p.h || {}, v = p.q || {}, rs = logs(p), M = 142.5, N = 406.5, L = 494.5, Z = 555;
   const rh = (c, n) => c ? `${n}차측정(${dot(c.d).slice(2).replace(/\./g, '. ')})&ensp;&ensp;혈압 : ${E(c.s)} / ${E(c.di)}` : '__차측정(&emsp;&ensp;.&emsp;&ensp;.&emsp;&ensp;)&ensp;&ensp;혈압 :&emsp;&emsp;&ensp;/';
   /* 두 칸씩 한 줄: ys = [제목 위, 제목 아래, 내용 아래] */
   const cells = (from, ys) => ys.map(([a, b, d], i) => [[92.8, 317], [317, Z]].map(([x1, x2], j) => { const n = from + i * 2 + j, c = rs[n], q = c && qrMark(p, 'c_' + c.id);
-    return T(x1 + 12, a, x2 - 2, b, rh(c, n + 1), 'l n', 10) + (c ? T(x1 + 5, b + 4, x2 - 5, d - (q ? 20 : 4), `${c.loc ? `작업위치: ${E(c.loc)}\n` : ''}${E(c.memo)}`, 'l t', 10) + T(x1 + 5, d - 18, x2 - 5, d - 3, q && `근로자 ${E(p.name)} ${q}`, 'r n', 8.5) : ''); }).join('')).join('');
+    const pic = c ? dayPics(id, c.d).slice(0, 4) : [], end = d - (q ? 20 : 4), tx = c ? `${c.loc ? `작업위치: ${E(c.loc)}\n` : ''}${E(c.memo)}` : '', mid = pic.length ? b + 4 + (!tx ? 0 : (c.memo || '').length > 50 ? 62 : 30) : end;   // 사진이 있으면 글은 위, 사진은 아래
+    return T(x1 + 12, a, x2 - 2, b, rh(c, n + 1), 'l n', 10) + (c ? (tx && T(x1 + 5, b + 4, x2 - 5, mid, tx, 'l t', 10)) + (pic.length ? `<div class="phr" style="left:${x1 + 5}pt;width:${x2 - x1 - 10}pt;top:${(mid + 2).toFixed(1)}pt;height:${(end - mid - 2).toFixed(1)}pt">${pic.map(u => `<img src="${E(u)}" alt="" style="max-width:calc(${100 / pic.length}% - 3pt)">`).join('')}</div>` : '') + T(x1 + 5, d - 18, x2 - 5, d - 3, q && `근로자 ${E(p.name)} ${q}`, 'r n', 8.5) : ''); }).join('')).join('');
   const yn = (k, a, b) => T(N, a, L, b, `예(&nbsp;${E(v[k + 'T']) || '&emsp;&emsp;&emsp;&emsp;'}&nbsp;)`, '', 10) + V(v[k] === 'y', N + 2, (a + b) / 2 - 5) + V(v[k] === 'n', L + 3, (a + b) / 2 - 5);
   const k = (on, t) => `<span class="k">□${on ? '<b>V</b>' : ''}</span>${t}`, other = [h.lbp && '저혈압', h.etc && (h.etcT || '있음')].filter(Boolean).join(', ');
   const out = [sheet('3', T(M, 92.3, 317, 127.1, `${E(p.co)} (${E(p.trade)})`) + T(N, 92.3, Z, 127.1, E(p.name)) + T(M, 127.1, 317, 161.9, E(bdot(p.birth))) + T(N, 127.1, Z, 161.9, `${dot(p.edu)} /<br>${E(bp(v.s0, v.d0))}`, '', 10)
@@ -487,9 +529,9 @@ function openPrint(title, body, css) {
 async function printDoc(k) {
   const id = sel, p = W[id], s = k === 'consent' ? 'base' : k;
   if (k === 'all' ? Object.keys(draft).some(x => x.startsWith(sel + '|') && x !== sel + '|ph') : (k !== 'ph' && draft[dk(s)]) || (k === 'q' && draft[dk('c')])) { U.toast('적은 내용을 먼저 저장하세요'); return; }
-  if (k === 'all' || k === 'ph') await loadPhotos(id, true);
-  const P = { consent: pgConsent, h: pgPledge, f: pgFact, q: pgLog, ph: x => pgPhoto(x, id) };
-  openPrint(`취약근로자 ${p.name}`, k === 'all' ? pgConsent(p) + pgPledge(p) + pgFact(p) + pgLog(p) + (photos(id).length ? pgPhoto(p, id) : '') : P[k](p));
+  if (k === 'all' || k === 'ph' || k === 'q') await loadPhotos(id, true);
+  const P = { consent: pgConsent, h: pgPledge, f: pgFact, q: x => pgLog(x, id), ph: x => pgPhoto(x, id) };
+  openPrint(`취약근로자 ${p.name}`, k === 'all' ? pgConsent(p) + pgPledge(p) + pgFact(p) + pgLog(p, id) + (photos(id).length ? pgPhoto(p, id) : '') : P[k](p));
 }
 const docsText = h => picked(h, DOCS).map(([, l]) => `${l}(O)`).join(', ');
 function printLedger() {
@@ -521,10 +563,12 @@ async function click(e) {
   if (d.vnew) { sel = ''; sec = 'base'; go(); return true; }
   if (d.vsel) { sel = d.vsel; sec = agreed(W[sel]) ? 'q' : 'base'; cid = null; go(); return true; }
   if (d.vback) { if (sel === '') delete draft['|base']; sel = null; cid = null; go(); return true; }
-  if (d.vphdel) { if (!confirm('이 줄의 사진을 삭제할까요? 되돌릴 수 없습니다.')) return true; await DB.set(`vul/ph/${sel}/${d.vphdel}`, null); delete PH[sel][d.vphdel]; ver++; ctx.rerender(); return true; }
+  if (d.vphdel) { if (!confirm('이 줄의 사진을 삭제할까요? 되돌릴 수 없습니다.')) return true; const od = PH[sel][d.vphdel].d; await DB.set(`vul/ph/${sel}/${d.vphdel}`, null); delete PH[sel][d.vphdel]; await dropEmpty(sel, od); ver++; ctx.rerender(); return true; }
   if (d.vphed != null) { phEd = d.vphed || null; delete draft[dk('phe')]; ver++; ctx.rerender(); return true; }
   if (d.vphsave) { const v = readForm('phe'), k = d.vphsave, bad = !v.d ? '일자를 고르세요' : v.d > today() ? '일자가 오늘보다 뒤입니다' : !v.by ? '상담자 이름을 적으세요' : ''; if (bad) { U.toast(bad); return true; }
-    await DB.update({ [`vul/ph/${sel}/${k}/d`]: v.d, [`vul/ph/${sel}/${k}/by`]: v.by }); Object.assign(PH[sel][k], v); delete draft[dk('phe')]; phEd = null; ver++; U.toast('날짜를 고쳤습니다'); ctx.rerender(); return true; }
+    const od = PH[sel][k].d; await DB.update({ [`vul/ph/${sel}/${k}/d`]: v.d, [`vul/ph/${sel}/${k}/by`]: v.by }); Object.assign(PH[sel][k], v); const m = await ensureRounds(sel, [v.d], v.by); if (od !== v.d) await dropEmpty(sel, od); delete draft[dk('phe')]; phEd = null; ver++; U.toast(m ? '날짜를 고치고 그 날짜의 상담 기록을 만들었습니다' : '날짜를 고쳤습니다'); ctx.rerender(); return true; }
+  if (d.pndx) { if (d.pndx === 'all') PND = null; else { PND.l.splice(+d.pndx, 1); if (!PND.l.length) PND = null; } ver++; ctx.rerender(); return true; }
+  if (d.pndup) { b.disabled = true; try { await addPhotos(); } finally { if (b.isConnected) b.disabled = false; } return true; }
   if (d.vsec) { phEd = null; delete draft[dk('phe')]; if (d.vsec === 'ph') delete PH[sel]; sec = d.vsec; ctx.rerender(); return true; }
   if (d.vsave) { b.disabled = true; try { await save(d.vsave); } finally { if (b.isConnected) b.disabled = false; } return true; }
   if (d.vcid != null) { if (draft[dk('c')] && !confirm('저장하지 않은 상담 내용이 있습니다. 버리고 넘어갈까요?')) return true; delete draft[dk('c')]; ver++; cid = d.vcid || null; ctx.rerender(); const x = document.getElementById('vRound'); if (x) x.scrollIntoView({ block: 'start' }); return true; }
@@ -536,6 +580,7 @@ async function click(e) {
   if (d.vimi != null) { IMP.i = +d.vimi; ver++; go(); return true; }
   if (d.vimx) { if (IMP.l.some(y => !Object.values(W).some(p => p.imp === y.id)) && IMP.dirty && !confirm('고친 내용을 저장하지 않았습니다. 그래도 나갈까요?')) return true; IMP = null; go(); return true; }
   if (d.vims) { await impSave(); return true; }
+  if (d.virm) { const x = impP(); x.v = readForm('imp'); const n = impMatch(x); if (n) impRedraw(); U.toast(n ? `사진 날짜 ${n}일을 상담 기록에 넣었습니다. 혈압과 특이사항을 적으세요` : '사진 날짜가 모두 상담 기록에 있습니다'); return true; }
   if (d.vira) { impRow(); return true; }
   if (d.vird != null) { impRow(d.vird); return true; }
   if (d.virp != null) { if (confirm('이 사진을 뺄까요?')) { const x = impP(); x.v = readForm('imp'); x.ph.splice(+d.virp, 1); impRedraw(); } return true; }
@@ -550,7 +595,9 @@ async function click(e) {
 }
 async function change(e) {
   const t = e.target;
-  if (t.id === 'vPh') { const f = [...t.files]; if (f.length) try { await addPhotos(f); } catch (x) { U.toast(x.message); } return true; }
+  if (t.id === 'vPh') { const f = [...t.files]; if (f.length) try { await pickPhotos(f); } catch (x) { U.toast(x.message); } return true; }
+  if (t.id === 'vPAll') { if (okDay(t.value)) { PND.l.forEach(r => { r.d = t.value; }); document.querySelectorAll('#vul [data-pnd]').forEach(x => { x.value = t.value; }); } return true; }
+  if (t.dataset.pnd != null) { PND.l[t.dataset.pnd].d = t.value; return true; }
   if (t.id === 'vImp') { const f = t.files[0]; if (f) try { await impOpen(f); } catch (x) { U.toast(x.message); } t.value = ''; return true; }
   if (t.id === 'vImpPh') { try { if (t.files.length) await impPics([...t.files]); } catch (x) { U.toast(x.message); } return true; }
   if (t.id === 'vQ') { q = t.value; ctx.rerender(); return true; }
