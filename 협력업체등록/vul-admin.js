@@ -23,17 +23,17 @@ const DIS = [['dm', '당뇨'], ['bp', '고혈압'], ['al', '알코올중독'], [
 const INJ = [['sh', '어깨'], ['nk', '목'], ['arm', '팔/팔꿈치'], ['hand', '손목/손/손가락'], ['bk', '허리'], ['leg', '다리/발/발가락'], ['no', '아니오']];
 const RES = [['chest', '가슴이 답답할 때가 있다'], ['cough', '기침과 가래가 많다'], ['no', '없다']];
 const CIR = [['head', '두통을 자주 겪는다'], ['red', '얼굴이 자주 붉어진다'], ['no', '없다']];
-const PLEDGE = ['근로자는 개인지병으로 인한 건강장해를 예방하고자 의사 처방에 따른 약을 복용하고, 주기에 맞는 관리 및 건강상담을 실시한다.',
-  '근로자는 매일 본인의 건강상태를 확인하고 작업 중 이상을 느낄 시 작업을 중단하고 즉시 관리감독자에게 알린다.',
-  '근로자는 원청에서 진행하는 건강상담 및 건강증진프로그램에 성실히 참여하고 건강관리에 필요한 서류를 기한 내 제출한다.\n※ 의사소견서: 당일, 일반건강검진: 당일, 배치전건강검진: 당일',
+const PLEDGE = ['근로자는 개인지병으로인한 건강장해를 예방하고자 의사 처방에 따른 약을 복용하고, 주기에 맞는 관리 및 건강상담 실시한다.',
+  '근로자는 매일 본인의 건강상태를 확인하고 작업중 이상을 느낄시 작업을 중단하고 즉시 관리감독자에게 알린다.',
+  '근로자는 원청에서 진행하는 건강상담 및 건강증진프로그램을 성실히 참여하고 건강관리에 필요 서류를 기한 내 제출한다.\n※ 의사소견서: 당일, 일반건강검진: 당일, 배치전건강검진: 당일',
   '근로자는 고온 또는 저온 노출 시 무리한 연속작업을 피하고 정해진 휴식시간을 준수하도록 한다.',
-  '협력업체는 건강진단 결과 등에 따른 예방 대책(건강상담, 근로시간·노동강도·작업방식 조정 등)에 적극 협조하며 불이행 시 근로자의 작업에 제한이 있음을 동의한다.'];
+  '협력업체는 건강진단 결과 등에 따른 예방 대책(건강상담, 근로시간·노동강도·작업방식 조정 등)에 적극 협조하며 불이행시 근로자의 작업에 제한이 있음을 동의한다.'];
 const FACT_END = '상기 내용에 허위사항이 기재되어 있을 시, 이로 인한 일체의 사고에 관하여 본인이 책임지겠음을 확인합니다.';
 const SEC = [['base', '기본 정보·동의서'], ['h', '서약서 (양식1)'], ['f', '건강사실 확인서 (양식2)'], ['q', '상담일지 (양식3)'], ['ph', '사진대지']];
 const TITLE = { consent: '개인정보·민감정보 동의서', h: '취약근로자 건강 관리 서약서/채용사유서', f: '건강사실 확인서' };
 
 let W = {}, ready = false, err = '', started = false, me = null, ctx = null, sel = null, sec = 'base', cid = null, q = '', coF = '', listF = '', showOut = false, off = 0;
-let PH = {}, phBusy = '';   // PH: 근로자별로 읽어 둔 사진
+let PH = {}, phBusy = '', phEd = null;   // PH: 근로자별로 읽어 둔 사진
 let ver = 0;   // 저장·상담 바꾸기 뒤에는 꼭 다시 그림
 const draft = {};   // 저장 전에 적던 내용: '근로자|칸' → 값 (다른 사람이 저장해 화면이 다시 그려져도 남음)
 const dk = s => `${sel}|${s}`;
@@ -147,8 +147,8 @@ function newHtml() {
 /* 서명 받는 줄: QR 또는 종이 */
 function sigBar(p, k) {
   const s = sigOf(p, k), done = s && s.ok;
-  return `<div style="border-top:1px solid var(--line);margin-top:14px;padding-top:12px"><p style="margin:0 0 8px"><b>${k === 'consent' ? '동의' : '근로자 서명'}:</b> ${done ? `<b style="color:#11845b">${s.via === 'qr' ? 'QR 서명' : '종이 서명'} 완료</b> · ${stamp(s.at)}` : s ? '<b style="color:#b54708">서명한 뒤 내용이 바뀌었습니다. 다시 서명받으세요.</b>' : '아직 받지 않았습니다'}</p>
-    <div class="btns" style="justify-content:flex-start">${done ? '' : `<button class="pri" data-vqr="${k}">QR로 서명받기</button>`}<button data-vprint="${k.startsWith('c_') ? 'q' : k}">인쇄</button>${done ? '' : `<button data-vpaper="${k}">종이로 서명받음</button>`}</div></div>`;
+  return `<div style="border-top:1px solid var(--line);margin-top:14px;padding-top:12px"><p style="margin:0 0 8px"><b>${k === 'consent' ? '동의' : '근로자 서명'}:</b> ${done ? `<b style="color:#11845b">${s.via === 'qr' ? 'QR 서명' : '종이 서명'} 완료</b> · ${s.via === 'qr' ? stamp(s.at) : stamp(s.at).slice(0, 10)}` : s ? '<b style="color:#b54708">서명한 뒤 내용이 바뀌었습니다. 다시 서명받으세요.</b>' : '아직 받지 않았습니다'}</p>
+    <div class="btns" style="justify-content:flex-start">${done ? '' : `<button class="pri" data-vqr="${k}">QR로 서명받기</button>`}<button data-vprint="${k.startsWith('c_') ? 'q' : k}">인쇄</button>${done ? '' : `<button data-vpaper="${k}">종이로 서명받음</button>`}${done && s.via === 'paper' ? `<button data-vpaper="${k}">서명한 날짜 수정</button>` : ''}</div></div>`;
 }
 function personHtml(p) {
   const a = age(p.birth), ok = agreed(p);
@@ -162,7 +162,7 @@ function personHtml(p) {
 function baseHtml(p) {
   return `<div class="card" data-form="base"><h2>기본 정보</h2>${baseForm(val('base', p))}${saveBar('base')}</div>
   <div class="card"><h2>${TITLE.consent}</h2><p style="margin:0">건강정보는 민감정보라서 기록하기 전에 본인 동의를 받아야 합니다.</p>${sigBar(p, 'consent')}</div>
-  <div class="card"><h2>퇴사 · 삭제</h2><div class="btns" style="justify-content:flex-start;margin:0">${p.out ? '<button data-vin="1">퇴사 취소</button>' : '<button data-vout="1">퇴사 처리(오늘)</button>'}<button class="warn" data-vdel="1">이 근로자 기록 삭제</button></div></div>`;
+  <div class="card"><h2>퇴사 · 삭제</h2><div class="btns" style="justify-content:flex-start;align-items:flex-end;margin:0"><label>퇴사일<input type="date" id="vOutD" max="${today()}" value="${E(p.out || today())}"></label><button data-vout="1">${p.out ? '퇴사일 수정' : '퇴사 처리'}</button>${p.out ? '<button data-vin="1">퇴사 취소</button>' : ''}<button class="warn" data-vdel="1">이 근로자 기록 삭제</button></div></div>`;
 }
 function pledgeHtml(p) {
   const v = val('h', p.h), a = age(p.birth);
@@ -191,7 +191,7 @@ function logHtml(p) {
       ${cid === r.id ? '' : `<div class="btns" style="justify-content:flex-start"><button class="sm" data-vcid="${E(r.id)}">고치기 · 서명</button></div>`}</div>`).join('') || '<p class="mut">아직 상담 기록이 없습니다.</p>'}
     ${c ? '' : '<div class="btns" style="justify-content:flex-start"><button class="pri" data-vcid="new">+ 상담 기록</button><button data-vprint="q">상담일지 인쇄</button></div>'}</div>
   ${c ? `<div class="card" data-form="c" id="vRound"><h2>${cid === 'new' ? rs.length + 1 : rs.findIndex(r => r.id === cid) + 1}차 상담</h2>
-    <div class="g">${F({ d: today(), ...cv }, 'd', '상담일', { type: 'date' })}${F(cv, 's', '혈압 최고', { num: 1, max: 3 })}${F(cv, 'di', '혈압 최저', { num: 1, max: 3 })}${F(cv, 'next', '다음 상담일(선택)', { type: 'date' })}${F(cv, 'loc', '작업위치', { c: 's2' })}
+    <div class="g">${F({ d: today(), ...cv }, 'd', '상담일', { type: 'date' })}${F(cv, 's', '혈압 최고', { num: 1, max: 3 })}${F(cv, 'di', '혈압 최저', { num: 1, max: 3 })}${F(cv, 'next', '다음 상담일(선택)', { type: 'date' })}${F({ by: me.name || '', ...cv }, 'by', '상담자', { max: 20 })}${F(cv, 'loc', '작업위치', { c: 's2' })}
       ${F(cv, 'memo', '상담 내용', { c: 's4', area: 1, max: 350, ph: '개인지병 및 복용약, 작업위치·내용에 따른 업무 적합성, 보호구 지급 여부 등' })}</div>
     ${saveBar('c')}${cid === 'new' ? '' : sigBar(p, 'c_' + cid)}
     <div class="btns" style="justify-content:flex-start"><button data-vcid="">닫기</button>${cid === 'new' ? '' : '<button class="warn" data-vcdel="1">이 상담 기록 삭제</button>'}</div></div>` : ''}
@@ -212,9 +212,9 @@ function photoHtml(p) {
   const l = photos(id), last = rounds(p).pop(), v = { d: last ? last.d : today(), by: (last && last.by) || me.name || '', ...draft[dk('ph')] };
   return `<div class="card" data-form="ph"><h2>상담 사진 올리기</h2>
     <div class="g">${F(v, 'd', '일자', { type: 'date' })}${F(v, 'by', '상담자 이름', { max: 20 })}<label class="s2">상담 사진<input type="file" id="vPh" accept="image/*" multiple ${phBusy ? 'disabled' : ''}></label></div>
-    <p class="hint" role="status">${phBusy || '일자와 상담자를 확인하고 사진을 고르면 바로 올라갑니다. 한 줄에 2장씩 들어갑니다.'}</p></div>
+    <p class="hint" role="status">${phBusy || '일자와 상담자를 확인하고 사진을 고르면 바로 올라갑니다. 지난 사진은 일자를 그 날짜로 먼저 바꾸세요. 한 줄에 2장씩 들어갑니다.'}</p></div>
   <div class="card"><h2>개인 상담 사진 대지 <small>${l.length}줄</small></h2>
-    ${l.length ? `<div style="overflow-x:auto"><table class="t"><thead><tr><th style="width:110px">일자/상담자</th><th>상담사진</th></tr></thead><tbody>${l.map(x => `<tr><td>${dot(x.d).slice(2)}.<br>${E(x.by)}<br><button class="sm warn" data-vphdel="${E(x.k)}" style="margin-top:8px">삭제</button></td><td><div style="display:flex;gap:8px">${(x.p || []).map((s, i) => `<img src="${E(s)}" alt="${E(dot(x.d))} 상담 사진 ${i + 1}" style="flex:0 1 auto;min-width:0;max-width:calc(50% - 4px);max-height:220px;object-fit:contain">`).join('')}</div></td></tr>`).join('')}</tbody></table></div>
+    ${l.length ? `<div style="overflow-x:auto"><table class="t"><thead><tr><th style="width:110px">일자/상담자</th><th>상담사진</th></tr></thead><tbody>${l.map(x => `<tr>${phEd === x.k ? `<td data-form="phe" style="min-width:150px">${F({ d: x.d, by: x.by, ...draft[dk('phe')] }, 'd', '일자', { type: 'date' })}${F({ d: x.d, by: x.by, ...draft[dk('phe')] }, 'by', '상담자', { max: 20 })}<div class="btns" style="justify-content:flex-start"><button class="sm pri" data-vphsave="${E(x.k)}">저장</button><button class="sm" data-vphed="">취소</button></div></td>` : `<td>${dot(x.d).slice(2)}.<br>${E(x.by)}<br><button class="sm" data-vphed="${E(x.k)}" style="margin-top:8px">날짜 수정</button><br><button class="sm warn" data-vphdel="${E(x.k)}" style="margin-top:4px">삭제</button></td>`}<td><div style="display:flex;gap:8px">${(x.p || []).map((s, i) => `<img src="${E(s)}" alt="${E(dot(x.d))} 상담 사진 ${i + 1}" style="flex:0 1 auto;min-width:0;max-width:calc(50% - 4px);max-height:220px;object-fit:contain">`).join('')}</div></td></tr>`).join('')}</tbody></table></div>
     <div class="btns" style="justify-content:flex-start"><button class="pri" data-vprint="ph">사진대지 인쇄</button></div>` : '<p class="mut">아직 올린 사진이 없습니다.</p>'}</div>`;
 }
 /* 사진을 긴 변 1100px JPEG로 줄여 저장(위치 같은 사진 속 정보도 이때 빠짐) */
@@ -253,7 +253,7 @@ async function save(s) {
       const dup = Object.values(W).find(p => p.name === v.name && p.birth === v.birth && !p.out); if (dup && !confirm(`${v.name}(${bdot(v.birth)}) 근로자가 이미 등록되어 있습니다. 따로 하나 더 등록할까요?`)) return;
       const id = DB.key(); await DB.set('vul/w/' + id, { ...v, at: t, by }); delete draft[old]; sel = id; sec = 'base';
     } else await DB.update(Object.fromEntries(['name', 'co', 'trade', 'birth', 'phone', 'edu'].map(k => [`vul/w/${sel}/${k}`, v[k] || null])));
-  } else if (s === 'c') { const id = cid === 'new' ? DB.key() : cid, prev = ((W[sel] || {}).c || {})[id] || {}; await DB.set(`vul/w/${sel}/c/${id}`, { ...v, at: prev.at || t, by: prev.by || by }); cid = id; }
+  } else if (s === 'c') { const id = cid === 'new' ? DB.key() : cid, prev = ((W[sel] || {}).c || {})[id] || {}; await DB.set(`vul/w/${sel}/c/${id}`, { ...v, at: prev.at || t, by: v.by || prev.by || by }); cid = id; }
   else await DB.set(`vul/w/${sel}/${s}`, Object.keys(v).length ? v : null);
   delete draft[old]; ver++; U.toast('저장했습니다'); ctx.rerender();
 }
@@ -287,72 +287,93 @@ async function askSign(k) {
     try { await harvest(); await close(false); U.toast(`${p.name} 님이 서명했습니다`); } catch (e) { U.toast('서명을 옮기지 못했습니다: ' + e.message); } });
 }
 
+/* 종이 서명: 지난 서류도 넣을 수 있게 서명한 날짜를 고름 */
+function askPaper(k) {
+  const id = sel, p = W[id], m = missing(p, k); if (m) { U.toast(m); return; }
+  const s = sigOf(p, k), was = s && s.via === 'paper' ? kst(s.at).slice(0, 10) : k.startsWith('c_') ? ((p.c || {})[k.slice(2)] || {}).d : today(), el = document.createElement('div'), back = document.activeElement;
+  el.className = 'modal'; el.innerHTML = `<div class="card" role="dialog" aria-modal="true" aria-label="종이 서명" style="max-width:420px"><h2>${E(p.name)} 님 종이 서명</h2><p style="margin:0 0 12px">${E(titleOf(p, k))}</p><label>종이에 서명한 날짜<input type="date" max="${today()}" value="${E(was)}"></label><p class="hint">서명한 종이는 따로 보관하세요.</p><div class="btns"><button type="button" data-x="1">취소</button><button type="button" class="pri" data-ok="1">저장</button></div></div>`;
+  document.body.appendChild(el); const inp = el.querySelector('input'); inp.focus();
+  const close = () => { removeEventListener('keydown', esc); el.remove(); if (back && back.isConnected) back.focus(); }, esc = e => { if (e.key === 'Escape') close(); };
+  addEventListener('keydown', esc); el.querySelector('[data-x]').onclick = close;
+  el.querySelector('[data-ok]').onclick = async e => {
+    const d = inp.value; if (!d || d > today()) { U.toast('날짜를 확인하세요(오늘까지)'); return; }
+    const btn = e.target; btn.disabled = true;
+    try { await DB.set(`vul/w/${id}/sig/${k}`, { at: d === today() ? Date.now() + off : Date.parse(d + 'T12:00:00+09:00'), via: 'paper', h: hash(W[id], k), by: me.name || '' }); close(); U.toast('종이 서명으로 기록했습니다'); }
+    catch (x) { btn.disabled = false; U.toast('저장하지 못했습니다: ' + x.message); }
+  };
+}
+
 /* ── 인쇄 ── */
 const box = on => on ? '☑' : '☐';
 const signCell = (p, k, label) => { const s = sigOf(p, k), ok = s && s.ok && s.via === 'qr'; return `${label} <b>${E(p.name)}</b> ${ok ? `<span class="sg">QR 서명 ${stamp(s.at)}</span>` : '<span class="in">(인)</span>'}`; };
-const dateLine = (p, k) => { const s = sigOf(p, k); return s && s.ok && s.via === 'qr' ? kst(s.at).slice(0, 10).replace(/^(\d+)-(\d+)-(\d+)$/, '$1년 $2월 $3일') : '20&emsp;&emsp;년&emsp;&emsp;월&emsp;&emsp;일'; };
+const dateLine = (p, k) => { const s = sigOf(p, k); return s && s.ok ? kst(s.at).slice(0, 10).replace(/^(\d+)-(\d+)-(\d+)$/, '$1년 $2월 $3일') : '20&emsp;&emsp;년&emsp;&emsp;월&emsp;&emsp;일'; };
 function pgConsent(p) {
   const c = VUL_TEXT.consent.ko, s = sigOf(p, 'consent'), qr = s && s.ok && s.via === 'qr', ck = l => `<p class="ag">${box(qr)} ${E(l)}</p>`;
   return `<section class="pg"><h1 class="bx">${E(c.t)}</h1><table><tr><th>협력회사명</th><td>${E(p.co)}</td><th>공종</th><td>${E(p.trade)}</td></tr><tr><th>성명</th><td>${E(p.name)}</td><th>생년월일</th><td>${E(bdot(p.birth))}</td></tr></table>
     <table class="mt">${['purpose', 'p', 's', 'keep', 'who', 'where', 'no'].map(k => `<tr><th style="width:36mm">${E(c[k][0])}</th><td class="l">${E(c[k][1])}</td></tr>`).join('')}</table>
     <div class="mt">${ck(c.a1)}${ck(c.a2)}</div><p class="ct mt2">${dateLine(p, 'consent')}</p><p class="ct sn">${signCell(p, 'consent', '동의인 :')}</p><p class="ct to">${COMPANY} ${SITE} 현장소장 귀하</p></section>`;
 }
+/* 본사 엑셀에서 그대로 뽑은 빈 양식(vform-*.svg)을 바탕에 깔고 값만 얹음. 좌표는 A4 왼쪽 위부터 pt */
+const sheet = (n, body, land) => `<section class="pf${land ? ' ld' : ''}"><img class="bgf" src="${E(new URL(`vform-${n}.svg?v=${window.APP_V || ''}`, location.href).href)}" alt="" onerror="document.querySelector('.bar span').textContent='양식 그림을 불러오지 못했습니다. 창을 닫고 다시 눌러 주세요'">${body}</section>`;
+const T = (x1, y1, x2, y2, t, c, fs) => t == null || t === '' ? '' : `<div class="v ${c || ''}" style="left:${x1}pt;top:${y1}pt;width:${(x2 - x1).toFixed(1)}pt;height:${(y2 - y1).toFixed(1)}pt;font-size:${fs || 11}pt"><span>${t}</span></div>`;
+const V = (on, x, y, z) => on ? `<div class="vv" style="left:${x}pt;top:${z ? y : y + 1.3}pt;width:${z || 10}pt;height:${z || 10}pt">V</div>` : '';
+const qrMark = (p, k) => { const s = sigOf(p, k); return s && s.ok && s.via === 'qr' ? `<span class="sg">QR 서명 ${stamp(s.at)}</span>` : ''; };
 function pgPledge(p) {
-  const h = p.h || {}, etc = [h.dm && '당뇨', h.etc && (h.etcT || '그 외')].filter(Boolean).join(', ');
-  return `<section class="pg"><div class="no">양식1</div><h1 class="bx">취약근로자 건강 관리 서약서/채용사유서</h1>
-    <table><colgroup><col style="width:24%"><col style="width:26%"><col style="width:24%"><col style="width:26%"></colgroup><tr><th>협력회사명</th><td>${E(p.co)}</td><th>생 년 월 일</th><td>${E(bdot(p.birth))}</td></tr><tr><th>성&emsp;&emsp;명</th><td>${E(p.name)}</td><th>근로예정공종</th><td>${E(p.trade)}</td></tr><tr><th>연 락 처</th><td>${E(p.phone)}</td><th>작 업 내 용</th><td>${E(h.work)}</td></tr>
-      <tr><td colspan="4" class="l ck">해 당 사 항 :&emsp;${box(h.hbp || h.lbp)} 고/저혈압&emsp;&emsp;${box(h.old)} 고령자&emsp;&emsp;${box(h.dm || h.etc)} 기타지병(&nbsp;${E(etc) || '&emsp;&emsp;&emsp;'}&nbsp;)<br>제 출 서 류 :&emsp;${DOCS.map(([k, l]) => `${box(h[k])} ${l}`).join('&emsp;&emsp;')}</td></tr></table>
-    <table class="nt"><colgroup><col style="width:14%"><col style="width:36%"><col style="width:14%"><col style="width:36%"></colgroup><tr><th rowspan="2">휴식장소</th><td rowspan="2">${E(h.rest)}</td><th rowspan="2">동료<br>근로자</th><td class="l">이&ensp;름: ${E(h.mate)}</td></tr><tr><td class="l">연락처: ${E(h.mateP)}</td></tr>
-      <tr><th class="wy">채용사유</th><td colspan="3">${h.why ? E(h.why) : '<i>(만 68세 이상 고령근로자 채용 시 작성)</i>'}</td></tr>
-      <tr><td colspan="4" class="pd">상기 본인( <b>${E(p.name)}</b> )은 질병 및 사고 예방과 업무수행적합 여부판정을<br>위해 건강사실확인서(양식2) 및 관련 건강진단서 제출과 철저한 건강관리를<br>아래와 같이 이행할 것을 서약합니다.</td></tr></table>
-    <p class="ct" style="margin:2.5mm 0">- 아&emsp;래 -</p><div class="bd">${PLEDGE.map((t, i) => `<p>${i + 1}. ${E(t).replace(/\n(.*)$/, '<br><u><b>$1</b></u>')}</p>`).join('')}</div>
-    <p class="ct mt sn">${signCell(p, 'h', '서 약 인 :')}</p><p class="ct sn">협력사 소장 : <span class="bl"></span> <span class="in">(인)</span></p><p class="ct to">${COMPANY} ${SITE} 현장소장 귀하</p></section>`;
+  const h = p.h || {}, etc = [h.dm && '당뇨', h.etc && (h.etcT || '그 외')].filter(Boolean).join(', '), A = [182.3, 296.8], B = [405.8, 519.8], Y = [115.2, 141.9, 168.5, 195.2];
+  const c = (X, i, t) => T(X[0], Y[i], X[1], Y[i + 1], E(t), '', 12);
+  return sheet('1', c(A, 0, p.co) + c(B, 0, bdot(p.birth)) + c(A, 1, p.name) + c(B, 1, p.trade) + c(A, 2, p.phone) + c(B, 2, h.work)
+    + V(h.hbp || h.lbp, 151.4, 201, 14) + V(h.old, 263.3, 201, 14) + V(h.dm || h.etc, 377, 201, 14) + T(450, 200, 488, 216, E(etc), 'n', 10)
+    + V(h.op, 151.4, 228, 14) + V(h.gen, 263.3, 228, 14) + V(h.pre, 377, 228, 14)
+    + T(128, 248.4, 296.8, 301.7, E(h.rest), '', 12) + T(394, 248.4, 519, 275.1, E(h.mate), 'l', 12) + T(396, 275.1, 519, 301.7, E(h.mateP), 'l', 12)
+    + T(128, 301.7, 519.8, 332.6, h.why ? E(h.why) : '<i>(만 68세 이상 고령근로자 채용 시 작성)</i>', '', 12)
+    + T(175, 347, 228, 363, E(p.name), 'n', 11) + T(277, 672, 365, 690, E(p.name), 'n', 12) + T(394, 672, 555, 690, qrMark(p, 'h'), 'l n', 9));
 }
 function pgFact(p) {
-  const f = p.f || {}, L = (k, d) => d.map(([x, l]) => `<span class="op">${box(f[k] && f[k][x])} ${E(l)}</span>`).join(' ');
-  const dis = f.dis || {}, any = DIS.some(([k]) => k !== 'no' && dis[k]);
-  return `<section class="pg"><div class="no">양식2</div><h1>건강사실 확인서</h1><p class="s">현장명: ${SITE}</p><p class="s">1. 근로자 기본 정보</p>
-    <table><tr><th class="w">협력회사명</th><td>${E(p.co)}</td><th class="w">근로예정공종</th><td>${E(p.trade)}</td></tr><tr><th class="w">성&emsp;명</th><td>${E(p.name)}</td><th class="w">생년월일</th><td>${E(bdot(p.birth))}</td></tr></table>
-    <p class="s">2. 귀하는 의사로부터 다음과 같은 질병에 대해 진단을 받은 적이 있습니까? (중복 선택 가능)</p><div class="bd f">${box(any)} ① 예&emsp;${DIS.filter(([k]) => k !== 'no').map(([k, l]) => `<span class="op">${box(dis[k])} ${l}${k === 'etc' ? `( ${E(f.disT) || '&emsp;&emsp;'} )` : ''}</span>`).join(' ')}<br>${box(dis.no)} ② 아니오</div>
-    <p class="s">3. 과거에 근무/운동 중, 혹은 사고로(교통사고, 추락 등) 인해 아래 부위를 다친 적이 있습니까?</p><div class="bd f">${L('inj', INJ)}</div>
-    <p class="s">4. 호흡기계 증상이 있습니까?</p><div class="bd f">${L('res', RES)}</div><p class="s">5. 순환기계 증상이 있습니까?</p><div class="bd f">${L('cir', CIR)}</div>
-    <p class="s">6. 2, 3번 항목에 대한 치료를 받은 적이 있습니까?</p><div class="bd f">① 질병명 / 부상 부위명: ${E(f.trN)}<br>② 치료 내용&emsp;병원 소재: ${E(f.trL)}&emsp;&emsp;병원명: ${E(f.trH)}&emsp;&emsp;치료 기간: ${E(f.trT)}<br>&emsp;&emsp;&emsp;&emsp;&emsp;&ensp;복용 약물(현재 복용 중인 약물 모두 기록): ${E(f.med)}<br>③ 완치 여부&emsp;${box(f.cure === 'y')} 예&emsp;${box(f.cure === 'n')} 아니오 (치료중)</div>
-    <p class="ct mt2">상기 내용에 허위사항이 기재되어 있을 시,<br>이로 인한 일체의 사고에 관하여 본인이 책임지겠음을 확인합니다.</p><p class="ct mt2">${dateLine(p, 'f')}</p>
-    <p class="ct sn">[ ${E(p.co)} ] 소&ensp;장 성명: <span class="bl"></span> <span class="in">(인)</span></p><p class="ct sn">[ ${E(p.co)} ] ${signCell(p, 'f', '근로자 성명:')}</p></section>`;
+  const f = p.f || {}, dis = f.dis || {}, s = sigOf(p, 'f'), dt = s && s.ok ? kst(s.at) : '', A = [118.7, 281.5], B = [355.1, 548.6];
+  const g = (k, y, xs) => Object.entries(xs).map(([x, l]) => V(f[k] && f[k][x], l, y)).join('');
+  return sheet('2', T(A[0], 131.8, A[1], 155.1, E(p.co)) + T(B[0], 131.8, B[1], 155.1, E(p.trade)) + T(A[0], 155.1, A[1], 178, E(p.name)) + T(B[0], 155.1, B[1], 178, E(bdot(p.birth)))
+    + V(DIS.some(([k]) => k !== 'no' && dis[k]), 48, 220.5) + V(dis.no, 48, 263.5) + g('dis', 220.5, { dm: 135, bp: 257, al: 371.4 }) + g('dis', 242, { gout: 135, ar: 257, etc: 371.4 }) + T(420, 240, 451, 254, E(f.disT), 'n', 9)
+    + g('inj', 327, { sh: 47, nk: 103.7, arm: 151.4, hand: 227.1, bk: 328.2 }) + g('inj', 349, { leg: 47, no: 148 }) + g('res', 407.6, { chest: 47, cough: 226.3, no: 384 }) + g('cir', 465.6, { head: 47, red: 224, no: 384.5 })
+    + T(163, 521, 546, 538, E(f.trN), 'l', 9.5) + T(166, 543, 281, 560, E(f.trL), 'l', 9.5) + T(316, 543, 417, 560, E(f.trH), 'l', 9.5) + T(443, 543, 547, 560, E(f.trT), 'l', 9.5) + T(266, 564, 547, 581, E(f.med), 'l', 9.5)
+    + V(f.cure === 'y', 120.6, 588.6) + V(f.cure === 'n', 155.3, 588.6)
+    + (dt ? T(261, 688, 275, 704.5, dt.slice(2, 4), 'n', 12) + T(288, 688, 304, 704.5, dt.slice(5, 7), 'n', 12) + T(317.5, 688, 333.5, 704.5, dt.slice(8, 10), 'n', 12) : '')
+    + T(193, 723.5, 252, 740.5, E(p.co), 'n', 11) + T(193, 759, 252, 776, E(p.co), 'n', 11) + T(331, 759, 385, 776, E(p.name), 'n', 11.5) + T(408, 759, 566, 776, qrMark(p, 'f'), 'l n', 9));
 }
 function pgLog(p) {
-  const h = p.h || {}, v = p.q || {}, rs = rounds(p), pages = []; for (let i = 0; i < Math.max(1, Math.ceil(rs.length / 4)); i++) pages.push([0, 1, 2, 3].map(j => rs[i * 4 + j]));
-  const yn = (n, k, t) => `<tr><td class="c">${n}</td><td class="l" colspan="3">${t}</td><td class="c">${v[k] === 'y' ? '☑ ' : ''}예( ${E(v[k + 'T']) || '&emsp;&emsp;'} )</td><td class="c">${v[k] === 'n' ? '☑ ' : ''}아니오</td></tr>`;
-  const other = [h.lbp && '저혈압', h.etc && (h.etcT || '있음')].filter(Boolean).join(', ');
-  const cell = (c, n) => `<div class="rc"><div class="rh">${c ? n : '__'}차측정(${c ? dot(c.d).slice(2) : '&emsp;.&emsp;.&emsp;'})&ensp;혈압 : ${c ? E(bp(c.s, c.di)) : '&emsp;/'}</div><div class="rb">${c ? `${c.loc ? `작업위치: ${E(c.loc)}\n` : ''}${E((c.memo || '').split('\n').length > 9 ? c.memo.replace(/\n+/g, ' ') : c.memo)}` : ''}</div>${c ? `<div class="rs">${signCell(p, 'c_' + c.id, '근로자')}</div>` : ''}</div>`;
-  return pages.map((g, i) => `<section class="pg"><div class="no">양식3</div><h1>취약근로자 상담일지${i ? ` (${i + 1}쪽)` : ''}</h1><p class="s" style="margin:0 0 1mm">${COMPANY} ${SITE} 현장</p>
-    <table class="lg"><colgroup><col style="width:10%"><col style="width:10%"><col style="width:17%"><col style="width:18%"><col style="width:16%"><col style="width:16%"><col style="width:13%"></colgroup>
-      <tr><th colspan="2">협력회사명(공종)</th><td colspan="2">${E(p.co)} (${E(p.trade)})</td><th>성명</th><td colspan="2">${E(p.name)}</td></tr><tr><th colspan="2">생년월일</th><td colspan="2">${E(bdot(p.birth))}</td><th>신규교육일 /<br>최초혈압</th><td colspan="2">${dot(p.edu)} / ${E(bp(v.s0, v.d0).replace(/ /g, ''))}</td></tr>
-      ${i ? '' : `<tr><th colspan="2">구분(V)</th><td colspan="5">${box(h.old)} 고령자, ${box(h.hbp)} 고혈압(혈압약), ${box(h.dm)} 당뇨약, ${box(h.lbp || h.etc)} 그 외 약물 ( ${E(other) || '&emsp;&emsp;'} )</td></tr>
-      <tr><th rowspan="6">문<br>진<br>표</th></tr>${yn('1', 'q1', '고혈압, 당뇨, 결핵, 고지혈증 등 병원에서 진단 받은적 있습니까?')}${yn('1-1', 'q11', '이 후 계속적인 진료를 받고 있습니까?')}${yn('2', 'q2', '복용하고 계신 약물이 있습니까?')}
-      <tr><td class="c">3</td><td class="l" colspan="3">하루의 운동은 얼마나 하고 계십니까?</td><td colspan="2">${E(v.ex)}</td></tr><tr><td class="c">4</td><td class="l" colspan="3">하루 흡연은 얼마나 하고 계십니까?</td><td colspan="2">${E(v.sm)}</td></tr>`}</table>
-    <div class="cw${i ? ' tall' : ''}"><div class="cl">건<br>강<br>상<br>담<br><br>내<br>용</div><div class="cg">${g.map((c, j) => cell(c, i * 4 + j + 1)).join('')}</div></div>
-    ${i ? '' : `<div class="opn"><b>보건관리자<br>의견</b><div>${E(v.op)}</div></div>`}</section>`).join('');
+  const h = p.h || {}, v = p.q || {}, rs = rounds(p), M = 142.5, N = 406.5, L = 494.5, Z = 555;
+  const rh = (c, n) => c ? `${n}차측정(${dot(c.d).slice(2).replace(/\./g, '. ')})&ensp;&ensp;혈압 : ${E(c.s)} / ${E(c.di)}` : '__차측정(&emsp;&ensp;.&emsp;&ensp;.&emsp;&ensp;)&ensp;&ensp;혈압 :&emsp;&emsp;&ensp;/';
+  /* 두 칸씩 한 줄: ys = [제목 위, 제목 아래, 내용 아래] */
+  const cells = (from, ys) => ys.map(([a, b, d], i) => [[92.8, 317], [317, Z]].map(([x1, x2], j) => { const n = from + i * 2 + j, c = rs[n], q = c && qrMark(p, 'c_' + c.id);
+    return T(x1 + 12, a, x2 - 2, b, rh(c, n + 1), 'l n', 10) + (c ? T(x1 + 5, b + 4, x2 - 5, d - (q ? 20 : 4), `${c.loc ? `작업위치: ${E(c.loc)}\n` : ''}${E(c.memo)}`, 'l t', 10) + T(x1 + 5, d - 18, x2 - 5, d - 3, q && `근로자 ${E(p.name)} ${q}`, 'r n', 8.5) : ''); }).join('')).join('');
+  const yn = (k, a, b) => T(N, a, L, b, `예(&nbsp;${E(v[k + 'T']) || '&emsp;&emsp;&emsp;&emsp;'}&nbsp;)`, '', 10) + V(v[k] === 'y', N + 2, (a + b) / 2 - 5) + V(v[k] === 'n', L + 3, (a + b) / 2 - 5);
+  const k = (on, t) => `<span class="k">□${on ? '<b>V</b>' : ''}</span>${t}`, other = [h.lbp && '저혈압', h.etc && (h.etcT || '있음')].filter(Boolean).join(', ');
+  const out = [sheet('3', T(M, 92.3, 317, 127.1, `${E(p.co)} (${E(p.trade)})`) + T(N, 92.3, Z, 127.1, E(p.name)) + T(M, 127.1, 317, 161.9, E(bdot(p.birth))) + T(N, 127.1, Z, 161.9, `${dot(p.edu)} /<br>${E(bp(v.s0, v.d0))}`, '', 10)
+    + T(M, 161.9, Z, 194.4, `${k(h.old, '고령자')}, ${k(h.hbp, '고혈압(혈압약)')}, ${k(h.dm, '당뇨약')}, ${k(h.lbp || h.etc, '그 외 약물')} ( ${E(other) || '&emsp;&emsp;&emsp;&emsp;&emsp;'} )`, 'n', 10.5)
+    + yn('q1', 194.4, 227.8) + yn('q11', 227.8, 251.2) + yn('q2', 251.2, 274.6) + T(N, 274.6, L, 298, E(v.ex), '', 10) + T(N, 298, L, 333, E(v.sm), '', 10)
+    + cells(0, [[333, 353.5, 524], [524, 540.7, 768]]) + T(94, 769, 553, 796, E(v.op), '', 10))];
+  for (let i = 4; i < rs.length; i += 8) out.push(sheet('3b', T(300, 36, Z, 50, `${E(p.co)} ${E(p.name)}`, 'r n', 9) + cells(i, [[52.9, 69.6, 236.4], [236.4, 253.1, 419.9], [419.9, 436.6, 603.5], [603.5, 620.1, 787]])));
+  return out.join('');
 }
-const CSS = `@page{size:A4 portrait;margin:10mm}*{box-sizing:border-box}body{margin:0;font-family:"Malgun Gothic",sans-serif;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+const CSS = `@page{size:A4 portrait;margin:0}*{box-sizing:border-box}body{margin:0;font-family:"NanumGothic","나눔고딕","Malgun Gothic",sans-serif;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .bar{position:sticky;top:0;background:#212121;color:#fff;padding:10px 14px;display:flex;gap:12px;align-items:center;z-index:2}.bar button{font:inherit;font-weight:700;padding:8px 18px;border-radius:4px;border:0;background:#fff;color:#212121;cursor:pointer}
-.pg{width:190mm;height:276mm;overflow:hidden;margin:0 auto;break-after:page;font-size:12.5px;line-height:1.5}.pg:last-of-type{break-after:auto}@media screen{.pg{margin:12px auto;outline:1px solid #ccc;outline-offset:10mm;margin-bottom:26mm;margin-top:14mm}}@media print{.bar{display:none}}
-.no{font-size:12px;height:5mm}h1{text-align:center;font-size:25px;margin:0 0 5mm;line-height:1.3}h1.bx{border:2px solid #111;padding:2mm}p{margin:0}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #333;padding:1.8mm 2mm;text-align:center;font-weight:400;overflow-wrap:anywhere}th{background:#d9d9d9;font-weight:600}
-.l{text-align:left!important}.c{text-align:center}.nt{border-top:0}.nt tr:first-child>*{border-top:0}.ck{line-height:2.2;font-weight:600}.wy{background:#fde9dc}.pd{padding:4mm;line-height:1.7}.pd b,.sn b{padding:0 2mm}i{color:#777}
-.bd{border:1px solid #333;padding:3mm 4mm}.bd p{margin:0 0 2.5mm;font-size:12px}.bd.f{padding:2mm 3mm;line-height:2}.op{display:inline-block;margin-right:5mm}.s{margin:4mm 0 1mm}.ct{text-align:center}.mt{margin-top:5mm}.mt2{margin-top:9mm}.ag{font-size:14px;font-weight:700;margin:2mm 0}
-.sn{margin-top:4mm;font-size:14px}.sg{border:1px solid #333;border-radius:2mm;padding:.3mm 2mm;font-size:.82em;white-space:nowrap}.in{padding-left:14mm}.bl{display:inline-block;width:24mm}.to{margin-top:10mm;font-size:16px;font-weight:700}
-.lg th{background:#fff}.lg td,.lg th{padding:1.5mm 2mm}.cw{display:flex;border:1px solid #333;border-top:0;height:131mm}.cw.tall{height:218mm}.cl{flex:none;width:10%;display:flex;align-items:center;justify-content:center;font-weight:600;border-right:1px solid #333}.cg{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
-.rc{display:flex;flex-direction:column;min-height:0;min-width:0;overflow:hidden}.rc:nth-child(odd){border-right:1px solid #333}.rc:nth-child(n+3){border-top:1px solid #333}.rh{border-bottom:1px solid #333;padding:1mm 3mm;font-weight:600}.rb{flex:1;padding:2mm 3mm;white-space:pre-wrap;overflow-wrap:anywhere;font-size:11.5px;overflow:hidden}.rs{padding:1mm 3mm;text-align:right;font-size:11.5px}.rs .in{padding-left:6mm}
-.ph1{border:1px solid #333;font-size:22px;padding:2mm;margin:0 0 2mm}.pht td{height:61mm;padding:1.5mm}.pht th{padding:1.2mm}.phr{display:flex;gap:2mm;height:58mm;align-items:center;justify-content:center}.phr img{max-width:calc(50% - 1mm);max-height:58mm;object-fit:contain}
-.opn{display:flex;border:1px solid #333;border-top:0;height:24mm}.opn b{flex:none;width:10%;display:flex;align-items:center;justify-content:center;text-align:center;font-size:10.5px;border-right:1px solid #333}.opn div{padding:2mm 3mm;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}`;
+.pg,.pf{overflow:hidden;margin:0 auto;break-after:page;position:relative}.pg{width:210mm;height:296mm;padding:10mm;font-size:12.5px;line-height:1.5}.pf{width:595.2pt;height:841pt}.pf.ld{width:841.7pt;height:594.5pt}.pg:last-of-type,.pf:last-of-type{break-after:auto}@media screen{body{background:#eee}.pg,.pf{margin:12px auto;background:#fff}}@media print{.bar{display:none}}
+.bgf{position:absolute;left:0;top:0;width:595.2pt;height:841.68pt}.ld .bgf{width:841.68pt;height:595.2pt}
+.v{position:absolute;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.3;padding:0 1.5pt;overflow:hidden}.v span{overflow-wrap:anywhere;max-width:100%}.v.l{justify-content:flex-start;text-align:left}.v.r{justify-content:flex-end;text-align:right}.v.t{align-items:flex-start;line-height:1.45}.v.t span{white-space:pre-wrap}.v.n>span{white-space:nowrap;max-width:none}
+.vv{position:absolute;display:flex;align-items:center;justify-content:center;font:700 11pt/1 Arial,sans-serif}.k{position:relative}.k b{position:absolute;left:0;right:0;top:.06em;text-align:center;font:700 1em/1.2 Arial,sans-serif}
+h1{text-align:center;font-size:25px;margin:0 0 5mm;line-height:1.3}h1.bx{border:2px solid #111;padding:2mm}p{margin:0}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #333;padding:1.8mm 2mm;text-align:center;font-weight:400;overflow-wrap:anywhere}th{background:#d9d9d9;font-weight:600}
+.l{text-align:left!important}i{color:#777}.ct{text-align:center}.mt{margin-top:5mm}.mt2{margin-top:9mm}.ag{font-size:14px;font-weight:700;margin:2mm 0}
+.sn{margin-top:4mm;font-size:14px}.sn b{padding:0 2mm}.sg{border:1px solid #333;border-radius:2mm;padding:.3mm 2mm;font-size:.9em;white-space:nowrap}.in{padding-left:14mm}.to{margin-top:10mm;font-size:16px;font-weight:700}
+.phr{position:absolute;display:flex;gap:6pt;align-items:center;justify-content:center}.phr img{max-width:calc(50% - 3pt);max-height:100%;object-fit:contain}`;
+/* 칸보다 긴 글은 글자를 줄이고, 그래도 넘치면 끝을 … 로 자름 */
+const FIT = `document.querySelectorAll('.v').forEach(function(x){var s=x.firstChild,f=parseFloat(x.style.fontSize),o=function(){return s.offsetHeight>x.clientHeight+1||s.offsetWidth>x.clientWidth+1};while(o()&&f>4.5){f-=.25;x.style.fontSize=f+'pt'}var t=s.textContent;while(o()&&t.length>1){t=t.slice(0,-3);s.textContent=t+'…'}})`;
 function pgPhoto(p, id) {
-  const l = photos(id), out = []; for (let i = 0; i < Math.max(1, l.length); i += 4) out.push([0, 1, 2, 3].map(j => l[i + j]));
-  return out.map(g => `<section class="pg"><h1 class="ph1">개인 상담 사진 대지</h1><p style="text-align:right;height:6mm">${E(p.co)} · ${E(p.name)}</p><table class="pht"><colgroup><col style="width:12.5%"><col></colgroup><tr><th>일자/상담자</th><th>상담사진</th></tr>
-    ${g.map(x => `<tr><td>${x ? `${dot(x.d).slice(2)}.<br>${E(x.by)}` : ''}</td><td><div class="phr">${x ? (x.p || []).map(s => `<img src="${E(s)}" alt="">`).join('') : ''}</div></td></tr>`).join('')}</table></section>`).join('');
+  const l = photos(id), out = [], Y = [108.4, 285.7, 463.4, 641.1, 817.9]; for (let i = 0; i < Math.max(1, l.length); i += 4) out.push(l.slice(i, i + 4));
+  return out.map(g => sheet('5', T(300, 72, 569, 86, `${E(p.co)} ${E(p.name)}`, 'r n', 9) + g.map((x, i) => T(23, Y[i], 91, Y[i + 1], `${dot(x.d).slice(2)}.<br>${E(x.by)}`)
+    + `<div class="phr" style="left:95pt;width:471pt;top:${Y[i] + 4}pt;height:${(Y[i + 1] - Y[i] - 8).toFixed(1)}pt">${(x.p || []).map(s => `<img src="${E(s)}" alt="">`).join('')}</div>`).join(''))).join('');
 }
 function openPrint(title, body, css) {
   const w = window.open('', '_blank'); if (!w) { U.toast('팝업이 막혔습니다. 이 사이트의 팝업을 허용해 주세요'); return; }
-  w.document.write(`<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>${E(title)}</title><style>${CSS}${css || ''}</style></head><body><div class="bar"><button onclick="print()">인쇄하기</button><span>${E(title)}</span></div>${body}<script>document.querySelectorAll('.rb,.opn div').forEach(function(x){for(var f=12;x.scrollHeight>x.clientHeight&&f>6;f-=.5)x.style.fontSize=f+'px'})<\/script></body></html>`); w.document.close();
+  w.document.write(`<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>${E(title)}</title><style>${CSS}${css || ''}</style></head><body><div class="bar"><button onclick="print()">인쇄하기</button><span>${E(title)}</span></div>${body}<script>${FIT}<\/script></body></html>`); w.document.close();
 }
 async function printDoc(k) {
   const id = sel, p = W[id], s = k === 'consent' ? 'base' : k;
@@ -365,15 +386,15 @@ const docsText = h => picked(h, DOCS).map(([, l]) => `${l}(O)`).join(', ');
 function printLedger() {
   const l = people().sort((a, b) => (a.edu || '').localeCompare(b.edu || '') || (a.at || 0) - (b.at || 0)); if (!l.length) { U.toast('인쇄할 근로자가 없습니다'); return; }
   const sets = Math.max(1, Math.ceil(Math.max(...l.map(p => rounds(p).length)) / 2)), out = [];
-  for (let s = 0; s < sets; s++) {
-    const rc = c => `<td>${c ? dot(c.d).slice(2) : ''}</td><td>${c ? E(c.s) : ''}</td><td>${c ? E(c.di) : ''}</td><td>${c ? E(c.loc) : ''}</td><td class="l m">${c ? E(c.memo) : ''}</td>`;
-    const hd = n => `<th rowspan="2" class="dk">날짜</th><th colspan="4">상담결과 (${n}차)</th>`, h2 = '<th>최고</th><th>최저</th><th>작업<br>위치</th><th>특이사항<br>(상담내용)</th>';
-    out.push(`<section class="pg"><div class="no">양식3-2</div><h1>취약근로자 관리대장</h1><p style="margin:0 0 1mm">${SITE}</p><table><colgroup>${[3, 6, 7, 5, 5, 5, 6.5, 7, 3.2, 3.2, 3.2, 3.2, 3.2, 5, 3.2, 3.2, 5, 9.5, 5, 3.2, 3.2, 5, 9.5].map(w => `<col style="width:${w}%">`).join('')}</colgroup><thead>
-      <tr><th rowspan="2">NO</th><th rowspan="2">신규교육<br>일자</th><th rowspan="2">협력회사</th><th rowspan="2">성명</th><th rowspan="2">생년월일</th><th rowspan="2">직종</th><th rowspan="2">분류</th><th rowspan="2">제출서류<br>(제출여부)</th><th colspan="2">최초혈압</th><th colspan="2" class="yl">검진(소견서)혈압</th><th rowspan="2">퇴사<br>여부</th>${hd(s * 2 + 1)}${hd(s * 2 + 2)}</tr>
-      <tr><th>최고</th><th>최저</th><th class="yl">최고</th><th class="yl">최저</th>${h2}${h2}</tr></thead><tbody>
-      ${l.map((p, j) => { const v = p.q || {}, r = rounds(p); return `<tr class="r"><td>${j + 1}</td><td>${dot(p.edu).slice(2)}</td><td>${E(p.co)}</td><td>${E(p.name)}</td><td>${E(bdot(p.birth))}</td><td>${E(p.trade)}</td><td>${E(catText(p.h))}</td><td>${E(docsText(p.h))}</td><td>${E(v.s0)}</td><td>${E(v.d0)}</td><td class="yl">${E(v.s1)}</td><td class="yl">${E(v.d1)}</td><td>${p.out ? 'O' : 'X'}</td>${rc(r[s * 2])}${rc(r[s * 2 + 1])}</tr>`; }).join('')}</tbody></table></section>`);
+  const X = [54.3, 75.5, 126.1, 170.7, 203.2, 248.6, 283.9, 317.8, 368.5, 392.5, 416.5, 440.5, 464.5, 511.3, 535.1, 559.7, 584.3, 608.9, 648.3, 672.1, 696.7, 721.3, 745.9, 785.4];
+  const Y = [119.3, 140.1, 160.3, 180.6, 200.9, 221.2, 241.5, 261.8, 281.5, 301.1, 320.8, 340.5, 360.2, 379.9, 399.6, 419.3, 438.9, 458.6, 478.3, 492.8, 507.3, 521.9, 536.4, 550.9];
+  const rc = c => c ? [dot(c.d).slice(2), c.s, c.di, c.loc, c.memo] : ['', '', '', '', ''];
+  for (let s = 0; s < sets; s++) for (let a = 0; a < l.length; a += 23) {   // 한 장에 23명, 상담 2회씩(양식 그대로)
+    out.push(sheet('4', Array.from({ length: 23 }, (_, j) => { const p = l[a + j]; if (!p) return T(X[0], Y[j], X[1], Y[j + 1], a + j + 1, '', 7.5);
+      const v = p.q || {}, r = rounds(p); return [a + j + 1, p.edu, p.co, p.name, bdot(p.birth), p.trade, catText(p.h), docsText(p.h), v.s0, v.d0, v.s1, v.d1, p.out ? 'O' : 'X', ...rc(r[s * 2]), ...rc(r[s * 2 + 1])].map((t, i) => T(X[i], Y[j], X[i + 1], Y[j + 1], E(t), i === 13 || i === 18 ? 'n' : '', 7.5)).join(''); }).join('')
+      + (sets > 1 ? T(600, 64, 785, 78, `상담 ${s * 2 + 1}·${s * 2 + 2}차`, 'r n', 8) : ''), true));
   }
-  openPrint('취약근로자 관리대장', out.join(''), `@page{size:A4 landscape;margin:8mm}.pg{width:281mm;height:auto;overflow:visible;font-size:9px;line-height:1.25}h1{margin-bottom:2mm;font-size:22px}th,td{padding:.6mm .8mm}.r{height:9.6mm;break-inside:avoid}.m{font-size:8px}.yl{background:#ffff00}.dk{background:#808080;color:#fff}`);
+  openPrint('취약근로자 관리대장', out.join(''), '@page{size:A4 landscape;margin:0}');
 }
 function csv() {
   const l = people(), n = Math.max(0, ...l.map(p => rounds(p).length)), cell = v => { v = String(v == null ? '' : v); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
@@ -392,17 +413,19 @@ async function click(e) {
   if (d.vsel) { sel = d.vsel; sec = agreed(W[sel]) ? 'q' : 'base'; cid = null; go(); return true; }
   if (d.vback) { if (sel === '') delete draft['|base']; sel = null; cid = null; go(); return true; }
   if (d.vphdel) { if (!confirm('이 줄의 사진을 삭제할까요? 되돌릴 수 없습니다.')) return true; await DB.set(`vul/ph/${sel}/${d.vphdel}`, null); delete PH[sel][d.vphdel]; ver++; ctx.rerender(); return true; }
-  if (d.vsec) { if (d.vsec === 'ph') delete PH[sel]; sec = d.vsec; ctx.rerender(); return true; }
+  if (d.vphed != null) { phEd = d.vphed || null; delete draft[dk('phe')]; ver++; ctx.rerender(); return true; }
+  if (d.vphsave) { const v = readForm('phe'), k = d.vphsave, bad = !v.d ? '일자를 고르세요' : v.d > today() ? '일자가 오늘보다 뒤입니다' : !v.by ? '상담자 이름을 적으세요' : ''; if (bad) { U.toast(bad); return true; }
+    await DB.update({ [`vul/ph/${sel}/${k}/d`]: v.d, [`vul/ph/${sel}/${k}/by`]: v.by }); Object.assign(PH[sel][k], v); delete draft[dk('phe')]; phEd = null; ver++; U.toast('날짜를 고쳤습니다'); ctx.rerender(); return true; }
+  if (d.vsec) { phEd = null; delete draft[dk('phe')]; if (d.vsec === 'ph') delete PH[sel]; sec = d.vsec; ctx.rerender(); return true; }
   if (d.vsave) { b.disabled = true; try { await save(d.vsave); } finally { if (b.isConnected) b.disabled = false; } return true; }
   if (d.vcid != null) { if (draft[dk('c')] && !confirm('저장하지 않은 상담 내용이 있습니다. 버리고 넘어갈까요?')) return true; delete draft[dk('c')]; ver++; cid = d.vcid || null; ctx.rerender(); const x = document.getElementById('vRound'); if (x) x.scrollIntoView({ block: 'start' }); return true; }
   if (d.vcdel) { if (!confirm('이 상담 기록을 삭제할까요? 되돌릴 수 없습니다.')) return true; const id = cid; cid = null; delete draft[dk('c')]; await DB.update({ [`vul/w/${sel}/c/${id}`]: null, [`vul/w/${sel}/sig/c_${id}`]: null }); return true; }
   if (d.vqr) { b.disabled = true; try { await askSign(d.vqr); } finally { if (b.isConnected) b.disabled = false; } return true; }
-  if (d.vpaper) { const p = W[sel], m = missing(p, d.vpaper); if (m) { U.toast(m); return true; } if (!confirm(`${p.name} 님이 인쇄한 종이에 직접 서명했습니까?\n서명한 종이는 따로 보관하세요.`)) return true;
-    await DB.set(`vul/w/${sel}/sig/${d.vpaper}`, { at: Date.now() + off, via: 'paper', h: hash(p, d.vpaper), by: me.name || '' }); U.toast('종이 서명으로 기록했습니다'); return true; }
+  if (d.vpaper) { askPaper(d.vpaper); return true; }
   if (d.vprint) { await printDoc(d.vprint); return true; }
   if (d.vledger) { printLedger(); return true; }
   if (d.vcsv) { csv(); return true; }
-  if (d.vout) { await DB.set(`vul/w/${sel}/out`, today()); U.toast('퇴사로 처리했습니다'); return true; }
+  if (d.vout) { const o = document.getElementById('vOutD').value; if (!o || o > today()) { U.toast('퇴사일을 확인하세요(오늘까지)'); return true; } await DB.set(`vul/w/${sel}/out`, o); U.toast(`${dot(o)} 퇴사로 저장했습니다`); return true; }
   if (d.vin) { await DB.set(`vul/w/${sel}/out`, null); return true; }
   if (d.vdel) { const p = W[sel], id = sel; if (!confirm(`${p.name} 님의 동의서·서약서·건강사실 확인서·상담 기록·사진을 모두 삭제합니다.\n되돌릴 수 없습니다. 삭제할까요?`)) return true;
     Object.keys(draft).forEach(k => { if (k.startsWith(id + '|')) delete draft[k]; }); delete PH[id]; await DB.update({ ['vul/w/' + id]: null, ['vul/ph/' + id]: null }); U.toast('삭제했습니다'); return true; }
